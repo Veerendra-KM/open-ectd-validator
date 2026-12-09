@@ -46,7 +46,7 @@ class MainWindow(QMainWindow):
         validate_button.clicked.connect(self.run_validation)
 
         layout = QVBoxLayout()
-        layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.3.0 development build"))
+        layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.4.0 development build"))
         layout.addWidget(self.folder_label)
         layout.addWidget(choose_button)
         layout.addWidget(self.target_label)
