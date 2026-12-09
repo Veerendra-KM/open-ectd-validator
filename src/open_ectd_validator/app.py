@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QFileDialog,
     QLabel,
     QMainWindow,
@@ -32,6 +33,8 @@ class MainWindow(QMainWindow):
         self.target_label = QLabel("XML target: not selected")
         self.results = QPlainTextEdit()
         self.results.setReadOnly(True)
+        self.fda_criterion_2 = QCheckBox("Run FDA eCTD v3.2.2 criterion 2 pre-check (US DTD 3.3)")
+        self.fda_criterion_2.setToolTip("Checks for us-regional.xml in each detected sequence. This is an independent presence pre-check, not full FDA validation.")
 
         choose_button = QPushButton("Choose submission folder")
         choose_button.clicked.connect(self.choose_folder)
@@ -53,6 +56,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(target_button)
         layout.addWidget(self.schema_label)
         layout.addWidget(schema_button)
+        layout.addWidget(self.fda_criterion_2)
         layout.addWidget(validate_button)
         layout.addWidget(self.results)
 
@@ -99,6 +103,7 @@ class MainWindow(QMainWindow):
                 self.selected_folder,
                 self.selected_xsd,
                 self.selected_xml_target,
+                include_fda_criterion_2=self.fda_criterion_2.isChecked(),
             )
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Inspection failed", str(exc))
