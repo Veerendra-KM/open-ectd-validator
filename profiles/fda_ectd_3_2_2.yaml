@@ -15,7 +15,7 @@ sources:
     version: "webpage, accessed 2026-12-09"
     url: https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1
   fda_guidance:
-    title: Providing Regulatory Submissions in Electronic Format: eCTD Specifications
+    title: "Providing Regulatory Submissions in Electronic Format: eCTD Specifications"
     version: "Final Guidance, Revision 8"
     url: https://www.fda.gov/media/135373/download
   fda_validation_criteria:
@@ -59,12 +59,14 @@ rules:
 
   - rule_id: FDA-CRIT-0002
     title: Missing us-regional.xml
-    status: planned
+    status: implemented_independent_precheck
     regulatory_criterion: true
     description: >
-      FDA validation criterion 2 identifies a missing us-regional.xml file as
-      a high-severity file-check error for the US Regional DTD 3.3 context.
-      Automated detection is not yet implemented.
+      Independently checks that each detected four-digit sequence folder
+      contains us-regional.xml. FDA lists criterion 2 as High severity for
+      US DTD 3.3. FDA also notes that criteria 2 through 7 are not validated
+      by its commercial off-the-shelf product. This implementation is a
+      transparent local pre-check, not an FDA-certified validation result.
     source_ids: [fda_validation_criteria, fda_standards]
 
   - rule_id: FDA-CRIT-1306
