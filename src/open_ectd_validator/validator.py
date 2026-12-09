@@ -280,8 +280,28 @@ def _check_sequence_checksum(sequence_dir: Path, submission_root: Path) -> list[
 def _check_sequence_structure(root: Path, directories: tuple[Path, ...]) -> list[Finding]:
     """Inspect immediate child folders that use four-digit sequence names."""
     findings: list[Finding] = []
+    # Enumerate the selected root directly. This is intentionally independent
+    # of the recursive inventory so empty sequence folders are not missed by
+    # scanners or filesystems that optimize empty-directory traversal.
+    try:
+        candidates = tuple(root.iterdir())
+    except OSError as exc:
+        return [
+            Finding(
+                rule_id="SEQ-003",
+                severity="WARNING",
+                message=f"Could not inspect the submission root for sequence folders: {exc}",
+                path=".",
+                recommendation="Check folder permissions and retry the inspection.",
+            )
+        ]
+
     sequence_dirs = sorted(
-        (path for path in directories if path.parent == root and SEQUENCE_NAME.fullmatch(path.name)),
+        (
+            path for path in candidates
+            if path.is_dir() and not path.is_symlink()
+            and SEQUENCE_NAME.fullmatch(path.name)
+        ),
         key=lambda path: int(path.name),
     )
 
