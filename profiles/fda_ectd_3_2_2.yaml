@@ -20,7 +20,7 @@ sources:
     url: https://www.fda.gov/media/135373/download
   fda_validation_criteria:
     title: Specifications for eCTD Validation Criteria
-    version: "4.5 (2025-10-01)"
+    version: "4.7 (2026-10-16)"
     url: https://www.fda.gov/media/87056/download?attachment=
   ich_ectd:
     title: ICH Electronic Common Technical Document Specification
