@@ -7,6 +7,7 @@ from open_ectd_validator.profiles import load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 FDA_PROFILE = ROOT / "profiles" / "fda_ectd_3_2_2.yaml"
+FDA_V4_PROFILE = ROOT / "profiles" / "fda_ectd_4_0.yaml"
 
 
 def test_fda_profile_loads_with_versioned_metadata() -> None:
@@ -30,14 +31,33 @@ def test_profile_distinguishes_generic_checks_from_regulatory_criteria() -> None
     assert criterion_2.regulatory_criterion is True
 
 
+def test_fda_v4_profile_loads_as_reference_catalogue_only() -> None:
+    profile = load_profile(FDA_V4_PROFILE)
+    assert profile.profile_id == "FDA-ECTD-4.0"
+    assert profile.ectd_version == "4.0"
+    assert profile.module_1_version == "FDA Regional eCTD v4.0 IG 1.9"
+    assert profile.sources["fda_validation_criteria"]["version"].startswith("1.7")
+    assert all(rule.status == "not_implemented" for rule in profile.rules)
+    assert all(rule.regulatory_criterion for rule in profile.rules)
+
+
+def test_fda_v4_profile_does_not_claim_v3_specific_rule_support() -> None:
+    profile = load_profile(FDA_V4_PROFILE)
+    rule_ids = {rule.rule_id for rule in profile.rules}
+    assert "FDA-CRIT-0002" not in rule_ids
+    assert "FDA-ECTD4-VAL-001" in rule_ids
+    assert "ICH-ECTD4-MSG-001" in rule_ids
+    assert "FDA-ECTD4-M1-001" in rule_ids
+
+
 def test_profile_rejects_unknown_source_reference(tmp_path: Path) -> None:
     invalid = tmp_path / "invalid.yaml"
     invalid.write_text(
-        "profile_id: test\nname: Test\nauthority: Test\nectd_version: '3'\n"
-        "module_1_version: '1'\ndescription: Test\nsources: {}\n"
-        "rules:\n  - rule_id: R1\n    title: Rule\n    status: planned\n"
-        "    regulatory_criterion: true\n    description: Test\n"
-        "    source_ids: [missing]\n",
+        "profile_id: test\\nname: Test\\nauthority: Test\\nectd_version: '3'\\n"
+        "module_1_version: '1'\\ndescription: Test\\nsources: {}\\n"
+        "rules:\\n  - rule_id: R1\\n    title: Rule\\n    status: planned\\n"
+        "    regulatory_criterion: true\\n    description: Test\\n"
+        "    source_ids: [missing]\\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="unknown source"):
