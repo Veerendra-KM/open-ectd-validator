@@ -70,7 +70,7 @@ Rule statuses are explicit:
 The profile loader validates required metadata, unique rule IDs, status values,
 and source references. Profiles are descriptive in this milestone; selecting
 the FDA profile does not yet activate a complete set of FDA-specific rules.
-The FDA source list is versioned and must be reviewed for updates before use.
+The FDA source list is versioned and must be reviewed for updates before use. The FDA eCTD validation criteria reference is version 4.7 (updated 2026-10-16).
 
 ## Quick start
 
