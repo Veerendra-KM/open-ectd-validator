@@ -9,13 +9,13 @@ An independent, offline-first desktop application for inspecting eCTD submission
 - Select a submission folder in a PySide6 desktop interface.
 - Inventory files and directories without modifying the submission.
 - Identify XML documents and report malformed or unreadable XML.
-- Optionally validate XML documents against a locally selected XSD.
+- Optionally validate one explicitly selected XML document against a locally selected XSD.
 - Inspect eCTD `index.xml` files for local leaf references that are missing or resolve outside the submission package.
 - Display findings with rule ID, severity, affected path, and remediation guidance.
 
 ## Important XSD note
 
-The user selects the XSD file on their own computer. No schema is downloaded automatically and no submission content is sent over the network. Local schema imports/includes can be resolved relative to the selected XSD, subject to the local XML parser's security settings.
+The user selects both the XML document and its XSD on their own computer. The application does not download schemas automatically and does not send submission content over the network. Local schema imports/includes can be resolved relative to the selected XSD, subject to the local XML parser's security settings.
 
 A generic XSD check is not the same as an eCTD regional validation profile. The schema must match the document type, eCTD version, and region being assessed. This application does not bundle proprietary schemas or assert that a user-selected schema is an official current profile.
 
@@ -24,8 +24,10 @@ A generic XSD check is not the same as an eCTD regional validation profile. The 
 | Rule ID | Meaning |
 | --- | --- |
 | XML-WF-001 | XML is malformed or cannot be read |
+| XSD-000 | XSD selected but no XML target selected, so schema check was skipped |
 | XSD-001 | Selected XSD cannot be loaded |
-| XSD-002 | XML does not satisfy the selected XSD |
+| XSD-002 | Selected XML does not satisfy the selected XSD |
+| XSD-003 | Selected XML target is outside the submission folder |
 | REF-001 | A local leaf href points to a missing file |
 | REF-002 | A leaf href resolves outside the submission root |
 | PKG-001 | Selected folder contains no files |
@@ -64,7 +66,7 @@ Implemented in the current development scaffold:
 - [x] Python package and desktop interface
 - [x] Submission folder inventory
 - [x] XML well-formedness checks
-- [x] User-selected local XSD validation
+- [x] User-selected local XSD validation for a selected XML file
 - [x] Basic local eCTD leaf reference checks
 - [x] Unit tests for implemented checks
 
@@ -90,7 +92,7 @@ Not yet implemented:
 - [FDA eCTD v3.2.2 and Regional Module 1 standards](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1)
 - [FDA eCTD v4.0 and Regional Module 1 standards](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v40-and-regional-m1)
 
-Always confirm the applicable current regional specifications before building or relying on a profile.
+ICH's v3.2.2 specification describes the XML backbone and its linked content files; the FDA publishes version- and region-specific implementation resources. Always confirm the applicable current regional specifications before building or relying on a profile.
 
 ## Contributing
 
