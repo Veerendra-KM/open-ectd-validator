@@ -56,15 +56,24 @@ def validate_xml_against_xsd(
     xsd_path: str | Path,
     submission_root: str | Path,
 ) -> list[Finding]:
-    """Validate one XML file against a locally selected XSD.
-
-    Network resolution is disabled. Local XSD imports/includes can be resolved
-    by libxml2 relative to the schema file.
-    """
+    """Validate one explicitly selected XML file against a local XSD."""
     xml_file = Path(xml_path)
     schema_file = Path(xsd_path)
     root = Path(submission_root).resolve()
     relative_path = _relative_path(xml_file, root)
+
+    try:
+        xml_file.resolve().relative_to(root)
+    except ValueError:
+        return [
+            Finding(
+                rule_id="XSD-003",
+                severity="ERROR",
+                message="The XML selected for schema validation is outside the submission folder.",
+                path=str(xml_file),
+                recommendation="Select an XML document inside the chosen submission package.",
+            )
+        ]
 
     try:
         schema_doc = etree.parse(str(schema_file), _safe_xml_parser())
@@ -122,7 +131,6 @@ def _check_leaf_references(index_file: Path, submission_root: Path) -> list[Find
     try:
         document = etree.parse(str(index_file), _safe_xml_parser())
     except (etree.XMLSyntaxError, OSError):
-        # The XML well-formedness check reports the primary parsing failure.
         return findings
 
     for leaf in document.xpath("//*[local-name()='leaf']"):
@@ -170,11 +178,13 @@ def _check_leaf_references(index_file: Path, submission_root: Path) -> list[Find
 def validate_submission(
     root: str | Path,
     xsd_path: str | Path | None = None,
+    xsd_target: str | Path | None = None,
 ) -> list[Finding]:
     """Run implemented checks on a submission folder.
 
-    If xsd_path is supplied, every XML file is checked against that same XSD.
-    This is a generic user-selected schema check, not a regional eCTD profile.
+    XSD validation is run only when both a local schema and a specific XML
+    target are supplied. This prevents applying one schema indiscriminately to
+    unrelated XML documents in the same submission.
     """
     inventory = scan_submission(root)
     findings: list[Finding] = []
@@ -193,13 +203,22 @@ def validate_submission(
 
     for xml_file in inventory.xml_files:
         findings.extend(validate_xml_file(xml_file, inventory.root))
-        if xsd_path is not None:
-            findings.extend(
-                validate_xml_against_xsd(xml_file, xsd_path, inventory.root)
-            )
 
     for index_file in inventory.files:
         if index_file.name.lower() == "index.xml":
             findings.extend(_check_leaf_references(index_file, inventory.root))
+
+    if xsd_path is not None and xsd_target is None:
+        findings.append(
+            Finding(
+                rule_id="XSD-000",
+                severity="INFO",
+                message="An XSD was selected, but no XML target was selected. Schema validation was skipped.",
+                path=str(xsd_path),
+                recommendation="Select the specific XML document that this schema is intended to validate.",
+            )
+        )
+    elif xsd_path is not None and xsd_target is not None:
+        findings.extend(validate_xml_against_xsd(xsd_target, xsd_path, inventory.root))
 
     return findings
