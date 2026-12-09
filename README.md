@@ -95,7 +95,7 @@ FDA currently accepts new applications in eCTD v4.0 and supports forward compati
 ```bash
 python -m venv .venv
 # Windows:
-.venv\\Scripts\\activate
+.venv\Scripts\activate
 # macOS/Linux:
 source .venv/bin/activate
 
