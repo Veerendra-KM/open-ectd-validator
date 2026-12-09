@@ -25,6 +25,9 @@ def test_profile_distinguishes_generic_checks_from_regulatory_criteria() -> None
     assert sequence_rule.regulatory_criterion is False
     assert criteria_rule.status == "not_implemented"
     assert criteria_rule.regulatory_criterion is True
+    criterion_2 = next(rule for rule in profile.rules if rule.rule_id == "FDA-CRIT-0002")
+    assert criterion_2.status == "implemented_independent_precheck"
+    assert criterion_2.regulatory_criterion is True
 
 
 def test_profile_rejects_unknown_source_reference(tmp_path: Path) -> None:
