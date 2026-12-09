@@ -1,0 +1,85 @@
+profile_id: FDA-ECTD-4.0
+name: US FDA eCTD v4.0 with Regional Module 1
+authority: US FDA CDER/CBER
+ectd_version: "4.0"
+module_1_version: "FDA Regional eCTD v4.0 IG 1.9"
+description: >
+  Reference-only baseline for FDA eCTD v4.0. This profile records the
+  current public specification package versions and makes clear that
+  v4.0 message, controlled vocabulary, regional Module 1, and validation
+  criteria checks are not yet implemented by this application. It must
+  not be used to imply regulatory validation coverage.
+
+sources:
+  ich_implementation_guide:
+    title: ICH eCTD v4.0 Implementation Guide Package
+    version: "1.6 (FDA support begins 2025-02-18; ICH latest package page accessed 2026-12-09)"
+    url: https://admin.ich.org/page/ich-electronic-common-technical-document-ectd-v40
+  ich_controlled_vocabulary:
+    title: ICH eCTD v4.0 Controlled Vocabulary Package
+    version: "1.0 (ICH CV package ReadMe 1.0.3; latest ICH page accessed 2026-12-09)"
+    url: https://admin.ich.org/page/ich-electronic-common-technical-document-ectd-v40
+  fda_regional_implementation_guide:
+    title: FDA Regional eCTD v4.0 Module 1 Implementation Guide
+    version: "1.9 (support begins 2026-09-28)"
+    url: https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v40-and-regional-m1
+  fda_regional_controlled_vocabulary:
+    title: FDA Regional Controlled Vocabulary eCTD v4.0 Package
+    version: "1.2 (support begins 2026-09-28)"
+    url: https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v40-and-regional-m1
+  fda_technical_conformance:
+    title: eCTD v4.0 Technical Conformance Guide
+    version: "1.5 (support begins 2026-07-09)"
+    url: https://www.fda.gov/media/179700/download
+  fda_validation_criteria:
+    title: Specifications for eCTD v4.0 Validation Criteria
+    version: "1.7 (support begins 2026-10-16)"
+    url: https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v40-and-regional-m1
+  fda_standards:
+    title: FDA eCTD Submission Standards for eCTD v4.0 and Regional M1
+    version: "webpage, accessed 2026-12-09"
+    url: https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v40-and-regional-m1
+
+rules:
+  - rule_id: FDA-ECTD4-VAL-001
+    title: FDA eCTD v4.0 validation criteria
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      The FDA v4.0 validation criteria document is version 1.7. Criteria
+      must be reviewed individually against the matching technical guide,
+      implementation guide, controlled vocabularies, and representative
+      fixtures before an automated rule is claimed as implemented.
+    source_ids: [fda_validation_criteria, fda_technical_conformance, fda_standards]
+
+  - rule_id: ICH-ECTD4-MSG-001
+    title: ICH v4.0 message and schema validation
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      The harmonized v4.0 message model and supplied schema set require a
+      dedicated validator path. The current v3.2.2 index.xml, leaf, sequence
+      folder, and us-regional.xml assumptions are not v4.0 message validation.
+      Official schema files are not bundled; use the complete authoritative
+      package, preserving its coreschemas and schema directories.
+    source_ids: [ich_implementation_guide, fda_standards]
+
+  - rule_id: FDA-ECTD4-M1-001
+    title: FDA v4.0 Regional Module 1 validation
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      FDA Regional Module 1 requires its own versioned implementation guide,
+      controlled vocabulary package, and validation criteria. No regional
+      Module 1 validation is currently implemented.
+    source_ids: [fda_regional_implementation_guide, fda_regional_controlled_vocabulary, fda_validation_criteria]
+
+  - rule_id: FDA-ECTD4-TCG-001
+    title: FDA v4.0 Technical Conformance Guide checks
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      The FDA v4.0 Technical Conformance Guide version 1.5 is recorded as a
+      governing reference. Its applicable checks have not yet been translated
+      into executable rules and tests.
+    source_ids: [fda_technical_conformance, fda_standards]
