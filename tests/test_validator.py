@@ -29,23 +29,23 @@ def test_malformed_xml_is_reported(tmp_path: Path) -> None:
 
 
 def test_xsd_validation_passes_for_valid_document(tmp_path: Path) -> None:
-    xml = tmp_path / "index.xml"
+    xml = tmp_path / "payload.xml"
     xsd = tmp_path / "test.xsd"
     xml.write_text("<root><item>ok</item></root>", encoding="utf-8")
     xsd.write_text(XSD, encoding="utf-8")
 
-    findings = validate_submission(tmp_path, xsd)
+    findings = validate_submission(tmp_path, xsd, xml)
 
     assert not [finding for finding in findings if finding.rule_id == "XSD-002"]
 
 
 def test_xsd_validation_reports_invalid_document(tmp_path: Path) -> None:
-    xml = tmp_path / "index.xml"
+    xml = tmp_path / "payload.xml"
     xsd = tmp_path / "test.xsd"
     xml.write_text("<root><unexpected/></root>", encoding="utf-8")
     xsd.write_text(XSD, encoding="utf-8")
 
-    findings = validate_submission(tmp_path, xsd)
+    findings = validate_submission(tmp_path, xsd, xml)
 
     assert any(finding.rule_id == "XSD-002" for finding in findings)
 
