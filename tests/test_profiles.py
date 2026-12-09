@@ -53,11 +53,11 @@ def test_fda_v4_profile_does_not_claim_v3_specific_rule_support() -> None:
 def test_profile_rejects_unknown_source_reference(tmp_path: Path) -> None:
     invalid = tmp_path / "invalid.yaml"
     invalid.write_text(
-        "profile_id: test\\nname: Test\\nauthority: Test\\nectd_version: '3'\\n"
-        "module_1_version: '1'\\ndescription: Test\\nsources: {}\\n"
-        "rules:\\n  - rule_id: R1\\n    title: Rule\\n    status: planned\\n"
-        "    regulatory_criterion: true\\n    description: Test\\n"
-        "    source_ids: [missing]\\n",
+        "profile_id: test\nname: Test\nauthority: Test\nectd_version: '3'\n"
+        "module_1_version: '1'\ndescription: Test\nsources: {}\n"
+        "rules:\n  - rule_id: R1\n    title: Rule\n    status: planned\n"
+        "    regulatory_criterion: true\n    description: Test\n"
+        "    source_ids: [missing]\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="unknown source"):
