@@ -22,19 +22,24 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Open eCTD Validator")
-        self.resize(900, 620)
+        self.resize(900, 640)
 
         self.selected_folder: Path | None = None
         self.selected_xsd: Path | None = None
+        self.selected_xml_target: Path | None = None
         self.folder_label = QLabel("No submission folder selected")
-        self.schema_label = QLabel("XSD: not selected (schema validation disabled)")
+        self.schema_label = QLabel("XSD: not selected")
+        self.target_label = QLabel("XML target: not selected")
         self.results = QPlainTextEdit()
         self.results.setReadOnly(True)
 
         choose_button = QPushButton("Choose submission folder")
         choose_button.clicked.connect(self.choose_folder)
 
-        schema_button = QPushButton("Choose local XSD (optional)")
+        target_button = QPushButton("Choose XML document for XSD validation")
+        target_button.clicked.connect(self.choose_xml_target)
+
+        schema_button = QPushButton("Choose local XSD")
         schema_button.clicked.connect(self.choose_schema)
 
         validate_button = QPushButton("Run available checks")
@@ -44,6 +49,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.2.0 development build"))
         layout.addWidget(self.folder_label)
         layout.addWidget(choose_button)
+        layout.addWidget(self.target_label)
+        layout.addWidget(target_button)
         layout.addWidget(self.schema_label)
         layout.addWidget(schema_button)
         layout.addWidget(validate_button)
@@ -59,6 +66,17 @@ class MainWindow(QMainWindow):
             self.selected_folder = Path(folder)
             self.folder_label.setText(str(self.selected_folder))
             self.results.clear()
+
+    def choose_xml_target(self) -> None:
+        xml_file, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select XML document to validate",
+            str(self.selected_folder or Path.home()),
+            "XML files (*.xml);;All files (*)",
+        )
+        if xml_file:
+            self.selected_xml_target = Path(xml_file)
+            self.target_label.setText(f"XML target: {self.selected_xml_target}")
 
     def choose_schema(self) -> None:
         schema, _ = QFileDialog.getOpenFileName(
@@ -77,15 +95,17 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            findings = validate_submission(self.selected_folder, self.selected_xsd)
+            findings = validate_submission(
+                self.selected_folder,
+                self.selected_xsd,
+                self.selected_xml_target,
+            )
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Inspection failed", str(exc))
             return
 
         if not findings:
             message = "No findings from the currently implemented checks."
-            if self.selected_xsd is None:
-                message += "\nNo XSD was selected, so schema validation was not run."
             message += "\nThis is not confirmation of full eCTD compliance."
             self.results.setPlainText(message)
             return
