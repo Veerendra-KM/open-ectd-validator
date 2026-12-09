@@ -2,7 +2,7 @@
 
 An independent, offline-first desktop application for inspecting eCTD submission packages and running transparent, profile-driven checks.
 
-> **Project status:** version 0.3.0 development milestone. This project is not affiliated with or endorsed by Lorenz Life Sciences, FDA, EMA, Health Canada, or any other regulator. It does not claim parity with commercial validation products or complete regulatory validation coverage.
+> **Project status:** version 0.4.0 development milestone. This project is not affiliated with or endorsed by Lorenz Life Sciences, FDA, EMA, Health Canada, or any other regulator. It does not claim parity with commercial validation products or complete regulatory validation coverage.
 
 ## Current capabilities
 
@@ -52,6 +52,26 @@ The current sequence inspection recognizes four-digit folders directly beneath t
 
 Leaf references are resolved relative to the sequence folder containing the index. Remote URI references are not checked. References that remain inside the selected submission root are permitted, including relative paths to earlier sequences.
 
+## Validation profiles
+
+Version 0.4.0 introduces a YAML profile catalogue and a safe profile loader.
+The initial FDA profile is at `profiles/fda_ectd_3_2_2.yaml`. It records the
+authority, eCTD and Regional Module 1 versions, source-document versions,
+and the implementation status of each catalogued rule.
+
+Rule statuses are explicit:
+
+- `implemented_generic`: a generic application check exists; this is not by
+  itself a claim that an FDA validation criterion has been implemented.
+- `planned`: identified for future development.
+- `not_implemented`: known scope, not yet automated.
+- `reference_only`: retained as supporting reference information.
+
+The profile loader validates required metadata, unique rule IDs, status values,
+and source references. Profiles are descriptive in this milestone; selecting
+the FDA profile does not yet activate a complete set of FDA-specific rules.
+The FDA source list is versioned and must be reviewed for updates before use.
+
 ## Quick start
 
 ```bash
@@ -69,7 +89,7 @@ pytest
 ## Not yet implemented
 
 - Full eCTD v3.2.2 / v4.0 structural and lifecycle validation
-- Region-specific FDA, EU, Health Canada and other validation profiles
+- Executable regional FDA, EU, Health Canada and other validation rules beyond the initial profile catalogue
 - Broader checksum coverage and authoritative format-specific checksum parsing
 - PDF readability and metadata checks
 - HTML, CSV and PDF report export
