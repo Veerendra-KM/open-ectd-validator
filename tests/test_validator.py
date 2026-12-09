@@ -135,3 +135,38 @@ def test_sequence_number_gap_is_informational(tmp_path: Path) -> None:
         (folder / "index.xml").write_text("<root/>", encoding="utf-8")
     findings = validate_submission(tmp_path)
     assert any(finding.rule_id == "SEQ-002" and finding.severity == "INFO" for finding in findings)
+
+
+
+def test_fda_criterion_2_reports_missing_us_regional_xml(tmp_path: Path) -> None:
+    sequence = tmp_path / "0000"
+    sequence.mkdir()
+    findings = validate_submission(tmp_path, include_fda_criterion_2=True)
+    criterion = [item for item in findings if item.rule_id == "FDA-CRIT-0002"]
+    assert len(criterion) == 1
+    assert criterion[0].severity == "ERROR"
+    assert criterion[0].path == "0000/us-regional.xml"
+    assert "High" in criterion[0].message
+
+
+def test_fda_criterion_2_passes_when_us_regional_xml_exists(tmp_path: Path) -> None:
+    sequence = tmp_path / "0000"
+    sequence.mkdir()
+    (sequence / "us-regional.xml").write_text("<us-regional/>", encoding="utf-8")
+    findings = validate_submission(tmp_path, include_fda_criterion_2=True)
+    assert not [item for item in findings if item.rule_id == "FDA-CRIT-0002"]
+
+
+def test_fda_criterion_2_is_opt_in_for_generic_validation(tmp_path: Path) -> None:
+    (tmp_path / "0000").mkdir()
+    findings = validate_submission(tmp_path)
+    assert not [item for item in findings if item.rule_id == "FDA-CRIT-0002"]
+
+
+def test_fda_criterion_2_checks_each_sequence(tmp_path: Path) -> None:
+    for name in ("0000", "0001"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "0000" / "us-regional.xml").write_text("<us-regional/>", encoding="utf-8")
+    findings = validate_submission(tmp_path, include_fda_criterion_2=True)
+    criterion = [item for item in findings if item.rule_id == "FDA-CRIT-0002"]
+    assert [item.path for item in criterion] == ["0001/us-regional.xml"]
