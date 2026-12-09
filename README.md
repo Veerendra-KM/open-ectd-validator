@@ -16,7 +16,7 @@ An independent, offline-first desktop application for inspecting eCTD submission
 - Detect duplicate leaf IDs within an individual sequence index.
 - Report sequence-number gaps as informational findings.
 - Display findings with rule ID, severity, affected path, and remediation guidance.
-- Optionally run an independent FDA criterion 2 pre-check for us-regional.xml in each detected sequence folder (US eCTD v3.2.2 / Regional DTD 3.3).
+- Optionally run an independent FDA criterion 2 pre-check for `us-regional.xml` in each detected sequence folder (US eCTD v3.2.2 / Regional DTD 3.3).
 
 ## Version 0.3 rule IDs
 
@@ -56,35 +56,46 @@ Leaf references are resolved relative to the sequence folder containing the inde
 
 ## Validation profiles
 
-Version 0.4.0 introduces a YAML profile catalogue and a safe profile loader.
-The initial FDA profile is at `profiles/fda_ectd_3_2_2.yaml`. It records the
-authority, eCTD and Regional Module 1 versions, source-document versions,
-and the implementation status of each catalogued rule.
+The YAML profile catalogue keeps specification versions and implementation status explicit:
+
+- `profiles/fda_ectd_3_2_2.yaml`: FDA eCTD v3.2.2 / US Regional DTD 3.3 profile. It includes the independent, opt-in Criterion 2 file-presence pre-check.
+- `profiles/fda_ectd_4_0.yaml`: FDA eCTD v4.0 reference catalogue. This is **not an executable v4.0 validator**. All v4.0 regulatory rules are marked `not_implemented`.
 
 Rule statuses are explicit:
 
-- `implemented_generic`: a generic application check exists; this is not by
-  itself a claim that an FDA validation criterion has been implemented.
+- `implemented_generic`: a generic application check exists; this is not by itself a claim that an FDA validation criterion has been implemented.
+- `implemented_independent_precheck`: an independent local pre-check exists; it is not an authority-certified validation result.
 - `planned`: identified for future development.
 - `not_implemented`: known scope, not yet automated.
 - `reference_only`: retained as supporting reference information.
 
-The profile loader validates required metadata, unique rule IDs, status values,
-and source references. The FDA criterion 2 presence check is executable as an
-explicit opt-in pre-check in the desktop application. It checks only for the
-file's presence, not its XML validity, DTD conformance, or metadata. FDA's
-criteria document states that error codes 2 through 7 are not validated by a
-commercial off-the-shelf product; this independent implementation must not be
-presented as an FDA-certified result. Other FDA-specific rules remain planned
-or not implemented. The FDA eCTD validation criteria reference is version 4.7
-(updated 2026-10-16).
+The v3.2.2 FDA criterion 2 check verifies only the presence of `us-regional.xml`, not its XML validity, DTD conformance, or metadata. FDA's v3.2.2 criteria document states that error codes 2 through 7 are not validated by a commercial off-the-shelf product; this independent implementation must not be presented as an FDA-certified result.
+
+### eCTD v4.0 support status
+
+The current v4.0 profile records these FDA reference baselines, accessed 2026-12-09:
+
+| Specification | Version recorded |
+| --- | --- |
+| ICH eCTD v4.0 Implementation Guide Package | 1.6 |
+| ICH Controlled Vocabulary package | CV ReadMe 1.0.3; Code List 7.0 |
+| FDA Regional eCTD v4.0 Module 1 Implementation Guide | 1.9 |
+| FDA Regional Controlled Vocabulary package | 1.2 |
+| FDA eCTD v4.0 Technical Conformance Guide | 1.5 |
+| FDA eCTD v4.0 Validation Criteria | 1.7 |
+
+The v4.0 profile is a specification inventory and implementation boundary, not proof of support. The current engine's four-digit sequence-folder, `index.xml`, leaf-ID, checksum, and `us-regional.xml` assumptions belong to its existing v3.2.2-oriented checks. They must not be applied as v4.0 validation rules.
+
+A real v4.0 implementation needs a separate message-model parser and schema-validation path using the official ICH v4.0 schema package, plus FDA Regional Module 1 rules, controlled-vocabulary checks, and criterion-by-criterion tests against the matching FDA v4.0 validation criteria and Technical Conformance Guide. The official ICH schema archive contains both `coreschemas` and `schema` directories; preserve the complete directory structure when configuring local schema validation. Regulatory schema packages are not bundled in this repository.
+
+FDA currently accepts new applications in eCTD v4.0 and supports forward compatibility for existing v3.2.2 applications. Confirm current agency and application-specific requirements before use.
 
 ## Quick start
 
 ```bash
 python -m venv .venv
 # Windows:
-.venv\Scripts\activate
+.venv\\Scripts\\activate
 # macOS/Linux:
 source .venv/bin/activate
 
@@ -95,12 +106,14 @@ pytest
 
 ## Not yet implemented
 
-- Full eCTD v3.2.2 / v4.0 structural and lifecycle validation
-- FDA criterion 2 pre-check is limited to file presence; XML/DTD validation and the remaining FDA, EU, Health Canada and other regional rules are not implemented
-- Broader checksum coverage and authoritative format-specific checksum parsing
-- PDF readability and metadata checks
-- HTML, CSV and PDF report export
-- Windows installer and offline installation tests
+- Full eCTD v3.2.2 structural and lifecycle validation.
+- Executable eCTD v4.0 message, schema, controlled-vocabulary, and lifecycle validation.
+- FDA v4.0 Regional Module 1 rules and criterion-by-criterion validation checks.
+- FDA criterion 2 pre-check is limited to file presence; XML/DTD validation and the remaining FDA, EU, Health Canada and other regional rules are not implemented.
+- Broader checksum coverage and authoritative format-specific checksum parsing.
+- PDF readability and metadata checks.
+- HTML, CSV and PDF report export.
+- Windows installer and offline installation tests.
 
 ## Safety and scope
 
