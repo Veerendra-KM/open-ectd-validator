@@ -1,0 +1,74 @@
+profile_id: FDA-ECTD-3.2.2
+name: US FDA eCTD v3.2.2 with Regional Module 1
+authority: US FDA CDER/CBER
+ectd_version: "3.2.2"
+module_1_version: "3.3"
+description: >
+  Initial profile catalogue for FDA eCTD v3.2.2. This manifest records
+  authoritative reference versions and separates generic application checks
+  from actual FDA validation criteria. It is not a complete FDA validation
+  profile and does not reproduce proprietary validation-tool rules.
+
+sources:
+  fda_standards:
+    title: FDA eCTD Submission Standards for eCTD v3.2.2 and Regional M1
+    version: "webpage, accessed 2026-12-09"
+    url: https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1
+  fda_guidance:
+    title: Providing Regulatory Submissions in Electronic Format: eCTD Specifications
+    version: "Final Guidance, Revision 8"
+    url: https://www.fda.gov/media/135373/download
+  ich_ectd:
+    title: ICH Electronic Common Technical Document Specification
+    version: "3.2.2"
+    url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/
+
+rules:
+  - rule_id: SEQ-001
+    title: Sequence folder contains index.xml
+    status: implemented_generic
+    regulatory_criterion: false
+    description: >
+      The application reports when a detected four-digit sequence directory
+      lacks index.xml. This is a generic package-structure check, not a claim
+      that this rule alone reproduces an FDA validation criterion.
+    source_ids: [fda_guidance, ich_ectd]
+
+  - rule_id: MD5-003
+    title: Sequence index checksum comparison
+    status: implemented_generic
+    regulatory_criterion: false
+    description: >
+      The application compares the MD5 of index.xml with a single recognizable
+      digest in index-md5.txt. This is a narrow generic integrity check; it is
+      not represented as an FDA validation criterion or a complete checksum parser.
+    source_ids: [fda_guidance, ich_ectd]
+
+  - rule_id: FDA-VAL-001
+    title: FDA eCTD validation criteria catalogue
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      The current FDA validation-criteria document must be reviewed criterion
+      by criterion before any FDA-specific automated rule is implemented.
+    source_ids: [fda_standards]
+
+  - rule_id: FDA-M1-001
+    title: FDA Regional Module 1 backbone and metadata checks
+    status: planned
+    regulatory_criterion: true
+    description: >
+      Regional M1 validation requires versioned DTDs, attribute lists,
+      controlled values, and the applicable Module 1 specification. No
+      regional M1 checks are claimed as implemented in this milestone.
+    source_ids: [fda_standards]
+
+  - rule_id: FDA-LCM-001
+    title: FDA lifecycle and sequence-history validation
+    status: planned
+    regulatory_criterion: true
+    description: >
+      Lifecycle operations, document replacement relationships, and
+      cross-sequence history require dedicated rules and representative
+      fixtures. The current generic checks do not implement these controls.
+    source_ids: [fda_standards, ich_ectd]
