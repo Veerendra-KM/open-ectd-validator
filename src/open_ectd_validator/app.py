@@ -22,7 +22,7 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Open eCTD Validator")
-        self.resize(900, 640)
+        self.resize(900, 660)
 
         self.selected_folder: Path | None = None
         self.selected_xsd: Path | None = None
@@ -46,7 +46,7 @@ class MainWindow(QMainWindow):
         validate_button.clicked.connect(self.run_validation)
 
         layout = QVBoxLayout()
-        layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.2.0 development build"))
+        layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.3.0 development build"))
         layout.addWidget(self.folder_label)
         layout.addWidget(choose_button)
         layout.addWidget(self.target_label)
@@ -105,9 +105,10 @@ class MainWindow(QMainWindow):
             return
 
         if not findings:
-            message = "No findings from the currently implemented checks."
-            message += "\nThis is not confirmation of full eCTD compliance."
-            self.results.setPlainText(message)
+            self.results.setPlainText(
+                "No findings from the currently implemented checks.\n"
+                "This is not confirmation of full eCTD compliance."
+            )
             return
 
         lines = [
