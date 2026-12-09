@@ -17,7 +17,7 @@ sources:
     url: https://admin.ich.org/page/ich-electronic-common-technical-document-ectd-v40
   ich_controlled_vocabulary:
     title: ICH eCTD v4.0 Controlled Vocabulary Package
-    version: "1.0 (ICH CV package ReadMe 1.0.3; latest ICH page accessed 2026-12-09)"
+    version: "ICH CV package ReadMe 1.0.3; Code List 7.0 (latest ICH page accessed 2026-12-09)"
     url: https://admin.ich.org/page/ich-electronic-common-technical-document-ectd-v40
   fda_regional_implementation_guide:
     title: FDA Regional eCTD v4.0 Module 1 Implementation Guide
