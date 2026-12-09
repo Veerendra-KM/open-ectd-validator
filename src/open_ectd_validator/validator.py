@@ -351,8 +351,9 @@ def validate_submission(
                 recommendation="Select the submission package root and verify its contents.",
             )
         )
-        return findings
-
+        # Continue inspecting directories even when the package has no files.
+        # Empty sequence folders are meaningful structural findings.
+    
     for xml_file in inventory.xml_files:
         findings.extend(validate_xml_file(xml_file, inventory.root))
 
