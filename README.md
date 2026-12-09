@@ -16,6 +16,7 @@ An independent, offline-first desktop application for inspecting eCTD submission
 - Detect duplicate leaf IDs within an individual sequence index.
 - Report sequence-number gaps as informational findings.
 - Display findings with rule ID, severity, affected path, and remediation guidance.
+- Optionally run an independent FDA criterion 2 pre-check for us-regional.xml in each detected sequence folder (US eCTD v3.2.2 / Regional DTD 3.3).
 
 ## Version 0.3 rule IDs
 
@@ -37,6 +38,7 @@ An independent, offline-first desktop application for inspecting eCTD submission
 | MD5-003 | Calculated index.xml MD5 does not match checksum file |
 | LIFE-001 | Duplicate leaf ID within a sequence index |
 | PKG-001 | Selected folder contains no files |
+| FDA-CRIT-0002 | FDA criterion 2 pre-check: missing us-regional.xml in a detected sequence (opt-in) |
 
 ## Checksum scope and limitations
 
@@ -68,9 +70,14 @@ Rule statuses are explicit:
 - `reference_only`: retained as supporting reference information.
 
 The profile loader validates required metadata, unique rule IDs, status values,
-and source references. Profiles are descriptive in this milestone; selecting
-the FDA profile does not yet activate a complete set of FDA-specific rules.
-The FDA source list is versioned and must be reviewed for updates before use. The FDA eCTD validation criteria reference is version 4.7 (updated 2026-10-16).
+and source references. The FDA criterion 2 presence check is executable as an
+explicit opt-in pre-check in the desktop application. It checks only for the
+file's presence, not its XML validity, DTD conformance, or metadata. FDA's
+criteria document states that error codes 2 through 7 are not validated by a
+commercial off-the-shelf product; this independent implementation must not be
+presented as an FDA-certified result. Other FDA-specific rules remain planned
+or not implemented. The FDA eCTD validation criteria reference is version 4.7
+(updated 2026-10-16).
 
 ## Quick start
 
@@ -89,7 +96,7 @@ pytest
 ## Not yet implemented
 
 - Full eCTD v3.2.2 / v4.0 structural and lifecycle validation
-- Executable regional FDA, EU, Health Canada and other validation rules beyond the initial profile catalogue
+- FDA criterion 2 pre-check is limited to file presence; XML/DTD validation and the remaining FDA, EU, Health Canada and other regional rules are not implemented
 - Broader checksum coverage and authoritative format-specific checksum parsing
 - PDF readability and metadata checks
 - HTML, CSV and PDF report export
