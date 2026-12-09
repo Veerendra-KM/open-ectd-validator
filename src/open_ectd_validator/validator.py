@@ -1,9 +1,11 @@
-"""Initial validation engine for local eCTD package checks.
+"""Validation engine for local eCTD package inspection.
 
-This module deliberately reports only checks that are implemented. Passing
-these checks is not confirmation of regulatory or full eCTD compliance.
+Only explicitly implemented checks are reported. Passing these checks is not
+confirmation of regulatory or full eCTD compliance.
 """
 
+import hashlib
+import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -11,6 +13,9 @@ from lxml import etree
 
 from .models import Finding
 from .scanner import scan_submission
+
+SEQUENCE_NAME = re.compile(r"^\d{4}$")
+MD5_TOKEN = re.compile(r"(?i)(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")
 
 
 def _relative_path(path: Path, root: Path) -> str:
@@ -56,7 +61,7 @@ def validate_xml_against_xsd(
     xsd_path: str | Path,
     submission_root: str | Path,
 ) -> list[Finding]:
-    """Validate one explicitly selected XML file against a local XSD."""
+    """Validate one explicitly selected XML document against a local XSD."""
     xml_file = Path(xml_path)
     schema_file = Path(xsd_path)
     root = Path(submission_root).resolve()
@@ -118,12 +123,7 @@ def validate_xml_against_xsd(
 
 
 def _check_leaf_references(index_file: Path, submission_root: Path) -> list[Finding]:
-    """Check local xlink:href references in an eCTD index.xml.
-
-    References are resolved from the sequence folder containing index.xml.
-    Relative references to earlier sequences are permitted when they remain
-    inside the overall submission root. Remote URI references are not checked.
-    """
+    """Check local xlink:href references in an eCTD index.xml."""
     findings: list[Finding] = []
     sequence_root = index_file.parent.resolve()
     xlink_href = "{http://www.w3.org/1999/xlink}href"
@@ -175,6 +175,159 @@ def _check_leaf_references(index_file: Path, submission_root: Path) -> list[Find
     return findings
 
 
+def _check_duplicate_leaf_ids(index_file: Path, submission_root: Path) -> list[Finding]:
+    """Report duplicate non-empty leaf IDs within one sequence index."""
+    try:
+        document = etree.parse(str(index_file), _safe_xml_parser())
+    except (etree.XMLSyntaxError, OSError):
+        return []
+
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for leaf in document.xpath("//*[local-name()='leaf']"):
+        leaf_id = leaf.get("ID") or leaf.get("id")
+        if not leaf_id:
+            continue
+        if leaf_id in seen:
+            duplicates.add(leaf_id)
+        seen.add(leaf_id)
+
+    return [
+        Finding(
+            rule_id="LIFE-001",
+            severity="ERROR",
+            message=f"Duplicate leaf identifier found in this sequence: {leaf_id}",
+            path=_relative_path(index_file, submission_root),
+            recommendation="Ensure each leaf ID is unique within the sequence index.",
+        )
+        for leaf_id in sorted(duplicates)
+    ]
+
+
+def _check_sequence_checksum(sequence_dir: Path, submission_root: Path) -> list[Finding]:
+    """Verify index-md5.txt against index.xml when a checksum file is present.
+
+    The file must contain exactly one unambiguous 32-character hexadecimal
+    MD5 token. Other formats are reported for manual review rather than guessed.
+    """
+    index_file = sequence_dir / "index.xml"
+    checksum_file = sequence_dir / "index-md5.txt"
+    rel_checksum = _relative_path(checksum_file, submission_root)
+
+    if not checksum_file.is_file():
+        return [
+            Finding(
+                rule_id="MD5-000",
+                severity="INFO",
+                message="No index-md5.txt was found; checksum verification was not performed for this sequence.",
+                path=_relative_path(sequence_dir, submission_root),
+                recommendation="If the applicable submission specification requires this file, include it and verify the expected format.",
+            )
+        ]
+
+    if not index_file.is_file():
+        return [
+            Finding(
+                rule_id="MD5-001",
+                severity="ERROR",
+                message="index-md5.txt exists but index.xml is missing.",
+                path=rel_checksum,
+                recommendation="Restore the matching index.xml or review the sequence package.",
+            )
+        ]
+
+    try:
+        checksum_text = checksum_file.read_text(encoding="ascii")
+    except (OSError, UnicodeError) as exc:
+        return [
+            Finding(
+                rule_id="MD5-002",
+                severity="ERROR",
+                message=f"Checksum file could not be read as ASCII: {exc}",
+                path=rel_checksum,
+                recommendation="Check the checksum file encoding and contents.",
+            )
+        ]
+
+    tokens = MD5_TOKEN.findall(checksum_text)
+    if len(tokens) != 1:
+        return [
+            Finding(
+                rule_id="MD5-002",
+                severity="WARNING",
+                message="Checksum file does not contain exactly one recognizable MD5 value; it was not interpreted.",
+                path=rel_checksum,
+                recommendation="Review the checksum file format against the applicable technical specification.",
+            )
+        ]
+
+    actual = hashlib.md5(index_file.read_bytes()).hexdigest()
+    expected = tokens[0].lower()
+    if actual != expected:
+        return [
+            Finding(
+                rule_id="MD5-003",
+                severity="ERROR",
+                message="The index.xml MD5 checksum does not match index-md5.txt.",
+                path=rel_checksum,
+                recommendation="Regenerate the checksum using the required submission workflow and recheck index.xml integrity.",
+            )
+        ]
+
+    return []
+
+
+def _check_sequence_structure(root: Path, directories: tuple[Path, ...]) -> list[Finding]:
+    """Inspect immediate child folders that use four-digit sequence names."""
+    findings: list[Finding] = []
+    sequence_dirs = sorted(
+        (path for path in directories if path.parent == root and SEQUENCE_NAME.fullmatch(path.name)),
+        key=lambda path: int(path.name),
+    )
+
+    if not sequence_dirs:
+        return [
+            Finding(
+                rule_id="SEQ-000",
+                severity="INFO",
+                message="No four-digit sequence folders were detected directly under the selected root.",
+                path=".",
+                recommendation="Confirm that the selected folder is the sequence-package root and that its structure matches the intended eCTD version.",
+            )
+        ]
+
+    numbers = [int(path.name) for path in sequence_dirs]
+    for sequence_dir in sequence_dirs:
+        index_file = sequence_dir / "index.xml"
+        if not index_file.is_file():
+            findings.append(
+                Finding(
+                    rule_id="SEQ-001",
+                    severity="ERROR",
+                    message=f"Sequence folder {sequence_dir.name} does not contain index.xml.",
+                    path=_relative_path(sequence_dir, root),
+                    recommendation="Check the sequence folder and restore its index.xml if required.",
+                )
+            )
+        findings.extend(_check_sequence_checksum(sequence_dir, root))
+        if index_file.is_file():
+            findings.extend(_check_duplicate_leaf_ids(index_file, root))
+
+    for previous, current in zip(numbers, numbers[1:]):
+        if current - previous > 1:
+            findings.append(
+                Finding(
+                    rule_id="SEQ-002",
+                    severity="INFO",
+                    message=f"Sequence numbering has a gap between {previous:04d} and {current:04d}.",
+                    path=".",
+                    recommendation="Confirm whether omitted sequence numbers are expected for this submission package.",
+                )
+            )
+
+    return findings
+
+
 def validate_submission(
     root: str | Path,
     xsd_path: str | Path | None = None,
@@ -183,8 +336,7 @@ def validate_submission(
     """Run implemented checks on a submission folder.
 
     XSD validation is run only when both a local schema and a specific XML
-    target are supplied. This prevents applying one schema indiscriminately to
-    unrelated XML documents in the same submission.
+    target are supplied. This is not a regional eCTD validation profile.
     """
     inventory = scan_submission(root)
     findings: list[Finding] = []
@@ -207,6 +359,8 @@ def validate_submission(
     for index_file in inventory.files:
         if index_file.name.lower() == "index.xml":
             findings.extend(_check_leaf_references(index_file, inventory.root))
+
+    findings.extend(_check_sequence_structure(inventory.root, inventory.directories))
 
     if xsd_path is not None and xsd_target is None:
         findings.append(
