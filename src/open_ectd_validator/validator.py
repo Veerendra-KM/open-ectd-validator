@@ -348,10 +348,45 @@ def _check_sequence_structure(root: Path, directories: tuple[Path, ...]) -> list
     return findings
 
 
+def validate_fda_criterion_2(submission_root: str | Path) -> list[Finding]:
+    """Independently pre-check FDA eCTD v3.2.2 criterion 2.
+
+    The selected root is expected to contain four-digit sequence folders.
+    Each detected sequence folder is checked for its us-regional.xml file.
+    This is a local presence check only; it does not validate the XML, DTD,
+    sequence metadata, or the FDA submission as a whole.
+    """
+    root = Path(submission_root).resolve()
+    try:
+        sequence_dirs = sorted((
+            path for path in root.iterdir()
+            if path.is_dir() and not path.is_symlink()
+            and SEQUENCE_NAME.fullmatch(path.name)
+        ), key=lambda path: int(path.name))
+    except OSError as exc:
+        return [Finding(
+            rule_id="FDA-CRIT-0002", severity="WARNING",
+            message=f"FDA criterion 2 pre-check could not inspect the submission root: {exc}",
+            path=".", recommendation="Check folder permissions and retry the pre-check.",
+        )]
+
+    findings: list[Finding] = []
+    for sequence_dir in sequence_dirs:
+        regional_backbone = sequence_dir / "us-regional.xml"
+        if not regional_backbone.is_file():
+            findings.append(Finding(
+                rule_id="FDA-CRIT-0002", severity="ERROR",
+                message=("FDA validation criterion 2 (High): sequence is missing the required us-regional.xml file."),
+                path=_relative_path(regional_backbone, root),
+                recommendation=("Confirm this is an FDA eCTD v3.2.2 submission using US Regional DTD 3.3, then include the correct us-regional.xml in this sequence."),
+            ))
+    return findings
+
 def validate_submission(
     root: str | Path,
     xsd_path: str | Path | None = None,
     xsd_target: str | Path | None = None,
+    include_fda_criterion_2: bool = False,
 ) -> list[Finding]:
     """Run implemented checks on a submission folder.
 
@@ -382,6 +417,9 @@ def validate_submission(
             findings.extend(_check_leaf_references(index_file, inventory.root))
 
     findings.extend(_check_sequence_structure(inventory.root, inventory.directories))
+
+    if include_fda_criterion_2:
+        findings.extend(validate_fda_criterion_2(inventory.root))
 
     if xsd_path is not None and xsd_target is None:
         findings.append(
