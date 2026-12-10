@@ -241,6 +241,7 @@ def run_regression_suite(*, manifest: dict[str, Any], fixture_root: str | Path,
         "manifest_rule_id": manifest.get("rule_id"),
         "proposed_rule": deepcopy(proposed_rule),
         "draft_id": (draft_record or {}).get("draft_id"),
+        "draft_author": (draft_record or {}).get("author"),
         "draft_version": (draft_record or {}).get("version"),
         "draft_status": (draft_record or {}).get("draft_status"),
         "draft_approval": deepcopy((draft_record or {}).get("approval")),
@@ -316,6 +317,8 @@ def approve_release(laboratory: dict[str, Any], run_id: str, *, reviewer: str,
         raise ValueError("Rule Studio approval does not match the tested draft version.")
     if not reviewer.strip() or not note.strip():
         raise ValueError("Independent reviewer and approval note are required.")
+    if report.get("draft_author") and reviewer.strip().casefold() == report["draft_author"].strip().casefold():
+        raise ValueError("The rule author cannot approve the release.")
     release = {
         "release_id": f"REL-{uuid4().hex[:12].upper()}",
         "run_id": run_id, "rule_id": report["rule_id"],
