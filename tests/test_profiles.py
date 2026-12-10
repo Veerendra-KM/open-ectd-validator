@@ -81,7 +81,7 @@ def test_regional_profiles_load_and_keep_regulatory_rules_unimplemented(profile_
     assert profile.ectd_version in {"3.2.2", "4.0"}
     assert profile.sources
     assert profile.rules
-    assert all(rule.status in {"not_implemented", "planned"} for rule in profile.rules)
+    assert all(rule.status in {"not_implemented", "planned", "implemented_generic", "implemented_independent_precheck"} for rule in profile.rules)
     assert all(rule.regulatory_criterion for rule in profile.rules)
     assert all(rule.source_ids for rule in profile.rules)
 
@@ -90,3 +90,13 @@ def test_regional_profiles_do_not_inherit_us_fda_criterion_2() -> None:
     for profile_path in REGIONAL_PROFILES:
         profile = load_profile(profile_path)
         assert all(rule.rule_id != "FDA-CRIT-0002" for rule in profile.rules)
+
+
+def test_eu_v3_profile_marks_only_limited_regional_prechecks_as_implemented() -> None:
+    profile = load_profile(ROOT / "profiles" / "eu_ectd_3_2_2.yaml")
+    statuses = {rule.rule_id: rule.status for rule in profile.rules}
+    assert statuses["EU-M1-001"] == "implemented_independent_precheck"
+    assert statuses["DTD-001"] == "implemented_generic"
+    assert statuses["DTD-002"] == "implemented_independent_precheck"
+    assert statuses["EU-VAL-001"] == "not_implemented"
+    assert statuses["EU-FMT-001"] == "not_implemented"
