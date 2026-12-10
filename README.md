@@ -351,3 +351,19 @@ The loader validates catalogue structure, unique identifiers and source/relation
 **Lifecycle caution:** v3.2.2 operation semantics are based on the ICH specification's leaf operation and `modified-file` model. eCTD v4.0 uses a different message/document/Context of Use model; this catalogue does not assert a one-to-one operation mapping. Authority-specific implementation guides may add constraints and must take precedence for regional execution.
 
 **Primary references:** [ICH M4(R4) CTD organisation](https://ich.org/guidelines/m4/), [ICH eCTD v3.2.2 specification](https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/), [FDA eCTD v3.2.2 standards](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1), [EMA eCTD resources](https://esubmission.ema.europa.eu/ectd/index.html), [Health Canada validation rules](https://www.canada.ca/en/health-canada/services/drugs-health-products/drug-products/applications-submissions/guidance-documents/ectd/notice-validation-rules-regulatory-transactions-submitted-health-canada-electronic-common-technical-document-format-2016-12-1.html), [TGA AU Module 1 v3.2](https://www.tga.gov.au/resources/resources/user-guide/ectd-au-module-1-and-regional-information-v32), and [PMDA eCTD implementation](https://www.pmda.go.jp/int-activities/int-harmony/ich/0009.html).
+
+
+## Regulatory Knowledge Explorer
+
+The desktop application includes an offline **Regulatory Knowledge Explorer**, opened from the main window. It presents six searchable reference views:
+
+1. **FDA criteria:** criterion identifier, title, severity, effective date and implementation status.
+2. **Terminology:** preferred terms, aliases, scope and applicable versions.
+3. **CTD hierarchy:** Modules 1–5, harmonised/regional classification and available section headings.
+4. **Lifecycle:** version-specific operation semantics, target expectations and content-file expectations.
+5. **Authorities:** contextual terminology for FDA, EMA, Health Canada, TGA and PMDA.
+6. **Rule traceability:** links from supported rule IDs to criteria, modules, terminology and evidence descriptions.
+
+Select any row to inspect its complete catalogue record. **Open selected source** launches the first linked specification or authority resource in the system browser. Search filters all six views at once. The catalogue is loaded locally from the packaged YAML file; the explorer does not require a network connection to browse it. Opening a source URL requires an internet connection.
+
+The explorer is a reference and navigation aid, not a regulatory decision engine. Its FDA criteria catalogue currently contains only the explicitly curated criterion records described above. Authority terminology is contextual and must not be interpreted as a complete regional glossary or as executable validation requirements.
