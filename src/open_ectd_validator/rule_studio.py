@@ -229,7 +229,7 @@ def compare_rule_draft(draft: dict[str, Any],
     }
     proposed = {key: deepcopy(draft.get(key)) for key in (
         "rule_id", "title", "status", "regulatory_criterion",
-        "description", "source_ids", "severity", "rationale",
+        "description", "source_ids", "severity", "rationale", "executable_rule",
     )}
     keys = sorted(set(current or {}) | set(proposed))
     changes = [{"field": key, "current": (current or {}).get(key),
@@ -350,6 +350,7 @@ def export_approved_profile_patch(draft: dict[str, Any],
             "rule_id", "title", "status", "regulatory_criterion",
             "description", "source_ids"
         )},
+        "executable_rule": deepcopy(draft.get("executable_rule")),
         "severity": draft["severity"],
         "rationale": draft["rationale"],
         "proposed_sources": deepcopy(draft.get("proposed_sources", {})),
