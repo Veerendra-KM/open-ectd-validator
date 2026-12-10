@@ -6,6 +6,7 @@ from PySide6.QtCharts import QChart
 
 from open_ectd_validator.visual_analytics import (
     VisualAnalyticsDialog, _line_chart, _module_chart, _reviewer_chart, _rule_chart,
+    _lifecycle_timeline_chart, _application_comparison_chart,
 )
 from open_ectd_validator.dashboard import build_dashboard_metrics
 
@@ -46,4 +47,68 @@ def test_visual_analytics_dialog_builds_tabs_offscreen():
     assert dialog.tabs.count() == 5
     assert dialog.tabs.tabText(1) == "Module heatmap"
     assert dialog.tabs.tabText(2) == "Reviewer performance"
+    dialog.close()
+
+
+
+def _portfolio_metrics():
+    return {
+        "sequence_lifecycle": [
+            {"application": "NDA 100", "project": "P1", "run": 1,
+             "generated_at": "2026-12-01", "total_findings": 3,
+             "sequence_counts": [{"sequence": "0001", "count": 3}]},
+            {"application": "NDA 100", "project": "P1", "run": 2,
+             "generated_at": "2026-12-02", "total_findings": 1,
+             "sequence_counts": [{"sequence": "0002", "count": 1}]},
+            {"application": "BLA 200", "project": "P2", "run": 1,
+             "generated_at": "2026-12-02", "total_findings": 2,
+             "sequence_counts": [{"sequence": "0001", "count": 2}]},
+        ],
+        "finding_lifecycle": [
+            {"application": "NDA 100", "project": "P1", "rule_id": "REF-1",
+             "canonical_path": "m3/a.pdf", "observed_sequences": ["0001", "0002"],
+             "snapshot_count": 2, "occurrence_count": 2,
+             "state": "Recurring across sequences", "first_seen": "2026-12-01",
+             "last_seen": "2026-12-02"},
+            {"application": "NDA 100", "project": "P1", "rule_id": "PDF-1",
+             "canonical_path": "m5/b.pdf", "observed_sequences": ["0001"],
+             "snapshot_count": 1, "occurrence_count": 1,
+             "state": "Not reproduced in latest snapshot", "first_seen": "2026-12-01",
+             "last_seen": "2026-12-01"},
+            {"application": "BLA 200", "project": "P2", "rule_id": "XML-1",
+             "canonical_path": "m1/index.xml", "observed_sequences": ["0001"],
+             "snapshot_count": 1, "occurrence_count": 1,
+             "state": "Observed once", "first_seen": "2026-12-02",
+             "last_seen": "2026-12-02"},
+        ],
+        "lifecycle_summary": {
+            "tracked_findings": 3, "recurring_across_sequences": 1,
+            "persistent_in_latest_snapshot": 0,
+            "not_reproduced_in_latest_snapshot": 1, "observed_once": 1,
+        },
+    }
+
+
+def test_lifecycle_chart_builders_return_qcharts():
+    _app()
+    portfolio = _portfolio_metrics()
+    assert isinstance(_lifecycle_timeline_chart(portfolio["sequence_lifecycle"]), QChart)
+    assert isinstance(_application_comparison_chart(portfolio), QChart)
+    assert len(_lifecycle_timeline_chart(portfolio["sequence_lifecycle"]).series()) == 2
+
+
+def test_portfolio_lifecycle_tab_filters_by_application_and_state():
+    _app()
+    reports, store, _ = _metrics()
+    dialog = VisualAnalyticsDialog(reports, store, portfolio_metrics=_portfolio_metrics())
+    assert dialog.tabs.count() == 6
+    assert dialog.tabs.tabText(5) == "Application lifecycle"
+    assert dialog.lifecycle_table.rowCount() == 3
+
+    dialog.lifecycle_application_filter.setCurrentText("NDA 100")
+    assert dialog.lifecycle_table.rowCount() == 2
+
+    dialog.lifecycle_state_filter.setCurrentText("Recurring across sequences")
+    assert dialog.lifecycle_table.rowCount() == 1
+    assert dialog.lifecycle_table.item(0, 2).text() == "REF-1"
     dialog.close()
