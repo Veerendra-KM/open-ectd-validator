@@ -38,7 +38,10 @@ def test_fda_v4_profile_loads_as_reference_catalogue_only() -> None:
     assert profile.module_1_version == "FDA Regional eCTD v4.0 IG 1.9"
     assert profile.sources["fda_validation_criteria"]["version"].startswith("1.7")
     assert all(rule.status == "not_implemented" for rule in profile.rules)
-    assert all(rule.regulatory_criterion for rule in profile.rules)
+    assert all(
+        rule.regulatory_criterion or rule.status == "implemented_generic"
+        for rule in profile.rules
+    )
 
 
 def test_fda_v4_profile_does_not_claim_v3_specific_rule_support() -> None:
