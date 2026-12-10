@@ -51,6 +51,11 @@ def validate_xml_file(path: str | Path, submission_root: str | Path) -> list[Fin
                 message=f"XML is not well-formed or could not be read: {exc}",
                 path=relative_path,
                 recommendation="Check the XML syntax, encoding, and file accessibility.",
+                line=getattr(exc, "position", (None, None))[0],
+                column=getattr(exc, "position", (None, None))[1],
+                category="XML syntax",
+                source="lxml XML parser",
+                technical_detail=str(exc),
             )
         ]
     return []
@@ -117,6 +122,11 @@ def validate_xml_against_xsd(
             message=entry.message,
             path=relative_path,
             recommendation="Compare the XML element, attribute, and value with the selected XSD.",
+            line=entry.line or None,
+            column=entry.column or None,
+            category="XSD validation",
+            source="Selected local XSD",
+            technical_detail=f"domain={entry.domain_name}; type={entry.type_name}; level={entry.level_name}",
         )
         for entry in schema.error_log
     ]
@@ -410,6 +420,11 @@ def validate_xml_against_dtd(
             message=entry.message,
             path=relative_path,
             recommendation="Compare the EU regional backbone with the selected EU M1 DTD version and verify all companion DTD modules.",
+            line=entry.line or None,
+            column=entry.column or None,
+            category="DTD validation",
+            source="Selected local EU DTD",
+            technical_detail=f"domain={entry.domain_name}; type={entry.type_name}; level={entry.level_name}",
         )
         for entry in dtd.error_log
     ]
