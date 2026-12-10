@@ -92,7 +92,11 @@ def test_release_requires_clean_report_and_independent_approval(tmp_path):
         {"case_id": "BAD", "expected": "Fail"},
     ]}
     manifest = generate_fixture_manifest(spec, {"GOOD": "compliant", "BAD": "noncompliant"})
-    report = run_regression_suite(manifest=manifest, fixture_root=root, proposed_rule=_rule())
+    report = run_regression_suite(manifest=manifest, fixture_root=root, proposed_rule=_rule(),
+                                  draft_record={"draft_id": "RULE-TEST", "version": 1,
+                                                "draft_status": "Approved",
+                                                "executable_rule": _rule(),
+                                                "approval": {"decision": "Approved", "draft_version": 1}})
     assert report["release_candidate"] is True
     lab = empty_laboratory()
     store_regression_run(lab, report)
