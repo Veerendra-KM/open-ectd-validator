@@ -1,0 +1,102 @@
+import csv
+import json
+from datetime import datetime, timezone
+
+from open_ectd_validator.models import Finding
+from open_ectd_validator.report import (
+    REPORT_DISCLAIMER,
+    build_report,
+    render_html_report,
+    write_csv_report,
+    write_html_report,
+    write_json_report,
+)
+
+
+def sample_findings():
+    return [
+        Finding(
+            rule_id="XSD-002",
+            severity="ERROR",
+            message="Element is invalid: <bad>",
+            path="0000/m1.xml",
+            recommendation="Correct the element.",
+            line=12,
+            column=7,
+            category="XSD validation",
+            source="Local XSD",
+            technical_detail="domain=SCHEMASV",
+        ),
+        Finding(
+            rule_id="SEQ-002",
+            severity="INFO",
+            message="Sequence numbering gap.",
+            path=".",
+            recommendation="Confirm sequence history.",
+        ),
+        Finding(
+            rule_id="REF-001",
+            severity="WARNING",
+            message="Missing referenced file.",
+            path="0000/index.xml",
+        ),
+    ]
+
+
+def test_report_summary_sorting_and_deterministic_timestamp(tmp_path):
+    stamp = datetime(2026, 12, 10, tzinfo=timezone.utc)
+    report = build_report(sample_findings(), tmp_path, generated_at=stamp)
+    assert report["summary"] == {
+        "total_findings": 3,
+        "errors": 1,
+        "warnings": 1,
+        "information": 1,
+        "unique_rules_triggered": 3,
+        "result": "FINDINGS_REPORTED",
+    }
+    assert report["findings"][0]["rule_id"] == "XSD-002"
+    assert report["findings"][0]["line"] == 12
+    assert report["generated_at"] == "2026-12-10T00:00:00+00:00"
+    assert report["disclaimer"] == REPORT_DISCLAIMER
+
+
+def test_empty_report_is_not_a_compliance_pass(tmp_path):
+    report = build_report([], tmp_path)
+    assert report["summary"]["result"] == "NO_FINDINGS_FROM_SELECTED_CHECKS"
+    assert report["summary"]["total_findings"] == 0
+    assert "not confirmation" in report["disclaimer"]
+
+
+def test_json_report_is_machine_readable(tmp_path):
+    report = build_report(sample_findings(), tmp_path)
+    output = write_json_report(report, tmp_path / "report.json")
+    parsed = json.loads(output.read_text(encoding="utf-8"))
+    assert parsed["findings"][0]["rule_id"] == "XSD-002"
+
+
+def test_csv_report_contains_actionable_columns(tmp_path):
+    report = build_report(sample_findings(), tmp_path)
+    output = write_csv_report(report, tmp_path / "report.csv")
+    with output.open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert rows[0]["rule_id"] == "XSD-002"
+    assert rows[0]["line"] == "12"
+    assert rows[0]["recommendation"] == "Correct the element."
+
+
+def test_html_report_escapes_untrusted_finding_text(tmp_path):
+    report = build_report(sample_findings(), tmp_path)
+    rendered = render_html_report(report)
+    assert "&lt;bad&gt;" in rendered
+    assert "<bad>" not in rendered
+    output = write_html_report(report, tmp_path / "report.html")
+    assert output.exists()
+    assert "Detailed findings" in output.read_text(encoding="utf-8")
+
+
+def test_report_retains_technical_source_context(tmp_path):
+    report = build_report(sample_findings(), tmp_path)
+    finding = report["findings"][0]
+    assert finding["source"] == "Local XSD"
+    assert finding["technical_detail"] == "domain=SCHEMASV"
+    assert finding["category"] == "XSD validation"
