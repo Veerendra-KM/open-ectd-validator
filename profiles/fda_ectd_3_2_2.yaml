@@ -202,6 +202,88 @@ rules:
       transparent local pre-check, not an FDA-certified validation result.
     source_ids: [fda_validation_criteria, fda_standards]
 
+  - rule_id: FDA-CRIT-1051
+    title: Extraneous leaf element path
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    regulatory_severity: Medium
+    effective_date: "2008-03-10"
+    description: >
+      Detects a Delete leaf carrying an href path, a narrow XPath pre-check
+      for the FDA criterion concerning extraneous leaf paths. Does not assess
+      every exception or the complete transaction history.
+    source_ids: [fda_validation_criteria, ich_ectd]
+    executable_rule:
+      rule_id: FDA-CRIT-1051
+      severity: WARNING
+      message: "FDA criterion 1051 candidate: Delete leaf contains an extraneous href path."
+      recommendation: "Review the Delete operation and remove any path information not permitted by the applicable eCTD specification."
+      predicate:
+        operator: xml_xpath_exists
+        path: "**/index.xml"
+        expression: "boolean(//*[local-name()='leaf'][translate(@operation,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='delete'][@*[local-name()='href']])"
+
+  - rule_id: FDA-CRIT-1085
+    title: Leaf element path exceeds 230 characters
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    regulatory_severity: Medium
+    effective_date: "2008-03-10"
+    description: >
+      Detects leaf href values longer than 230 characters. This is a string
+      length pre-check and does not reproduce downstream gateway path expansion.
+    source_ids: [fda_validation_criteria, ich_ectd]
+    executable_rule:
+      rule_id: FDA-CRIT-1085
+      severity: WARNING
+      message: "FDA criterion 1085 candidate: leaf href exceeds 230 characters."
+      recommendation: "Review file and directory naming conventions and shorten the relative path while preserving the submission structure."
+      predicate:
+        operator: xml_xpath_exists
+        path: "**/index.xml"
+        expression: "boolean(//*[local-name()='leaf'][string-length(@*[local-name()='href']) > 230])"
+
+  - rule_id: FDA-CRIT-1102
+    title: Leaf path contains invalid characters
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    regulatory_severity: Medium
+    effective_date: "2008-03-10"
+    description: >
+      Detects href values containing backslash, colon, asterisk, question mark,
+      angle brackets, pipe or space. This checks the specified character set
+      only and does not assess file-system or gateway behaviour.
+    source_ids: [fda_validation_criteria, ich_ectd]
+    executable_rule:
+      rule_id: FDA-CRIT-1102
+      severity: WARNING
+      message: "FDA criterion 1102 candidate: leaf href contains a restricted character."
+      recommendation: "Rename the referenced file or directory and update the leaf href using a permitted relative path."
+      predicate:
+        operator: xml_xpath_exists
+        path: "**/index.xml"
+        expression: "boolean(//*[local-name()='leaf'][@*[local-name()='href'] and (contains(@*[local-name()='href'],'\\') or contains(@*[local-name()='href'],':') or contains(@*[local-name()='href'],'*') or contains(@*[local-name()='href'],'?') or contains(@*[local-name()='href'],'<') or contains(@*[local-name()='href'],'>') or contains(@*[local-name()='href'],'|') or contains(@*[local-name()='href'],' '))])"
+
+  - rule_id: FDA-CRIT-1289
+    title: Omitted leaf element title
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    regulatory_severity: Medium
+    effective_date: "2008-03-10"
+    description: >
+      Detects leaf elements without a title attribute. This does not evaluate
+      title quality, whitespace, or all regional exceptions.
+    source_ids: [fda_validation_criteria, ich_ectd]
+    executable_rule:
+      rule_id: FDA-CRIT-1289
+      severity: WARNING
+      message: "FDA criterion 1289 candidate: leaf element is missing its title."
+      recommendation: "Provide an appropriate leaf title and verify it against the relevant backbone specification."
+      predicate:
+        operator: xml_xpath_exists
+        path: "**/index.xml"
+        expression: "boolean(//*[local-name()='leaf'][not(@title)])"
+
   - rule_id: FDA-CRIT-1306
     title: Unreferenced file in submission
     status: implemented_independent_precheck
