@@ -70,6 +70,15 @@ class SpecificationComparatorDialog(QDialog):
         self.sections.itemSelectionChanged.connect(self.show_section)
         root.addWidget(self.sections)
 
+        root.addWidget(QLabel("Candidate regulatory semantic classifications"))
+        self.classifications = QTableWidget(0, 4)
+        self.classifications.setHorizontalHeaderLabels(
+            ["Candidate category", "Text change", "Evidence", "Candidate rule IDs"]
+        )
+        self.classifications.setSelectionBehavior(QTableWidget.SelectRows)
+        self.classifications.setEditTriggers(QTableWidget.NoEditTriggers)
+        root.addWidget(self.classifications)
+
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
         self.details.setPlaceholderText("Select a changed section to inspect the text differences.")
@@ -128,6 +137,25 @@ class SpecificationComparatorDialog(QDialog):
             f"Exact knowledge-base matches: {match_text}. "
             "Regulatory impact is not confirmed."
         )
+        semantic = self.report.get("semantic_classification", {})
+        classified = semantic.get("classifications", [])
+        self.classifications.setRowCount(len(classified))
+        for row, item in enumerate(classified):
+            categories = item.get("classifications", [])
+            category_text = "; ".join(value["category"] for value in categories)
+            evidence_text = "; ".join(
+                evidence for value in categories for evidence in value.get("evidence", [])
+            ) or "No configured signal matched"
+            values = [
+                category_text,
+                item.get("text_change_type", ""),
+                evidence_text,
+                ", ".join(item.get("candidate_rule_ids", [])),
+            ]
+            for column, value in enumerate(values):
+                self.classifications.setItem(row, column, QTableWidgetItem(value))
+        self.classifications.resizeColumnsToContents()
+
         rows = self.report["section_changes"]
         self.sections.setRowCount(len(rows))
         for row, section in enumerate(rows):
@@ -243,6 +271,7 @@ class SpecificationComparatorDialog(QDialog):
                 "new_document": self.report["new_document"],
                 "summary": self.report["summary"],
                 "knowledge_base_traceability": self.report.get("knowledge_base_traceability", []),
+                "semantic_classification": self.report.get("semantic_classification", {}),
             }
             register_path = default_change_register_path()
             register = load_change_register(register_path)
