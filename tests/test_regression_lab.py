@@ -59,6 +59,7 @@ def test_fixture_manifest_generation_requires_every_fixture():
 
 def test_run_compares_historical_and_proposed_outcomes_and_classifies_errors(tmp_path):
     root = _fixtures(tmp_path)
+    (root / "noncompliant" / "us-regional.xml").write_text("<root/>")
     spec = {"rule_id": "FDA-CRIT-0002", "cases": [
         {"case_id": "GOOD", "expected": "Pass"},
         {"case_id": "BAD", "expected": "Fail"},
@@ -86,7 +87,6 @@ def test_run_compares_historical_and_proposed_outcomes_and_classifies_errors(tmp
 
 def test_release_requires_clean_report_and_independent_approval(tmp_path):
     root = _fixtures(tmp_path)
-    (root / "noncompliant" / "us-regional.xml").write_text("<root/>")
     spec = {"rule_id": "FDA-CRIT-0002", "cases": [
         {"case_id": "GOOD", "expected": "Pass"},
         {"case_id": "BAD", "expected": "Fail"},
