@@ -85,9 +85,11 @@ The multi-submission portfolio workflow opens inside the Visual Analytics worksp
 - A sequence timeline chart with series grouped by application and sequence.
 - An application comparison chart showing latest-snapshot finding counts alongside recurring finding counts.
 - A finding-level table with rule, normalized path, observed sequences, snapshot/occurrence counts, and first/last observed timestamps.
+- Double-click drill-down for each lifecycle finding, showing source report snapshot references, per-snapshot severity/path/line/column/source/technical details, recommendations, and the finding's reviewer disposition.
+- Reviewer audit history showing actor, UTC timestamp, event type, and previous/new field values for each correlated finding ID.
 - An export action for the self-contained portfolio HTML report.
 
-The comparison is descriptive, not a league table: applications can differ in size, scope, selected validation checks, and number of imported snapshots. Interpret counts in that context. The lifecycle matching heuristic and its non-remediation caveat still apply.
+The comparison is descriptive, not a league table: applications can differ in size, scope, selected validation checks, and number of imported snapshots. Interpret counts in that context. The lifecycle matching heuristic and its non-remediation caveat still apply. Drill-down details are read from locally imported report snapshots and reviewer sidecars. The sidecar audit history is operational evidence, not cryptographically tamper-proof.
 
 ### Reviewer audit trail
 
