@@ -147,6 +147,7 @@ def build_sequence_history(submission_root: str | Path, *,
                 events.append(event)
                 continue
 
+            resolved_document = None
             if operation in {"replace", "append", "delete"}:
                 if not target:
                     event["status"] = "missing_modified_file"
@@ -182,7 +183,8 @@ def build_sequence_history(submission_root: str | Path, *,
                     continue
                 resolved = candidates[0]
                 event["resolved_target"] = resolved
-                event["document_id"] = active[resolved]["document_id"]
+                resolved_document = active[resolved]
+                event["document_id"] = resolved_document["document_id"]
 
                 if operation in {"replace", "delete"}:
                     retired = active.pop(resolved)
@@ -219,10 +221,9 @@ def build_sequence_history(submission_root: str | Path, *,
                     "message": "Leaf href does not resolve to a regular file inside its sequence folder.",
                 })
 
-            prior_key = event.get("resolved_target")
-            prior_document = active.get(prior_key) if prior_key else None
+            prior_document = resolved_document if operation in {"replace", "append"} else None
             document_id = (
-                prior_document["document_id"] if operation == "append" and prior_document
+                prior_document["document_id"] if prior_document
                 else f"{sequence}:{ordinal}:{href}"
             )
             active[href] = {
