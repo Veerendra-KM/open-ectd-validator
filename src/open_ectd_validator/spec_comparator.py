@@ -18,6 +18,8 @@ import re
 from typing import Any
 import xml.etree.ElementTree as ET
 
+from .semantic_change import classify_change_hunks
+
 SUPPORTED_EXTENSIONS = {
     ".txt", ".md", ".csv", ".tsv", ".html", ".htm", ".xml",
     ".json", ".yaml", ".yml", ".pdf", ".docx", ".xlsx",
@@ -277,6 +279,7 @@ def compare_specification_versions(old_path: str | Path, new_path: str | Path,
     old_dates = set(_extract_identifiers(old["lines"])["candidate_dates"])
     new_dates = set(_extract_identifiers(new["lines"])["candidate_dates"])
     knowledge_base_matches = _trace_candidate_identifiers(sorted(old_ids | new_ids))
+    semantic_classification = classify_change_hunks(hunks)
     summary = {
         "identical_content": identical,
         "old_line_count": old["line_count"],
@@ -290,6 +293,7 @@ def compare_specification_versions(old_path: str | Path, new_path: str | Path,
         "candidate_criteria_retained": sorted(old_ids & new_ids),
         "candidate_dates_added": sorted(new_dates - old_dates),
         "candidate_dates_removed": sorted(old_dates - new_dates),
+        "semantic_category_counts": semantic_classification["category_counts"],
     }
     return {
         "schema_version": 1,
@@ -306,6 +310,7 @@ def compare_specification_versions(old_path: str | Path, new_path: str | Path,
             "new": _extract_identifiers(new["lines"]),
         },
         "knowledge_base_traceability": knowledge_base_matches,
+        "semantic_classification": semantic_classification,
         "review_status": "Pending human regulatory review",
         "interpretation": {
             "regulatory_impact_confirmed": False,
@@ -381,6 +386,7 @@ SHA-256: <code>{escape(new_doc['sha256'])}</code></p>
 <h2>Changed sections and text hunks</h2>{''.join(sections) or '<p>No textual differences detected.</p>'}
 <h2>Candidate identifiers and dates</h2><pre>{escape(json.dumps(report['summary'], indent=2, ensure_ascii=False))}</pre>
 <h2>Exact knowledge-base matches</h2><pre>{escape(json.dumps(report.get('knowledge_base_traceability', []), indent=2, ensure_ascii=False))}</pre>
+<h2>Candidate semantic classifications</h2><pre>{escape(json.dumps(report.get('semantic_classification', {}), indent=2, ensure_ascii=False))}</pre>
 <div class="warning"><b>Human review required.</b> Textual changes, candidate identifiers and dates are not a determination of regulatory impact, applicability or compliance.</div>
 <h2>Limitations</h2><ul>{''.join(f'<li>{escape(item)}</li>' for item in report['limitations'])}</ul>
 </body></html>"""
@@ -405,13 +411,16 @@ def write_comparison_csv(report: dict[str, Any], destination: str | Path) -> Pat
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow([
-            "section", "change_type", "old_line_start", "old_line_end",
-            "new_line_start", "new_line_end", "old_text", "new_text",
+            "section", "change_type", "semantic_categories",
+            "old_line_start", "old_line_end", "new_line_start",
+            "new_line_end", "old_text", "new_text",
         ])
         for section in report["section_changes"]:
             for hunk in section["hunks"]:
+                categories = classify_change_hunks([hunk])["classifications"][0]["classifications"]
+                labels = "; ".join(item["category"] for item in categories)
                 writer.writerow([_safe_csv_cell(value) for value in [
-                    section["section"], hunk["change_type"],
+                    section["section"], hunk["change_type"], labels,
                     hunk["old_line_start"], hunk["old_line_end"],
                     hunk["new_line_start"], hunk["new_line_end"],
                     "\n".join(hunk["old_text"]), "\n".join(hunk["new_text"]),
