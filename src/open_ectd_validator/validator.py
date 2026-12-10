@@ -12,6 +12,7 @@ from urllib.parse import unquote, urlsplit
 from lxml import etree
 
 from .models import Finding
+from .rule_engine import execute_profile
 from .scanner import scan_submission
 
 SEQUENCE_NAME = re.compile(r"^\d{4}$")
@@ -519,11 +520,14 @@ def validate_submission(
     include_fda_criterion_2: bool = False,
     include_eu_m1_precheck: bool = False,
     eu_dtd_path: str | Path | None = None,
+    profile_path: str | Path | None = None,
+    execution_log: list[dict[str, str | int]] | None = None,
 ) -> list[Finding]:
     """Run implemented checks on a submission folder.
 
     XSD validation is run only when both a local schema and a specific XML
-    target are supplied. This is not a regional eCTD validation profile.
+    target are supplied. An optional YAML profile executes registered rules
+    and can populate execution_log with a rule-coverage ledger.
     """
     inventory = scan_submission(root)
     findings: list[Finding] = []
