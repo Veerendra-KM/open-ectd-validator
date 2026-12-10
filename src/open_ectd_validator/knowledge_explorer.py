@@ -223,7 +223,15 @@ class RegulatoryKnowledgeExplorer(QDialog):
         if records:
             table.setCurrentCell(0, 0)
             table.selectRow(0)
-            self._show_selected(tab)
+            first = records[0]
+            self._details[tab].setPlainText(json.dumps(first, indent=2, ensure_ascii=False))
+            source_ids = first.get("source_ids", [])
+            if hasattr(self, "source_status"):
+                self.source_status.setText(
+                    f"{tab}: {len(source_ids)} linked source(s). "
+                    "Source metadata and URL are shown in the selected record."
+                )
+                self.open_source.setEnabled(bool(source_ids))
         else:
             self._details[tab].setPlainText("No catalogue entries match this search.")
             self.open_source.setEnabled(False)
