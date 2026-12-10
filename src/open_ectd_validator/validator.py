@@ -561,10 +561,16 @@ def validate_submission(
                 findings.extend(_check_leaf_references(index_file, inventory.root))
         findings.extend(_check_sequence_structure(inventory.root, inventory.directories))
 
-    if include_fda_criterion_2:
+    if (
+        include_fda_criterion_2
+        and (selected_profile is None or selected_profile.ectd_version == "3.2.2")
+    ):
         findings.extend(validate_fda_criterion_2(inventory.root))
 
-    if include_eu_m1_precheck:
+    if (
+        include_eu_m1_precheck
+        and (selected_profile is None or selected_profile.ectd_version == "3.2.2")
+    ):
         findings.extend(validate_eu_module_1(inventory.root, eu_dtd_path))
 
     if selected_profile is not None:
