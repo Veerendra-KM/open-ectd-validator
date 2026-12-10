@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import tempfile
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
@@ -60,6 +61,7 @@ def update_resolution(
         "updated_at": None,
         "resolved_at": None,
     })
+    previous = {key: item.get(key) for key in ("status", "reviewer", "comment", "resolution_note")}
     timestamp = updated_at or datetime.now(timezone.utc)
     if timestamp.tzinfo is None:
         timestamp = timestamp.replace(tzinfo=timezone.utc)
@@ -79,6 +81,20 @@ def update_resolution(
     elif status in {"Open", "In Review"}:
         item["resolved_at"] = None
     result["resolutions"][finding_id] = item
+    changed = {
+        key: {"previous": previous.get(key), "new": item.get(key)}
+        for key in previous if previous.get(key) != item.get(key)
+    }
+    if changed:
+        result.setdefault("audit_events", []).append({
+            "event_id": uuid.uuid4().hex,
+            "finding_id": finding_id,
+            "occurred_at": stamp,
+            "actor": item.get("reviewer") or "Unspecified",
+            "event_type": "review_decision_updated",
+            "changes": changed,
+        })
+    result.setdefault("audit_events", [])
     result["store_version"] = STORE_VERSION
     return result
 
