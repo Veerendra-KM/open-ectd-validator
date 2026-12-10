@@ -262,3 +262,22 @@ def test_profile_engine_uses_selected_eu_dtd_and_reports_missing_configuration(t
                for item in execution_log)
     assert any(item["rule_id"] == "DTD-002" and item["status"] == "skipped_missing_configuration"
                for item in execution_log)
+
+
+
+def test_profile_engine_executes_eu_dtd_rules_when_local_package_is_selected(tmp_path: Path) -> None:
+    profile = Path(__file__).resolve().parents[1] / "profiles" / "eu_ectd_3_2_2.yaml"
+    sequence = tmp_path / "0000"
+    sequence.mkdir()
+    (sequence / "eu-regional.xml").write_text("<eu-backbone/>", encoding="utf-8")
+    dtd = tmp_path / "eu-regional.dtd"
+    dtd.write_text("<!ELEMENT eu-backbone EMPTY>", encoding="utf-8")
+    execution_log = []
+    findings = validate_submission(
+        tmp_path, profile_path=profile, eu_dtd_path=dtd,
+        execution_log=execution_log,
+    )
+    statuses = {item["rule_id"]: item["status"] for item in execution_log}
+    assert statuses["DTD-001"] == "executed"
+    assert statuses["DTD-002"] == "executed"
+    assert not [item for item in findings if item.rule_id in {"DTD-001", "DTD-002"}]
