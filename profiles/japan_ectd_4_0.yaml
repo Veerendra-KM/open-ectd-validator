@@ -1,0 +1,54 @@
+profile_id: JP-ECTD-4.0
+name: Japan PMDA eCTD v4.0 with Domestic Implementation Package
+authority: Japan Ministry of Health, Labour and Welfare and Pharmaceuticals and Medical Devices Agency
+ectd_version: "4.0"
+module_1_version: "PMDA domestic eCTD v4.0 implementation package (2026-11-12 release; sub-version to verify)"
+description: >
+  Reference catalogue for Japan's eCTD v4.0 transition. PMDA published
+  an updated domestic v4.0 implementation package on 2026-11-12 and a
+  v4.0 validation-tool page on 2026-11-05. The precise package sub-version
+  and individual domestic rules must be extracted from the official package
+  before executable checks are added. This profile is not a PMDA validator.
+
+sources:
+  pmda_v4:
+    title: PMDA Japan eCTD domestic information page
+    version: "v4 domestic implementation package updated 2026-11-12"
+    url: https://www.pmda.go.jp/int-activities/int-harmony/ich/0009.html
+  ich_implementation:
+    title: ICH eCTD v4.0 Implementation Guide Package
+    version: "1.7 (endorsed June 2026)"
+    url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v4-0/
+  ich_cv:
+    title: ICH eCTD v4.0 Controlled Vocabulary Package
+    version: "ReadMe 1.0.3; Code List 7.0"
+    url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v4-0/
+
+rules:
+  - rule_id: JP-ECTD4-MSG-001
+    title: ICH v4.0 message and schema validation
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Implement the ICH v4.0 message model using the official schema package,
+      preserving the complete coreschemas and schema directory structure.
+      The current v3.2.2 parser is not a v4.0 message validator.
+    source_ids: [ich_implementation, pmda_v4]
+  - rule_id: JP-ECTD4-REG-001
+    title: Japan domestic v4.0 regional requirements
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Extract and version PMDA domestic regional requirements, controlled
+      values, and submission metadata from the November 2026 implementation
+      package before defining executable rules.
+    source_ids: [pmda_v4]
+  - rule_id: JP-ECTD4-VAL-001
+    title: PMDA v4.0 validation criteria
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      PMDA's domestic v4.0 validation-tool resources were updated in
+      November 2026. The rule set and tool behavior have not yet been
+      transcribed into independently tested rules.
+    source_ids: [pmda_v4]
