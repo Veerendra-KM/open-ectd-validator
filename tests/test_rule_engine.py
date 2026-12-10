@@ -139,12 +139,16 @@ def test_fda_lifecycle_xpath_prechecks_run_across_all_sequence_indexes(tmp_path)
         '<leaf ID="replace" operation="Replace" xlink:href="replacement.xml"/>'
         '<leaf ID="delete" operation="Delete" modified-file="removed.xml"/>'
         '<leaf ID="missing-op"/>'
+        '<leaf ID="delete-path" operation="Delete" xlink:href="orphan.pdf"/>'
+        '<leaf ID="long-path" operation="New" xlink:href="' + ('a' * 231) + '.pdf" title="Long"/>'
+        '<leaf ID="bad-path" operation="New" xlink:href="bad name.pdf" title="Bad"/>'
+        '<leaf ID="no-title" operation="New" xlink:href="no-title.pdf"/>'
         '</root>', encoding="utf-8",
     )
     result = execute_profile(profile, tmp_path)
     statuses = {item.rule_id: item.status for item in result.executions}
     findings = {item.rule_id for item in result.findings}
     for rule_id in ("FDA-CRIT-1034", "FDA-CRIT-1068",
-                    "FDA-CRIT-1136", "FDA-CRIT-1170"):
+                    "FDA-CRIT-1136", "FDA-CRIT-1170", "FDA-CRIT-1051",\n                    "FDA-CRIT-1085", "FDA-CRIT-1102", "FDA-CRIT-1289"):
         assert statuses[rule_id] == "executed"
         assert rule_id in findings
