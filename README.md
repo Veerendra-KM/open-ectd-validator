@@ -21,6 +21,10 @@ An independent, offline-first desktop application for inspecting eCTD submission
 - Optionally run an independent FDA criterion 2 pre-check for `us-regional.xml` in each detected sequence folder (US eCTD v3.2.2 / Regional DTD 3.3).
 - Optionally run an EU M1 v3.1.1 pre-check for `eu-regional.xml` in each detected sequence folder and validate it against a user-selected local EU regional DTD, including relative companion modules.
 
+## Error identification and triage
+
+Each report finding receives a deterministic diagnostic fingerprint derived from its rule ID, normalized path, parser coordinates, message, and technical detail. Existing validator categories are retained; other findings receive a broad category inferred from the rule family. Reports include category distribution and exact-duplicate summaries. Duplicate grouping is conservative and requires matching diagnostic signatures. Every occurrence remains in the detailed findings and CSV/JSON exports. A duplicate group is not a root-cause assertion. The current engine does not yet infer causal relationships between separate findings or manage reviewer dispositions, comments, and resolution states.
+
 ## Finding details and report exports
 
 Each finding is recorded independently with its rule ID, severity, message, affected relative path, and recommended action. XML parser and local XSD/DTD validation diagnostics also retain line and column coordinates where the parser supplies them, plus category, source, and technical diagnostic context. Not every filesystem or structural check has a meaningful line/column coordinate.
