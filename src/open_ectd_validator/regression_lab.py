@@ -188,7 +188,12 @@ def run_regression_suite(*, manifest: dict[str, Any], fixture_root: str | Path,
     errors = validate_executable_rule(proposed_rule)
     if errors:
         raise ValueError("Invalid proposed rule: " + "; ".join(errors))
-    if draft_record is not None and draft_record.get("executable_rule") != proposed_rule:
+    if manifest.get("rule_id") and proposed_rule.get("rule_id") != manifest.get("rule_id"):
+        raise ValueError("Proposed rule ID does not match the regression specification.")
+    if draft_record is not None and (
+        draft_record.get("executable_rule") != proposed_rule
+        or draft_record.get("rule_id") != proposed_rule.get("rule_id")
+    ):
         raise ValueError("Proposed executable rule does not match the saved rule draft.")
     if old_rule is not None:
         errors = validate_executable_rule(old_rule)
@@ -365,11 +370,18 @@ def apply_approved_profile_patch(laboratory: dict[str, Any], release_id: str,
     matches = [item for item in raw["rules"] if item.get("rule_id") == rule_id]
     if len(matches) > 1:
         raise ValueError("Target profile contains duplicate rule IDs.")
+    metadata = report.get("profile_rule_patch") or {}
+    required_metadata = {"title", "status", "regulatory_criterion", "description", "source_ids"}
+    if not required_metadata.issubset(metadata):
+        raise ValueError("Release is missing the reviewed profile rule metadata.")
     if matches:
-        matches[0].update(deepcopy(report.get("profile_rule_patch") or {}))
+        matches[0].update(deepcopy(metadata))
         matches[0]["executable_rule"] = deepcopy(rule)
     else:
-        raise ValueError("New rule release requires an explicitly reviewed profile metadata patch; implicit rule creation is blocked.")
+        raw["rules"].append({
+            "rule_id": rule_id, **deepcopy(metadata),
+            "executable_rule": deepcopy(rule),
+        })
     rendered = yaml.safe_dump(raw, sort_keys=False, allow_unicode=True)
     from .profiles import load_profile
     import tempfile
