@@ -46,6 +46,7 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
         resolution_store = project.get("resolutions") or {}
         decisions = resolution_store.get("resolutions", {})
         audit_events = resolution_store.get("audit_events", [])
+        remediation_plans = resolution_store.get("remediation_plans", {})
         lifecycle = build_lifecycle_metrics(reports, project=project_id)
         for lifecycle_item in lifecycle["findings"]:
             evidence_ids = {
@@ -100,6 +101,68 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
                     "age_hours": round(age_hours, 1), "authority": authority,
                 })
 
+        report_findings_by_id = [
+            {str(item.get("finding_id")) for item in report.get("findings", [])}
+            for report in reports
+        ]
+        report_dates = [_time(report.get("generated_at")) for report in reports]
+        latest_post_action_ids = set()
+        for finding_id, plan in remediation_plans.items():
+            created = _time(plan.get("created_at"))
+            if created is None:
+                pre_indices = []
+                post_indices = []
+            else:
+                pre_indices = [i for i, stamp in enumerate(report_dates)
+                               if stamp is not None and stamp <= created]
+                post_indices = [i for i, stamp in enumerate(report_dates)
+                                if stamp is not None and stamp > created]
+            baseline_seen = any(finding_id in report_findings_by_id[i] for i in pre_indices)
+            latest_post_seen = (
+                finding_id in report_findings_by_id[post_indices[-1]]
+                if post_indices else None
+            )
+            checks = plan.get("verification_steps", [])
+            passed = sum(item.get("status") == "Pass" for item in checks)
+            if latest_post_seen is True:
+                outcome = "Reproduced after action"
+            elif latest_post_seen is False and baseline_seen:
+                outcome = "Not reproduced after action"
+            elif latest_post_seen is False:
+                outcome = "No baseline finding"
+            else:
+                outcome = "Awaiting post-action snapshot"
+            row = {
+                "project": project_id, "product": product, "application": application,
+                "authority": authority, "finding_id": finding_id,
+                "rule_id": plan.get("rule_id") or "",
+                "plan_status": plan.get("status") or "Draft",
+                "owner": plan.get("owner") or "Unassigned",
+                "evidence_count": len(plan.get("evidence", [])),
+                "verification_passed": passed, "verification_total": len(checks),
+                "approved": bool((plan.get("approval") or {}).get("approved")),
+                "approval_reviewer": (plan.get("approval") or {}).get("reviewer") or "",
+                "created_at": plan.get("created_at"),
+                "latest_post_action_snapshot": (
+                    reports[post_indices[-1]].get("generated_at") if post_indices else None
+                ),
+                "baseline_seen": baseline_seen,
+                "reproduced_after_action": latest_post_seen,
+                "outcome": outcome,
+            }
+            remediation_rows.append(row)
+            remediation_summary["plans"] += 1
+            remediation_summary["approved"] += int(row["approved"])
+            remediation_summary["verified"] += int(row["plan_status"] == "Verified")
+            remediation_summary["with_evidence"] += int(row["evidence_count"] > 0)
+            key = {
+                "Reproduced after action": "reproduced_after_action",
+                "Not reproduced after action": "not_reproduced_after_action",
+                "Awaiting post-action snapshot": "awaiting_post_action_snapshot",
+                "No baseline finding": "no_baseline_finding",
+            }[outcome]
+            remediation_summary[key] += 1
+
         summary = latest.get("summary") or {}
         project_rows.append({
             "project": project_id, "product": product, "application": application,
@@ -148,6 +211,9 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
             "observed_once": sum(x["state"] == "Observed once" for x in lifecycle_findings),
         },
         "lifecycle_interpretation": "Finding identity is correlated using rule ID, sequence-normalized path and message. A finding not reproduced in the latest snapshot is not proof of remediation, regulatory acceptance, or a shared underlying root cause.",
+        "remediation_effectiveness": remediation_summary,
+        "remediation_plans": sorted(remediation_rows, key=lambda row: (row["application"], row["project"], row["rule_id"])),
+        "remediation_interpretation": "A post-action finding is compared with snapshots dated after the remediation plan was created. Not reproduced means only that the finding ID was absent from the latest imported post-action snapshot; it does not establish causation, full remediation, regulatory acceptance, or compliance.",
         "overdue_after_hours": overdue_after_hours,
         "generated_at": now.astimezone(timezone.utc).isoformat(),
         "disclaimer": "Portfolio intelligence covers only imported snapshots and reviewer sidecars. It is not a regulatory compliance score or authority acceptance prediction.",
@@ -198,6 +264,10 @@ table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{border:1px solid #
 <p>Tracked: """ + str(metrics.get("lifecycle_summary", {}).get("tracked_findings", 0)) + """ · Recurring across sequences: """ + str(metrics.get("lifecycle_summary", {}).get("recurring_across_sequences", 0)) + """ · Persistent in latest snapshot: """ + str(metrics.get("lifecycle_summary", {}).get("persistent_in_latest_snapshot", 0)) + """ · Not reproduced in latest snapshot: """ + str(metrics.get("lifecycle_summary", {}).get("not_reproduced_in_latest_snapshot", 0)) + """</p>
 <p>""" + esc(metrics.get("lifecycle_interpretation")) + """</p>
 """ + table(["project", "rule_id", "canonical_path", "observed_sequences", "snapshot_count", "occurrence_count", "state", "first_seen", "last_seen"], [{**x, "observed_sequences": ", ".join(x.get("observed_sequences", []))} for x in metrics.get("finding_lifecycle", [])]) + """</section>
+<section><h2>Remediation effectiveness</h2>
+<p>Plans: """ + str(metrics.get("remediation_effectiveness", {}).get("plans", 0)) + """ · Approved: """ + str(metrics.get("remediation_effectiveness", {}).get("approved", 0)) + """ · Reproduced after action: """ + str(metrics.get("remediation_effectiveness", {}).get("reproduced_after_action", 0)) + """ · Not reproduced after action: """ + str(metrics.get("remediation_effectiveness", {}).get("not_reproduced_after_action", 0)) + """ · Awaiting snapshot: """ + str(metrics.get("remediation_effectiveness", {}).get("awaiting_post_action_snapshot", 0)) + """</p>
+<p>""" + esc(metrics.get("remediation_interpretation")) + """</p>
+""" + table(["project", "product", "application", "authority", "finding_id", "rule_id", "plan_status", "owner", "evidence_count", "verification_passed", "verification_total", "approved", "outcome", "latest_post_action_snapshot"], metrics.get("remediation_plans", [])) + """</section>
 <section><h2>Sequence timeline</h2>""" + table(["project", "run", "generated_at", "total_findings", "sequence_counts"], [{**x, "sequence_counts": ", ".join(str(s.get("sequence")) + ": " + str(s.get("count")) for s in x.get("sequence_counts", []))} for x in metrics.get("sequence_lifecycle", [])]) + """</section>
 </body>
 </html>"""
