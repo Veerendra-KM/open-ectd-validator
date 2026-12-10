@@ -18,8 +18,11 @@ REPORT_DISCLAIMER = (
     "It is not confirmation of complete eCTD or regulatory compliance."
 )
 CSV_FIELDS = (
-    "finding_id", "severity", "rule_id", "category", "path", "line", "column",
-    "message", "recommendation", "source", "technical_detail",
+    "finding_id", "severity", "rule_id", "category", "authority", "standard",
+    "criterion_id", "criterion_title", "validation_group", "regulatory_severity",
+    "domain_id", "domain", "object_type", "failure_mode", "evidence_type",
+    "remediation_class", "implementation_scope", "path", "line", "column",
+    "message", "recommendation", "source", "technical_detail", "source_url",
 )
 
 
@@ -99,9 +102,27 @@ def write_csv_report(report: dict, destination: str | Path) -> Path:
         writer = csv.DictWriter(stream, fieldnames=CSV_FIELDS, extrasaction="ignore")
         writer.writeheader()
         for finding in report.get("findings", []):
+            context = finding.get("regulatory_context", {})
+            row = dict(finding)
+            row.update({
+                "authority": context.get("authority"),
+                "standard": context.get("standard"),
+                "criterion_id": context.get("criterion_id"),
+                "criterion_title": context.get("criterion_title"),
+                "validation_group": context.get("validation_group"),
+                "regulatory_severity": context.get("regulatory_severity"),
+                "domain_id": context.get("domain_id"),
+                "domain": context.get("domain"),
+                "object_type": context.get("object_type"),
+                "failure_mode": context.get("failure_mode"),
+                "evidence_type": context.get("evidence_type"),
+                "remediation_class": context.get("remediation_class"),
+                "implementation_scope": context.get("implementation_scope"),
+                "source_url": context.get("source_url"),
+            })
             writer.writerow({
                 key: _spreadsheet_safe(value)
-                for key, value in finding.items()
+                for key, value in row.items()
             })
     return path
 
@@ -118,12 +139,23 @@ def render_html_report(report: dict) -> str:
     rows = []
     for item in report.get("findings", []):
         severity = _cell(item.get("severity"))
+        context = item.get("regulatory_context", {})
+        regulatory_detail = " | ".join(
+            str(value) for value in (
+                context.get("authority"),
+                context.get("criterion_id") and f"Criterion {context.get('criterion_id')}",
+                context.get("regulatory_severity") and f"Regulatory severity: {context.get('regulatory_severity')}",
+                context.get("domain"),
+                context.get("failure_mode"),
+            ) if value
+        )
         rows.append(
             "<tr>"
             f'<td><span class="severity severity-{severity.lower()}">{severity}</span></td>'
             f"<td>{_cell(item.get('finding_id'))}</td>"
             f"<td>{_cell(item.get('rule_id'))}</td>"
             f"<td>{_cell(item.get('category'))}</td>"
+            f"<td>{_cell(regulatory_detail)}</td>"
             f"<td>{_cell(item.get('source'))}</td>"
             f"<td>{_cell(item.get('path'))}</td>"
             f"<td>{_cell(item.get('line'))}</td>"
@@ -134,7 +166,7 @@ def render_html_report(report: dict) -> str:
             "</tr>"
         )
     table_rows = "\n".join(rows) or (
-        '<tr><td colspan="11">No findings were produced by the selected checks.</td></tr>'
+        '<tr><td colspan="12">No findings were produced by the selected checks.</td></tr>'
     )
     rules = "".join(
         f"<li><code>{_cell(item['rule_id'])}</code>: {int(item['count'])}</li>"
@@ -236,7 +268,7 @@ code {{ overflow-wrap: anywhere; }}
 <ul>{duplicates}</ul>
 <h2>Detailed findings</h2>
 <table>
-<thead><tr><th>Severity</th><th>Finding ID</th><th>Rule ID</th><th>Category</th><th>Source</th><th>File / path</th><th>Line</th><th>Column</th><th>Finding</th><th>Recommended action</th><th>Technical detail</th></tr></thead>
+<thead><tr><th>Severity</th><th>Finding ID</th><th>Rule ID</th><th>Category</th><th>Regulatory context</th><th>Source</th><th>File / path</th><th>Line</th><th>Column</th><th>Finding</th><th>Recommended action</th><th>Technical detail</th></tr></thead>
 <tbody>{table_rows}</tbody>
 </table>
 </body>
