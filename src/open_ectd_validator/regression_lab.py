@@ -105,13 +105,32 @@ def _evaluate_predicate(submission: Path, predicate: dict[str, Any]) -> bool:
 
     from .content_analysis import evaluate_xpath, inspect_pdf, interpret_lifecycle_operations
     if operator.startswith("xml_xpath_"):
-        result = evaluate_xpath(submission, str(rel), predicate["expression"], predicate.get("namespaces"))
+        if any(char in str(rel) for char in "*?["):
+            candidates = sorted(
+                item for item in submission.glob(str(rel))
+                if item.is_file() and not item.is_symlink()
+            )
+        else:
+            candidates = [submission.joinpath(*rel.parts)]
+        results = []
+        for candidate in candidates:
+            resolved = candidate.resolve()
+            try:
+                relative_candidate = resolved.relative_to(submission.resolve()).as_posix()
+            except ValueError as exc:
+                raise ValueError("XPath candidate escapes its fixture root.") from exc
+            if resolved.is_file():
+                results.append(evaluate_xpath(
+                    submission, relative_candidate, predicate["expression"],
+                    predicate.get("namespaces"),
+                ))
         if operator == "xml_xpath_exists":
-            return bool(result) and bool(result[0])
+            return any(bool(value) and bool(value[0]) for value in results)
         if operator == "xml_xpath_count_eq":
-            return len(result) == predicate["value"]
+            return sum(len(value) for value in results) == predicate["value"]
         if operator == "xml_xpath_text_equals":
-            return bool(result) and str(result[0]).strip() == predicate["expected"]
+            return any(bool(value) and str(value[0]).strip() == predicate["expected"]
+                       for value in results)
     if operator in {"pdf_text_contains", "pdf_page_count_gt"}:
         analysis = inspect_pdf(submission, str(rel), include_page_text=True)
         if operator == "pdf_page_count_gt":
