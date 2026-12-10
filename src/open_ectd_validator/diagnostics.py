@@ -6,6 +6,7 @@ from collections import defaultdict
 from pathlib import PurePosixPath
 from typing import Iterable
 from .models import Finding
+from .regulatory_vocabulary import enrich_finding_record
 
 _RULE_CATEGORIES = {
     "XML-WF": "XML syntax", "XSD": "Schema validation", "DTD": "Schema validation",
@@ -57,6 +58,7 @@ def analyze_findings(findings: Iterable[Finding]) -> dict:
         record = finding.to_dict()
         record["category"] = classify_finding(finding)
         record["finding_id"] = signature
+        record = enrich_finding_record(record)
         groups[signature].append(record)
         enriched.append(record)
 
@@ -68,6 +70,7 @@ def analyze_findings(findings: Iterable[Finding]) -> dict:
             "finding_id": signature,
             "rule_id": occurrences[0]["rule_id"],
             "category": occurrences[0]["category"],
+            "regulatory_context": occurrences[0].get("regulatory_context", {}),
             "severity": min(
                 (item["severity"] for item in occurrences),
                 key=lambda value: _SEVERITY_RANK.get(value, 9),
