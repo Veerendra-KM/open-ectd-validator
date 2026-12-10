@@ -100,3 +100,18 @@ def test_report_retains_technical_source_context(tmp_path):
     assert finding["source"] == "Local XSD"
     assert finding["technical_detail"] == "domain=SCHEMASV"
     assert finding["category"] == "XSD validation"
+
+def test_csv_export_neutralizes_spreadsheet_formulas(tmp_path):
+    malicious = Finding(
+        rule_id="=HYPERLINK(\"https://example.invalid\")",
+        severity="WARNING",
+        message="+CMD|' /C calc'!A0",
+        path="@SUM(1,1)",
+    )
+    report = build_report([malicious], tmp_path)
+    output = write_csv_report(report, tmp_path / "safe.csv")
+    with output.open(encoding="utf-8-sig", newline="") as stream:
+        row = next(csv.DictReader(stream))
+    assert row["rule_id"].startswith("'=")
+    assert row["message"].startswith("'+")
+    assert row["path"].startswith("'@")
