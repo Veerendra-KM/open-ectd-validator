@@ -105,6 +105,8 @@ def materialize_projects(registry):
             try:
                 report = json.loads(Path(snapshot["report_path"]).read_text(encoding="utf-8"))
                 if isinstance(report, dict) and isinstance(report.get("findings"), list):
+                    report["_portfolio_snapshot_path"] = str(snapshot.get("report_path") or "")
+                    report["_portfolio_snapshot_id"] = snapshot.get("snapshot_id")
                     reports.append(report)
             except (OSError, ValueError, KeyError):
                 continue
