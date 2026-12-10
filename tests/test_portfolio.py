@@ -64,3 +64,76 @@ def test_portfolio_html_escapes_untrusted_metadata():
     output = render_portfolio_html(metrics)
     assert "<script>alert(1)</script>" not in output
     assert "&lt;script&gt;" in output
+
+
+def test_remediation_effectiveness_compares_post_action_snapshots_without_claiming_causation():
+    projects = [{
+        "metadata": {"project": "Project A", "product": "Drug A",
+                     "application": "NDA 123", "authority": "FDA"},
+        "reports": [
+            {"generated_at": "2026-12-01T00:00:00+00:00", "findings": [
+                {"finding_id": "f1", "rule_id": "FDA-CRIT-1306"},
+                {"finding_id": "f2", "rule_id": "FDA-CRIT-0002"},
+            ]},
+            {"generated_at": "2026-12-05T00:00:00+00:00", "findings": [
+                {"finding_id": "f2", "rule_id": "FDA-CRIT-0002"},
+            ]},
+        ],
+        "resolutions": {"resolutions": {}, "audit_events": [], "remediation_plans": {
+            "f1": {
+                "finding_id": "f1", "rule_id": "FDA-CRIT-1306",
+                "status": "Verified", "owner": "Publishing",
+                "created_at": "2026-12-02T00:00:00+00:00",
+                "evidence": [{"evidence_id": "e1"}],
+                "verification_steps": [{"status": "Pass"}],
+                "approval": {"approved": True, "reviewer": "QA Lead"},
+            },
+            "f2": {
+                "finding_id": "f2", "rule_id": "FDA-CRIT-0002",
+                "status": "In Progress", "owner": "Regulatory",
+                "created_at": "2026-12-02T00:00:00+00:00",
+                "evidence": [], "verification_steps": [],
+                "approval": {"approved": False},
+            },
+        }},
+    }]
+    metrics = build_portfolio_metrics(projects)
+    summary = metrics["remediation_effectiveness"]
+    assert summary["plans"] == 2
+    assert summary["approved"] == 1
+    assert summary["not_reproduced_after_action"] == 1
+    assert summary["reproduced_after_action"] == 1
+    rows = {row["finding_id"]: row for row in metrics["remediation_plans"]}
+    assert rows["f1"]["outcome"] == "Not reproduced after action"
+    assert rows["f1"]["approved"] is True
+    assert rows["f2"]["outcome"] == "Reproduced after action"
+    assert "does not establish causation" in metrics["remediation_interpretation"]
+
+
+def test_remediation_effectiveness_awaits_post_action_snapshot():
+    metrics = build_portfolio_metrics([{
+        "metadata": {"project": "P1"},
+        "reports": [{"generated_at": "2026-12-01T00:00:00+00:00",
+                     "findings": [{"finding_id": "f1"}]}],
+        "resolutions": {"remediation_plans": {
+            "f1": {"finding_id": "f1", "created_at": "2026-12-02T00:00:00+00:00",
+                  "verification_steps": [], "evidence": [], "approval": {"approved": False}}
+        }},
+    }])
+    assert metrics["remediation_plans"][0]["outcome"] == "Awaiting post-action snapshot"
+
+
+def test_portfolio_html_includes_remediation_effectiveness_and_escapes_plan_fields():
+    metrics = build_portfolio_metrics([{
+        "metadata": {"project": "P1"},
+        "reports": [],
+        "resolutions": {"remediation_plans": {
+            "f1": {"finding_id": "f1", "rule_id": "<script>", "owner": "QA",
+                  "created_at": "2026-12-02T00:00:00+00:00",
+                  "verification_steps": [], "evidence": [], "approval": {"approved": False}}
+        }},
+    }])
+    output = render_portfolio_html(metrics)
+    assert "Remediation effectiveness" in output
+    assert "<script>" not in output
+    assert "&lt;script&gt;" in output
