@@ -281,3 +281,20 @@ def test_profile_engine_executes_eu_dtd_rules_when_local_package_is_selected(tmp
     assert statuses["DTD-001"] == "executed"
     assert statuses["DTD-002"] == "executed"
     assert not [item for item in findings if item.rule_id in {"DTD-001", "DTD-002"}]
+
+
+
+def test_profile_engine_reports_eu_dtd_conformance_blocked_by_invalid_schema(tmp_path: Path) -> None:
+    profile = Path(__file__).resolve().parents[1] / "profiles" / "eu_ectd_3_2_2.yaml"
+    sequence = tmp_path / "0000"
+    sequence.mkdir()
+    (sequence / "eu-regional.xml").write_text("<eu-backbone/>", encoding="utf-8")
+    invalid_dtd = tmp_path / "invalid.dtd"
+    invalid_dtd.write_text("<!ELEMENT", encoding="utf-8")
+    execution_log = []
+    findings = validate_submission(
+        tmp_path, profile_path=profile, eu_dtd_path=invalid_dtd,
+        execution_log=execution_log,
+    )
+    assert any(item.rule_id == "DTD-001" and item.severity == "ERROR" for item in findings)
+    assert any(item.rule_id == "DTD-002" and item.severity == "WARNING" for item in findings)
