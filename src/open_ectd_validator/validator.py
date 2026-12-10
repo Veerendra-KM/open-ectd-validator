@@ -348,6 +348,121 @@ def _check_sequence_structure(root: Path, directories: tuple[Path, ...]) -> list
     return findings
 
 
+def validate_xml_against_dtd(
+    xml_path: str | Path,
+    dtd_path: str | Path,
+    submission_root: str | Path,
+) -> list[Finding]:
+    """Validate one local XML document against a user-selected local DTD.
+
+    DTD modules must remain beside the selected DTD at their relative paths.
+    Network access and entity expansion are disabled for the XML instance.
+    """
+    xml_file = Path(xml_path)
+    schema_file = Path(dtd_path)
+    root = Path(submission_root).resolve()
+    relative_path = _relative_path(xml_file, root)
+
+    try:
+        xml_file.resolve().relative_to(root)
+    except ValueError:
+        return [Finding(
+            rule_id="DTD-003", severity="ERROR",
+            message="The XML selected for DTD validation is outside the submission folder.",
+            path=str(xml_file),
+            recommendation="Select an XML document inside the chosen submission package.",
+        )]
+
+    if not schema_file.is_file():
+        return [Finding(
+            rule_id="DTD-001", severity="ERROR",
+            message="The selected DTD file does not exist.",
+            path=str(schema_file),
+            recommendation="Select the official local EU regional DTD and retain its companion modules.",
+        )]
+
+    try:
+        dtd = etree.DTD(str(schema_file))
+    except (etree.DTDParseError, OSError) as exc:
+        return [Finding(
+            rule_id="DTD-001", severity="ERROR",
+            message=f"The selected DTD could not be loaded: {exc}",
+            path=str(schema_file),
+            recommendation="Check the DTD syntax and ensure required local modules, such as eu-envelope.mod and eu-leaf.mod, are present beside it.",
+        )]
+
+    try:
+        document = etree.parse(str(xml_file), _safe_xml_parser())
+    except (etree.XMLSyntaxError, OSError) as exc:
+        return [Finding(
+            rule_id="XML-WF-001", severity="ERROR",
+            message=f"XML is not well-formed or could not be read: {exc}",
+            path=relative_path,
+            recommendation="Correct the XML syntax before DTD validation.",
+        )]
+
+    if dtd.validate(document):
+        return []
+
+    return [
+        Finding(
+            rule_id="DTD-002", severity="ERROR",
+            message=entry.message,
+            path=relative_path,
+            recommendation="Compare the EU regional backbone with the selected EU M1 DTD version and verify all companion DTD modules.",
+        )
+        for entry in dtd.error_log
+    ]
+
+
+def validate_eu_module_1(
+    submission_root: str | Path,
+    dtd_path: str | Path | None = None,
+) -> list[Finding]:
+    """Run the implemented EU M1 regional-backbone pre-check.
+
+    Checks that eu-regional.xml is present at the root of each detected
+    four-digit sequence folder. If a local EU regional DTD is supplied,
+    validates the XML against it. This does not implement the full EU
+    Validation Criteria v8.2, metadata, CV, or all M1 placement rules.
+    """
+    root = Path(submission_root).resolve()
+    try:
+        sequence_dirs = sorted((
+            path for path in root.iterdir()
+            if path.is_dir() and not path.is_symlink()
+            and SEQUENCE_NAME.fullmatch(path.name)
+        ), key=lambda path: int(path.name))
+    except OSError as exc:
+        return [Finding(
+            rule_id="EU-M1-001", severity="WARNING",
+            message=f"EU Module 1 pre-check could not inspect the submission root: {exc}",
+            path=".", recommendation="Check folder permissions and retry the pre-check.",
+        )]
+
+    findings: list[Finding] = []
+    for sequence_dir in sequence_dirs:
+        regional_xml = sequence_dir / "eu-regional.xml"
+        if not regional_xml.is_file():
+            findings.append(Finding(
+                rule_id="EU-M1-001", severity="ERROR",
+                message="EU Module 1 pre-check: sequence is missing eu-regional.xml at the sequence root.",
+                path=_relative_path(regional_xml, root),
+                recommendation="Confirm the applicable EU M1 specification and include the EU regional backbone in this sequence.",
+            ))
+        elif dtd_path is not None:
+            findings.extend(validate_xml_against_dtd(regional_xml, dtd_path, root))
+
+    if dtd_path is None and sequence_dirs:
+        findings.append(Finding(
+            rule_id="EU-M1-004", severity="INFO",
+            message="EU regional DTD validation was skipped because no local DTD was selected; only eu-regional.xml presence was checked.",
+            path=".",
+            recommendation="Select the official EU M1 v3.1 DTD file. Keep eu-envelope.mod and eu-leaf.mod in their original relative locations.",
+        ))
+    return findings
+
+
 def validate_fda_criterion_2(submission_root: str | Path) -> list[Finding]:
     """Independently pre-check FDA eCTD v3.2.2 criterion 2.
 
@@ -387,6 +502,8 @@ def validate_submission(
     xsd_path: str | Path | None = None,
     xsd_target: str | Path | None = None,
     include_fda_criterion_2: bool = False,
+    include_eu_m1_precheck: bool = False,
+    eu_dtd_path: str | Path | None = None,
 ) -> list[Finding]:
     """Run implemented checks on a submission folder.
 
@@ -420,6 +537,9 @@ def validate_submission(
 
     if include_fda_criterion_2:
         findings.extend(validate_fda_criterion_2(inventory.root))
+
+    if include_eu_m1_precheck:
+        findings.extend(validate_eu_module_1(inventory.root, eu_dtd_path))
 
     if xsd_path is not None and xsd_target is None:
         findings.append(
