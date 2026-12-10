@@ -100,3 +100,63 @@ def test_assess_and_store_updates_event_status_and_retains_assessment():
 def test_unknown_source_is_not_guessed():
     with pytest.raises(ValueError, match="Unknown knowledge-base source"):
         assess_change_impact(_event(source_id="UNLISTED_SOURCE"))
+
+
+
+def test_portfolio_impact_shortlists_authority_applications_and_historical_snapshots():
+    from open_ectd_validator.change_impact import assess_portfolio_impact
+
+    event = _event()
+    candidates = [
+        {"rule_id": "FDA-CRIT-1306"},
+        {"rule_id": "FDA-CRIT-0002"},
+    ]
+    projects = [
+        {
+            "metadata": {
+                "project": "Project FDA", "product": "Drug A",
+                "application": "NDA 123", "authority": "US FDA CDER/CBER",
+            },
+            "reports": [
+                {"generated_at": "2026-12-01T00:00:00+00:00", "findings": [
+                    {"finding_id": "f1", "rule_id": "FDA-CRIT-1306"},
+                    {"finding_id": "f2", "rule_id": "PDF-OTHER"},
+                ]},
+            ],
+        },
+        {
+            "metadata": {
+                "project": "Project EU", "product": "Drug B",
+                "application": "MAA 456", "authority": "EMA",
+            },
+            "reports": [{"generated_at": "2026-12-02", "findings": [
+                {"finding_id": "f3", "rule_id": "FDA-CRIT-1306"},
+            ]}],
+        },
+    ]
+    result = assess_portfolio_impact(event, projects, candidates)
+    assert result["matched_application_count"] == 1
+    assert result["candidate_applications"][0]["application"] == "NDA 123"
+    assert result["candidate_applications"][0]["version_scope"] == (
+        "Unverified, project version not recorded"
+    )
+    assert result["historical_snapshot_match_count"] == 1
+    assert result["historical_submission_evidence"][0]["impacted_rule_ids_observed"] == [
+        "FDA-CRIT-1306"
+    ]
+
+
+def test_ich_source_impact_can_span_authority_portfolio_projects():
+    from open_ectd_validator.change_impact import assess_portfolio_impact
+
+    event = _event(source_id="ICH_ECTD_322", authority="ICH", affected_versions=[])
+    projects = [
+        {"metadata": {"project": "FDA", "application": "NDA", "authority": "FDA"},
+         "reports": []},
+        {"metadata": {"project": "EMA", "application": "MAA", "authority": "EMA"},
+         "reports": []},
+        {"metadata": {"project": "Unknown", "application": "X", "authority": "Unspecified"},
+         "reports": []},
+    ]
+    result = assess_portfolio_impact(event, projects, [{"rule_id": "SEQ-001"}])
+    assert result["matched_application_count"] == 2
