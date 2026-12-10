@@ -339,15 +339,17 @@ def apply_approved_profile_patch(laboratory: dict[str, Any], release_id: str,
     if not report.get("release_candidate"):
         raise ValueError("The linked regression report is not release-ready.")
     rule = report["proposed_rule"]
+    target = Path(profile_path)
     if report.get("profile_path") and target.name != Path(report["profile_path"]).name:
         raise ValueError("Release target does not match the profile selected in the approved rule draft.")
     errors = validate_executable_rule(rule)
     if errors:
         raise ValueError("; ".join(errors))
-    target = Path(profile_path)
     raw = yaml.safe_load(target.read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or not isinstance(raw.get("rules"), list):
         raise ValueError("Target profile YAML has an invalid structure.")
+    if report.get("profile_id") and raw.get("profile_id") != report["profile_id"]:
+        raise ValueError("Release target profile ID does not match the approved draft.")
     rule_id = report["rule_id"]
     matches = [item for item in raw["rules"] if item.get("rule_id") == rule_id]
     if len(matches) > 1:
