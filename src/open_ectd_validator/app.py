@@ -31,6 +31,7 @@ from .report import build_report, write_csv_report, write_html_report, write_jso
 from .dashboard import build_dashboard_metrics, DEFAULT_SCORE_CONFIG
 from .history import load_report_history, save_report_snapshot
 from .knowledge_explorer import RegulatoryKnowledgeExplorer
+from .change_management import RegulatoryChangeDialog
 from .portfolio import build_portfolio_metrics, write_portfolio_html
 from .portfolio_registry import (add_snapshot, load_registry, materialize_projects, register_project, save_registry)
 from .profiles import load_profile
@@ -113,6 +114,8 @@ class MainWindow(QMainWindow):
         portfolio_button.clicked.connect(self.show_portfolio_dashboard)
         knowledge_button = QPushButton("Open regulatory knowledge explorer")
         knowledge_button.clicked.connect(self.show_knowledge_explorer)
+        change_button = QPushButton("Open regulatory change impact intelligence")
+        change_button.clicked.connect(self.show_regulatory_changes)
         self.finding_context_picker = QComboBox()
         self.finding_context_picker.setPlaceholderText("Select a finding to inspect its regulatory context")
         finding_context_button = QPushButton("Explain selected finding")
@@ -141,6 +144,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(dashboard_button)
         layout.addWidget(portfolio_button)
         layout.addWidget(knowledge_button)
+        layout.addWidget(change_button)
         layout.addWidget(QLabel("Finding knowledge drill-down"))
         layout.addWidget(self.finding_context_picker)
         layout.addWidget(finding_context_button)
@@ -627,6 +631,13 @@ class MainWindow(QMainWindow):
             dialog.exec()
         except (IndexError, OSError, ValueError) as exc:
             QMessageBox.critical(self, "Finding context unavailable", str(exc))
+
+    def show_regulatory_changes(self) -> None:
+        try:
+            dialog = RegulatoryChangeDialog(self)
+            dialog.exec()
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Regulatory change register unavailable", str(exc))
 
     def show_knowledge_explorer(self) -> None:
         try:
