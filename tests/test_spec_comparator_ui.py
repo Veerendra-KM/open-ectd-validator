@@ -14,8 +14,8 @@ def test_comparator_dialog_compares_and_populates_sections(tmp_path):
     _app()
     old = tmp_path / "old.md"
     new = tmp_path / "new.md"
-    old.write_text("# 1 Scope\nPrevious requirement\n", encoding="utf-8")
-    new.write_text("# 1 Scope\nUpdated requirement\n", encoding="utf-8")
+    old.write_text("# 1 Scope\nCriterion FDA-CRIT-0002 is High.\n", encoding="utf-8")
+    new.write_text("# 1 Scope\nCriterion FDA-CRIT-0002 is Critical.\n", encoding="utf-8")
     dialog = SpecificationComparatorDialog()
     dialog.old_path.setText(str(old))
     dialog.new_path.setText(str(new))
