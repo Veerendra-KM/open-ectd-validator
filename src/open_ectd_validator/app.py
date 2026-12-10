@@ -18,11 +18,16 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QPlainTextEdit,
+    QTableWidget,
+    QTableWidgetItem,
+    QHeaderView,
     QVBoxLayout,
     QWidget,
 )
 
 from .report import build_report, write_csv_report, write_html_report, write_json_report
+from .dashboard import build_dashboard_metrics, DEFAULT_SCORE_CONFIG
+from .history import load_report_history, save_report_snapshot
 from .resolution import (
     attach_resolutions, compare_reports, default_store_path,
     load_resolutions, save_resolutions, update_resolution,
@@ -77,6 +82,8 @@ class MainWindow(QMainWindow):
         review_button.clicked.connect(self.manage_resolutions)
         compare_button = QPushButton("Compare with previous JSON report")
         compare_button.clicked.connect(self.compare_with_previous)
+        dashboard_button = QPushButton("Open validation intelligence dashboard")
+        dashboard_button.clicked.connect(self.show_dashboard)
 
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.4.0 development build"))
@@ -96,6 +103,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(export_json_button)
         layout.addWidget(review_button)
         layout.addWidget(compare_button)
+        layout.addWidget(dashboard_button)
         layout.addWidget(self.results)
 
         container = QWidget()
@@ -167,6 +175,10 @@ class MainWindow(QMainWindow):
             self.last_report["findings"] = attach_resolutions(self.last_report["findings"], store)
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             QMessageBox.warning(self, "Reviewer sidecar unavailable", str(exc))
+        try:
+            save_report_snapshot(self.selected_folder, self.last_report)
+        except OSError as exc:
+            QMessageBox.warning(self, "History snapshot unavailable", str(exc))
         summary = self.last_report["summary"]
         header = (
             f"Validation completed: {summary['total_findings']} finding(s) | "
@@ -299,6 +311,67 @@ class MainWindow(QMainWindow):
             self, "Comparison exported",
             f"New: {len(comparison['new_findings'])} | Persistent: {len(comparison['persistent_findings'])} | Not reproduced: {len(comparison['resolved_or_not_reproduced'])}\\n\\n{destination}",
         )
+
+    def show_dashboard(self) -> None:
+        if self.last_report is None or self.selected_folder is None:
+            QMessageBox.information(self, "No report available", "Run validation before opening the dashboard.")
+            return
+        history = load_report_history(self.selected_folder)
+        if not history:
+            history = [self.last_report]
+        try:
+            store = load_resolutions(default_store_path(self.selected_folder))
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            QMessageBox.warning(self, "Reviewer data unavailable", str(exc))
+            store = {"resolutions": {}}
+        metrics = build_dashboard_metrics(history, store, DEFAULT_SCORE_CONFIG)
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Validation Intelligence Dashboard")
+        dialog.resize(900, 680)
+        layout = QVBoxLayout(dialog)
+        score = metrics["quality_score"]
+        layout.addWidget(QLabel(
+            f"Selected-check quality score: {score['score']:.1f}/100  |  "
+            f"{score['label']}  |  {score['method']}"
+        ))
+        layout.addWidget(QLabel(
+            f"Runs: {metrics['run_count']} | Latest findings: {metrics['latest']['total_findings']} | "
+            f"Errors: {metrics['latest']['errors']} | Warnings: {metrics['latest']['warnings']} | "
+            f"Info: {metrics['latest']['information']}"
+        ))
+        layout.addWidget(QLabel(
+            "Reviewer status: " + " | ".join(
+                f"{key}: {value}" for key, value in metrics["review_status"].items()
+            )
+        ))
+        sections = [
+            ("Sequence trend (run snapshots)", metrics["sequence_trend"], ["run", "sequence", "count"]),
+            ("Distribution by CTD module", metrics["by_module"], ["module", "count"]),
+            ("Most frequently triggered rules", metrics["top_rules"], ["rule_id", "count"]),
+            ("Reviewer workload", metrics["reviewer_workload"], ["reviewer", "assigned", "resolved", "avg_turnaround_hours"]),
+            ("Resolution turnaround", metrics["turnaround"], ["status", "count", "avg_hours"]),
+        ]
+        for title, rows, columns in sections:
+            layout.addWidget(QLabel(title))
+            table = QTableWidget(len(rows), len(columns))
+            table.setHorizontalHeaderLabels([column.replace("_", " ").title() for column in columns])
+            for row_index, row in enumerate(rows):
+                for column_index, column in enumerate(columns):
+                    value = row.get(column, "")
+                    if isinstance(value, float):
+                        value = f"{value:.1f}"
+                    table.setItem(row_index, column_index, QTableWidgetItem(str(value)))
+            table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+            table.setMaximumHeight(min(190, 42 + 30 * max(1, len(rows))))
+            layout.addWidget(table)
+        layout.addWidget(QLabel(
+            "Score is a configurable operational indicator derived only from findings produced by selected checks. "
+            "It is not a regulatory compliance score, authority acceptance prediction, or certification."
+        ))
+        close = QDialogButtonBox(QDialogButtonBox.Close)
+        close.rejected.connect(dialog.reject)
+        layout.addWidget(close)
+        dialog.exec()
 
     def export_report(self, report_format: str) -> None:
         if self.last_report is None:
