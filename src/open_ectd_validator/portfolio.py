@@ -115,7 +115,9 @@ def render_portfolio_html(metrics):
     def table(headers, rows):
         head = "".join(f"<th>{esc(x)}</th>" for x in headers)
         body = "".join("<tr>" + "".join(f"<td>{esc(row.get(key, ''))}</td>" for key in headers) + "</tr>" for row in rows)
-        return f"<table><thead><tr>{head}</tr></thead><tbody>{body or '<tr><td colspan=\"20\">No data</td></tr>'}</tbody></table>"
+        if not body:
+            body = "<tr><td colspan='20'>No data</td></tr>"
+        return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
     return """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>eCTD Portfolio Intelligence</title><style>body{font:15px Arial,sans-serif;max-width:1400px;margin:2rem auto;padding:0 1rem;color:#172033}table{border-collapse:collapse;width:100%;margin:1rem 0 2rem}th,td{text-align:left;padding:.6rem;border-bottom:1px solid #d8deea}th{background:#f3f5f8}section{margin:2rem 0}.metric{display:inline-block;padding:1rem;border:1px solid #d8deea;border-radius:8px;margin:.3rem}</style></head><body>""" + f"""
 <h1>eCTD Portfolio Intelligence</h1><p>{esc(metrics.get('disclaimer'))}</p>
 <div class="metric"><b>{int(metrics.get('project_count',0))}</b><br>Projects</div>
