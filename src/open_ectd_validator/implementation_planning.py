@@ -90,9 +90,10 @@ def build_implementation_plan(
                         str(source_id)
                         for item in linked_records
                         for source_id in item.get("source_ids", [])
-                    } | set(impact_assessment.get("source_id") and [
-                        str(impact_assessment["source_id"])
-                    ] or [])),
+                    } | set(
+                        [str(impact_assessment["source_id"])]
+                        if not rule_id and impact_assessment.get("source_id") else []
+                    )),
                     "owner": "",
                     "target_date": None,
                     "status": "Proposed",
