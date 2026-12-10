@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QPainter
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
-    QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea,
+    QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
     QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 from PySide6.QtCharts import (
@@ -16,6 +16,7 @@ from PySide6.QtCharts import (
 
 from .dashboard import build_dashboard_metrics
 from .management_export import write_management_csv, write_management_html
+from .portfolio import write_portfolio_html
 
 
 class _InteractiveChartView(QChartView):
@@ -174,16 +175,95 @@ def _rule_chart(metrics):
     bars.attachAxis(axis)
     return chart
 
+def _lifecycle_timeline_chart(rows, selected_application="All applications"):
+    chart = QChart()
+    chart.setTitle("Finding counts by sequence across application snapshots")
+    grouped = defaultdict(lambda: defaultdict(int))
+    for row in rows:
+        application = row.get("application") or "Unspecified"
+        if selected_application != "All applications" and application != selected_application:
+            continue
+        for sequence_row in row.get("sequence_counts", []):
+            grouped[(application, sequence_row["sequence"])][int(row["run"])] += int(sequence_row["count"])
+    if not grouped:
+        chart.setTitle("No sequence lifecycle data for this application yet")
+        return chart
+    max_run = max((run for values in grouped.values() for run in values), default=1)
+    max_count = max((count for values in grouped.values() for count in values.values()), default=1)
+    for (application, sequence), values in sorted(grouped.items()):
+        series = QLineSeries()
+        series.setName(f"{application} · {sequence}")
+        for run, count in sorted(values.items()):
+            series.append(float(run), float(count))
+        chart.addSeries(series)
+    x_axis, y_axis = QValueAxis(), QValueAxis()
+    x_axis.setTitleText("Snapshot run")
+    x_axis.setRange(1, max(2, max_run))
+    y_axis.setTitleText("Finding count")
+    y_axis.setRange(0, max(1, max_count * 1.15))
+    y_axis.setLabelFormat("%d")
+    chart.addAxis(x_axis, Qt.AlignBottom)
+    chart.addAxis(y_axis, Qt.AlignLeft)
+    for series in chart.series():
+        series.attachAxis(x_axis)
+        series.attachAxis(y_axis)
+    return chart
+
+
+def _application_comparison_chart(portfolio_metrics):
+    chart = QChart()
+    chart.setTitle("Application-level finding comparison")
+    timelines = portfolio_metrics.get("sequence_lifecycle", [])
+    lifecycle = portfolio_metrics.get("finding_lifecycle", [])
+    latest_by_application = {}
+    for row in timelines:
+        app = row.get("application") or "Unspecified"
+        timestamp = str(row.get("generated_at") or "")
+        previous = latest_by_application.get(app)
+        if previous is None or timestamp >= previous[0]:
+            latest_by_application[app] = (timestamp, int(row.get("total_findings", 0)))
+    recurring = defaultdict(int)
+    for item in lifecycle:
+        if item.get("state") == "Recurring across sequences":
+            recurring[item.get("application") or "Unspecified"] += 1
+    applications = sorted(set(latest_by_application) | set(recurring))
+    if not applications:
+        chart.setTitle("Application comparisons appear after snapshots are imported")
+        return chart
+    latest_set, recurring_set = QBarSet("Latest snapshot findings"), QBarSet("Recurring findings")
+    for application in applications:
+        latest_set.append(latest_by_application.get(application, ("", 0))[1])
+        recurring_set.append(recurring.get(application, 0))
+    series = QBarSeries()
+    series.append(latest_set)
+    series.append(recurring_set)
+    chart.addSeries(series)
+    categories = QBarCategoryAxis()
+    categories.append(applications)
+    axis = QValueAxis()
+    axis.setRange(0, max(1, max(
+        [latest_by_application.get(app, ("", 0))[1] for app in applications]
+        + [recurring.get(app, 0) for app in applications]
+    ) * 1.15))
+    axis.setLabelFormat("%d")
+    chart.addAxis(categories, Qt.AlignBottom)
+    chart.addAxis(axis, Qt.AlignLeft)
+    series.attachAxis(categories)
+    series.attachAxis(axis)
+    return chart
+
+
 class VisualAnalyticsDialog(QDialog):
     """Tabbed interactive charts, heatmap, reviewer analytics and management exports."""
 
-    def __init__(self, reports, store, parent=None):
+    def __init__(self, reports, store, parent=None, portfolio_metrics=None):
         super().__init__(parent)
         self.setWindowTitle("Open eCTD Validator | Visual Analytics")
         self.resize(1180, 820)
         self.reports = reports
         self.store = store
         self.metrics = build_dashboard_metrics(reports, store)
+        self.portfolio_metrics = portfolio_metrics
         self.score_inputs = {"severity_weights": {}, "status_multipliers": {}}
         root = QVBoxLayout(self)
         self.tabs = QTabWidget()
@@ -194,6 +274,8 @@ class VisualAnalyticsDialog(QDialog):
         self._build_reviewers()
         self._build_rules()
         self._build_exports()
+        if self.portfolio_metrics is not None:
+            self._build_lifecycle_workspace()
 
         close = QDialogButtonBox(QDialogButtonBox.Close)
         close.rejected.connect(self.reject)
@@ -343,6 +425,129 @@ class VisualAnalyticsDialog(QDialog):
             "The CSV contains trend, module, rule, review and reviewer-performance records."
         ))
         self.tabs.addTab(page, "Management exports")
+
+
+    def _build_lifecycle_workspace(self):
+        """Interactive application comparisons and sequence-aware finding filters."""
+        portfolio = self.portfolio_metrics or {}
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(QLabel(
+            "Lifecycle intelligence is derived from imported report snapshots grouped by registered application. "
+            "Finding correlation uses rule ID, sequence-normalized path and message."
+        ))
+
+        applications = sorted({
+            row.get("application") or "Unspecified"
+            for row in portfolio.get("sequence_lifecycle", [])
+        } | {
+            item.get("application") or "Unspecified"
+            for item in portfolio.get("finding_lifecycle", [])
+        })
+        application_filter = QComboBox()
+        application_filter.addItem("All applications")
+        application_filter.addItems(applications)
+        state_filter = QComboBox()
+        state_filter.addItems([
+            "All findings", "Recurring across sequences",
+            "Persistent in latest snapshot", "Not reproduced in latest snapshot",
+            "Observed once",
+        ])
+        layout.addWidget(QLabel("Compare / filter application"))
+        layout.addWidget(application_filter)
+        layout.addWidget(QLabel("Filter lifecycle state"))
+        layout.addWidget(state_filter)
+
+        comparison_view = _chart_view(_application_comparison_chart(portfolio))
+        layout.addWidget(comparison_view)
+        timeline_holder = QWidget()
+        timeline_layout = QVBoxLayout(timeline_holder)
+        timeline_layout.setContentsMargins(0, 0, 0, 0)
+        timeline_layout.addWidget(_chart_view(_lifecycle_timeline_chart(
+            portfolio.get("sequence_lifecycle", [])
+        )))
+        layout.addWidget(timeline_holder)
+
+        summary = portfolio.get("lifecycle_summary", {})
+        summary_label = QLabel(
+            f"Tracked finding identities: {summary.get('tracked_findings', 0)}  |  "
+            f"Recurring across sequences: {summary.get('recurring_across_sequences', 0)}  |  "
+            f"Persistent in latest snapshot: {summary.get('persistent_in_latest_snapshot', 0)}  |  "
+            f"Not reproduced in latest snapshot: {summary.get('not_reproduced_in_latest_snapshot', 0)}"
+        )
+        layout.addWidget(summary_label)
+
+        columns = [
+            ("application", "Application"), ("project", "Project"),
+            ("rule_id", "Rule ID"), ("canonical_path", "Canonical path"),
+            ("observed_sequences", "Observed sequences"),
+            ("snapshot_count", "Snapshots"), ("occurrence_count", "Occurrences"),
+            ("state", "Lifecycle state"), ("first_seen", "First seen"),
+            ("last_seen", "Last seen"),
+        ]
+        table = QTableWidget(0, len(columns))
+        table.setHorizontalHeaderLabels([label for _, label in columns])
+        table.setSortingEnabled(True)
+        layout.addWidget(table)
+
+        def refresh():
+            selected_app = application_filter.currentText()
+            selected_state = state_filter.currentText()
+            filtered = []
+            for item in portfolio.get("finding_lifecycle", []):
+                item_app = item.get("application") or "Unspecified"
+                if selected_app != "All applications" and item_app != selected_app:
+                    continue
+                if selected_state != "All findings" and item.get("state") != selected_state:
+                    continue
+                filtered.append(item)
+            table.setSortingEnabled(False)
+            table.setRowCount(len(filtered))
+            for row_index, item in enumerate(filtered):
+                values = {
+                    **item,
+                    "application": item.get("application") or "Unspecified",
+                    "observed_sequences": ", ".join(item.get("observed_sequences", [])),
+                }
+                for column_index, (key, _) in enumerate(columns):
+                    table.setItem(row_index, column_index, QTableWidgetItem(str(values.get(key, ""))))
+            table.setSortingEnabled(True)
+            self._replace_chart(
+                timeline_layout,
+                _lifecycle_timeline_chart(portfolio.get("sequence_lifecycle", []), selected_app),
+            )
+            table.resizeColumnsToContents()
+
+        application_filter.currentTextChanged.connect(lambda _value: refresh())
+        state_filter.currentTextChanged.connect(lambda _value: refresh())
+        refresh()
+
+        layout.addWidget(QLabel(
+            "Interpretation: 'Not reproduced in latest snapshot' is not a resolution or acceptance decision. "
+            "Finding correlation is a heuristic and does not establish a shared root cause. "
+            "Comparisons cover only snapshots registered in this local portfolio."
+        ))
+        export_button = QPushButton("Export portfolio dashboard (HTML)")
+        export_button.clicked.connect(self._export_portfolio_html)
+        layout.addWidget(export_button)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(page)
+        self.tabs.addTab(scroll, "Application lifecycle")
+
+    def _export_portfolio_html(self):
+        destination, _ = QFileDialog.getSaveFileName(
+            self, "Export portfolio dashboard", "ectd-portfolio-intelligence.html",
+            "HTML dashboard (*.html)",
+        )
+        if not destination:
+            return
+        try:
+            write_portfolio_html(self.portfolio_metrics or {}, destination)
+        except OSError as exc:
+            QMessageBox.critical(self, "Export failed", str(exc))
+            return
+        QMessageBox.information(self, "Portfolio exported", f"Saved portfolio dashboard:\\n{destination}")
 
     def _export_html(self):
         destination, _ = QFileDialog.getSaveFileName(
