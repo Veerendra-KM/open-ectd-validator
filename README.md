@@ -25,6 +25,14 @@ An independent, offline-first desktop application for inspecting eCTD submission
 
 Each report finding receives a deterministic diagnostic fingerprint derived from its rule ID, normalized path, parser coordinates, message, and technical detail. Existing validator categories are retained; other findings receive a broad category inferred from the rule family. Reports include category distribution and exact-duplicate summaries. Duplicate grouping is conservative and requires matching diagnostic signatures. Every occurrence remains in the detailed findings and CSV/JSON exports. A duplicate group is not a root-cause assertion. The current engine does not yet infer causal relationships between separate findings or manage reviewer dispositions, comments, and resolution states.
 
+## Reviewer decisions and quality management
+
+Reviewer decisions are stored in a versioned JSON sidecar under the submission folder's parent directory, not inside the selected submission package. Each decision is keyed to the diagnostic fingerprint and supports **Open**, **In Review**, **Resolved**, and **Accepted**, with reviewer name, comment, resolution note, and UTC timestamps. The validator's finding objects are not modified; reviewer metadata is attached only to report copies. Keep the sidecar with the related submission workspace if review history must be retained.
+
+The desktop application provides **Manage reviewer decisions** and **Compare with previous JSON report**. The comparison classifies findings as new, persistent, or absent from the later run. An absent finding is described as *not reproduced*, not automatically confirmed as corrected or regulatorily accepted. Finding fingerprints depend on diagnostic details, so materially changed messages or coordinates can produce a new fingerprint.
+
+JSON reports include quality analytics by CTD top-level module and four-digit sequence, including a sequence/module matrix and severity counts. Module and sequence assignments are inferred only from recognizable path segments; ambiguous paths are grouped as **Unassigned** rather than guessed. The analytics are diagnostic workload summaries, not measures of submission compliance.
+
 ## Finding details and report exports
 
 Each finding is recorded independently with its rule ID, severity, message, affected relative path, and recommended action. XML parser and local XSD/DTD validation diagnostics also retain line and column coordinates where the parser supplies them, plus category, source, and technical diagnostic context. Not every filesystem or structural check has a meaningful line/column coordinate.
