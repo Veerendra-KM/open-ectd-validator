@@ -178,11 +178,16 @@ def _walk_source_ids(value: Any) -> set[str]:
     return found
 
 
-def _profile_records(profile_directory: str | Path | None) -> list[dict[str, Any]]:
+def _profile_records(profile_directory: str | Path | None,
+                     knowledge_sources: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     if profile_directory is None:
         return []
     directory = Path(profile_directory)
     records = []
+    canonical_by_url = {
+        str(value.get("url", "")).rstrip("/"): key
+        for key, value in (knowledge_sources or {}).items() if value.get("url")
+    }
     if not directory.is_dir():
         return records
     for path in sorted(directory.glob("*.yaml")):
@@ -192,8 +197,18 @@ def _profile_records(profile_directory: str | Path | None) -> list[dict[str, Any
             continue
         if not isinstance(data, dict):
             continue
+        profile_sources = data.get("sources", {})
+        source_aliases = {}
+        for alias, source_record in profile_sources.items():
+            if isinstance(source_record, dict):
+                canonical = canonical_by_url.get(str(source_record.get("url", "")).rstrip("/"))
+                if canonical:
+                    source_aliases[alias] = canonical
         for rule in data.get("rules", []):
             if isinstance(rule, dict):
+                canonical_ids = {
+                    source_aliases.get(item, item) for item in rule.get("source_ids", [])
+                }
                 records.append({
                     "profile_id": data.get("profile_id", path.stem),
                     "profile_name": data.get("name", path.stem),
@@ -202,7 +217,7 @@ def _profile_records(profile_directory: str | Path | None) -> list[dict[str, Any
                     "rule_id": rule.get("rule_id", ""),
                     "title": rule.get("title", ""),
                     "status": rule.get("status", "unknown"),
-                    "source_ids": rule.get("source_ids", []),
+                    "source_ids": sorted(canonical_ids),
                 })
     return records
 
@@ -242,7 +257,7 @@ def assess_change_impact(event: dict[str, Any], knowledge_base: dict[str, Any] |
                 "source_ids": [source_id],
                 "status": criterion.get("implementation_status", "catalogued"),
             })
-    for profile_rule in _profile_records(profile_directory):
+    for profile_rule in _profile_records(profile_directory, kb.get("sources", {})):
         if source_id in profile_rule.get("source_ids", []):
             candidates.append({
                 **profile_rule,
