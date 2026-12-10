@@ -144,20 +144,65 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Inspection failed", str(exc))
             return
 
+        self.last_report = build_report(findings, self.selected_folder)
+        summary = self.last_report["summary"]
+        header = (
+            f"Validation completed: {summary['total_findings']} finding(s) | "
+            f"Errors: {summary['errors']} | Warnings: {summary['warnings']} | "
+            f"Info: {summary['information']}\\n"
+            "Only selected and implemented checks are represented. This is not "
+            "confirmation of full eCTD compliance.\\n\\n"
+        )
         if not findings:
             self.results.setPlainText(
-                "No findings from the currently implemented checks.\n"
-                "This is not confirmation of full eCTD compliance."
+                header + "No findings from the currently implemented checks."
             )
             return
 
         lines = [
-            f"[{item.severity}] {item.rule_id} | {item.path or '(no path)'}\n"
-            f"{item.message}\n"
-            f"Recommendation: {item.recommendation or 'Review the finding.'}"
+            f"[{item.severity}] {item.rule_id} | {item.path or '(no path)'}"
+            + (f" | line {item.line}, column {item.column}" if item.line else "")
+            + f"\\n{item.message}\\n"
+            + f"Recommendation: {item.recommendation or 'Review the finding.'}"
             for item in findings
         ]
-        self.results.setPlainText("\n\n".join(lines))
+        self.results.setPlainText(header + "\\n\\n".join(lines))
+
+    def export_report(self, report_format: str) -> None:
+        if self.last_report is None:
+            QMessageBox.information(
+                self, "No report available",
+                "Run the available checks before exporting a report.",
+            )
+            return
+
+        filters = {
+            "html": ("HTML report (*.html)", "html"),
+            "csv": ("CSV findings (*.csv)", "csv"),
+            "json": ("JSON report (*.json)", "json"),
+        }
+        description, extension = filters[report_format]
+        destination, _ = QFileDialog.getSaveFileName(
+            self, "Save validation report",
+            f"ectd-validation-report.{extension}", description,
+        )
+        if not destination:
+            return
+
+        writers = {
+            "html": write_html_report,
+            "csv": write_csv_report,
+            "json": write_json_report,
+        }
+        try:
+            writers[report_format](self.last_report, destination)
+        except OSError as exc:
+            QMessageBox.critical(self, "Report export failed", str(exc))
+            return
+
+        QMessageBox.information(
+            self, "Report exported", f"Report saved to:\\n{destination}"
+        )
 
 
 def main() -> int:
