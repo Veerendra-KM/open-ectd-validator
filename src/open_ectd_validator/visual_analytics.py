@@ -215,13 +215,18 @@ def _application_comparison_chart(portfolio_metrics):
     chart.setTitle("Application-level finding comparison")
     timelines = portfolio_metrics.get("sequence_lifecycle", [])
     lifecycle = portfolio_metrics.get("finding_lifecycle", [])
-    latest_by_application = {}
+    latest_by_project = {}
     for row in timelines:
         app = row.get("application") or "Unspecified"
+        project = row.get("project") or "Unassigned project"
         timestamp = str(row.get("generated_at") or "")
-        previous = latest_by_application.get(app)
+        key = (app, project)
+        previous = latest_by_project.get(key)
         if previous is None or timestamp >= previous[0]:
-            latest_by_application[app] = (timestamp, int(row.get("total_findings", 0)))
+            latest_by_project[key] = (timestamp, int(row.get("total_findings", 0)))
+    latest_by_application = defaultdict(int)
+    for (app, _project), (_timestamp, count) in latest_by_project.items():
+        latest_by_application[app] += count
     recurring = defaultdict(int)
     for item in lifecycle:
         if item.get("state") == "Recurring across sequences":
@@ -242,7 +247,7 @@ def _application_comparison_chart(portfolio_metrics):
     categories.append(applications)
     axis = QValueAxis()
     axis.setRange(0, max(1, max(
-        [latest_by_application.get(app, ("", 0))[1] for app in applications]
+        [latest_by_application.get(app, 0) for app in applications]
         + [recurring.get(app, 0) for app in applications]
     ) * 1.15))
     axis.setLabelFormat("%d")
