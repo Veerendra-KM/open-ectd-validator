@@ -169,3 +169,49 @@ def test_old_and_proposed_declarative_rules_are_both_executed(tmp_path):
     )
     assert report["baseline_mode"] == "declarative_rule"
     assert report["changed_outcome_count"] == 2
+
+
+def test_release_can_add_new_rule_with_complete_reviewed_metadata(tmp_path):
+    root = _fixtures(tmp_path)
+    rule = {
+        "rule_id": "NEW-RULE-01", "severity": "WARNING",
+        "message": "Missing local test file",
+        "predicate": {"operator": "path_missing", "path": "test.xml"},
+    }
+    manifest = generate_fixture_manifest(
+        {"rule_id": "NEW-RULE-01", "cases": [
+            {"case_id": "GOOD", "expected": "Pass"},
+            {"case_id": "BAD", "expected": "Fail"},
+        ]},
+        {"GOOD": "compliant", "BAD": "noncompliant"},
+    )
+    draft = {
+        "draft_id": "RULE-NEW", "version": 1, "author": "Author",
+        "draft_status": "Approved", "profile_path": "profile.yaml",
+        "profile_id": "TEST", "rule_id": "NEW-RULE-01",
+        "title": "New local file rule", "status": "implemented_independent_precheck",
+        "regulatory_criterion": True, "description": "Controlled new rule",
+        "source_ids": ["SRC"], "proposed_sources": {},
+        "executable_rule": rule,
+        "approval": {"decision": "Approved", "draft_version": 1},
+    }
+    report = run_regression_suite(manifest=manifest, fixture_root=root,
+                                  proposed_rule=rule, draft_record=draft)
+    lab = empty_laboratory()
+    store_regression_run(lab, report)
+    release = approve_release(lab, report["run_id"], reviewer="Independent",
+                              note="New rule reviewed")
+    profile_path = tmp_path / "profile.yaml"
+    profile = {
+        "profile_id": "TEST", "name": "Test", "authority": "Test Authority",
+        "ectd_version": "3.2.2", "module_1_version": "1",
+        "description": "Test profile",
+        "sources": {"SRC": {"title": "Spec", "version": "1", "url": "https://example.org/spec"}},
+        "rules": [{"rule_id": "OLD", "title": "Old", "status": "planned",
+                   "regulatory_criterion": True, "description": "Old rule",
+                   "source_ids": ["SRC"]}],
+    }
+    profile_path.write_text(yaml.safe_dump(profile), encoding="utf-8")
+    apply_approved_profile_patch(lab, release["release_id"], profile_path)
+    updated = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
+    assert any(item["rule_id"] == "NEW-RULE-01" for item in updated["rules"])
