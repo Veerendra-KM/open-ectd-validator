@@ -371,3 +371,36 @@ def test_fda_criterion_1306_profile_status_is_independent_precheck() -> None:
     rule = next(item for item in profile.rules if item.rule_id == "FDA-CRIT-1306")
     assert rule.status == "implemented_independent_precheck"
     assert rule.regulatory_criterion is True
+
+
+def test_fda_criterion_4_reports_empty_submission_root(tmp_path: Path) -> None:
+    from open_ectd_validator.validator import validate_fda_criterion_4
+
+    findings = validate_fda_criterion_4(tmp_path)
+    assert len(findings) == 1
+    assert findings[0].rule_id == "FDA-CRIT-0004"
+    assert findings[0].severity == "ERROR"
+
+
+def test_fda_criterion_4_accepts_nested_submission_file(tmp_path: Path) -> None:
+    from open_ectd_validator.validator import validate_fda_criterion_4
+
+    nested = tmp_path / "0001" / "m1"
+    nested.mkdir(parents=True)
+    (nested / "document.pdf").write_bytes(b"fixture")
+    assert validate_fda_criterion_4(tmp_path) == []
+
+
+def test_fda_profile_exposes_criteria_3_to_7_with_truthful_statuses() -> None:
+    from pathlib import Path
+    from open_ectd_validator.profiles import load_profile
+
+    profile = load_profile(Path(__file__).parents[1] / "profiles" / "fda_ectd_3_2_2.yaml")
+    criteria = {rule.rule_id: rule for rule in profile.rules if rule.rule_id in {
+        "FDA-CRIT-0003", "FDA-CRIT-0004", "FDA-CRIT-0005",
+        "FDA-CRIT-0006", "FDA-CRIT-0007",
+    }}
+    assert len(criteria) == 5
+    assert criteria["FDA-CRIT-0004"].status == "implemented_independent_precheck"
+    assert all(criteria[f"FDA-CRIT-{number:04d}"].status == "not_implemented"
+               for number in (3, 5, 6, 7))
