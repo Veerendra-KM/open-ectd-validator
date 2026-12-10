@@ -453,6 +453,8 @@ class VisualAnalyticsDialog(QDialog):
             "Persistent in latest snapshot", "Not reproduced in latest snapshot",
             "Observed once",
         ])
+        self.lifecycle_application_filter = application_filter
+        self.lifecycle_state_filter = state_filter
         layout.addWidget(QLabel("Compare / filter application"))
         layout.addWidget(application_filter)
         layout.addWidget(QLabel("Filter lifecycle state"))
@@ -486,6 +488,7 @@ class VisualAnalyticsDialog(QDialog):
             ("last_seen", "Last seen"),
         ]
         table = QTableWidget(0, len(columns))
+        self.lifecycle_table = table
         table.setHorizontalHeaderLabels([label for _, label in columns])
         table.setSortingEnabled(True)
         layout.addWidget(table)
