@@ -39,7 +39,7 @@ def build_lifecycle_metrics(reports, *, project=""):
     )
     tracked = defaultdict(lambda: {
         "rule_id": "Unknown", "canonical_path": "", "message": "",
-        "sequences": set(), "snapshots": set(), "occurrences": 0,
+        "sequences": set(), "snapshots": set(), "occurrences": 0, "evidence": [],
         "first_seen": "", "last_seen": "",
     })
     timeline = []
@@ -60,6 +60,21 @@ def build_lifecycle_metrics(reports, *, project=""):
             item["sequences"].add(sequence)
             item["snapshots"].add(run_number)
             item["occurrences"] += 1
+            item["evidence"].append({
+                "run": run_number,
+                "generated_at": generated_at,
+                "finding_id": finding.get("finding_id"),
+                "path": finding.get("path"),
+                "severity": finding.get("severity"),
+                "line": finding.get("line"),
+                "column": finding.get("column"),
+                "source": finding.get("source"),
+                "technical_detail": finding.get("technical_detail"),
+                "recommendation": finding.get("recommendation"),
+                "message": finding.get("message"),
+                "report_snapshot_path": report.get("_portfolio_snapshot_path"),
+                "report_snapshot_id": report.get("_portfolio_snapshot_id"),
+            })
             if not item["first_seen"]:
                 item["first_seen"] = generated_at
             item["last_seen"] = generated_at
@@ -99,6 +114,7 @@ def build_lifecycle_metrics(reports, *, project=""):
             "observed_sequences": sequences,
             "snapshot_count": len(item["snapshots"]),
             "occurrence_count": item["occurrences"],
+            "evidence": item["evidence"],
             "present_in_latest_snapshot": seen_in_latest,
             "state": state,
         })
