@@ -31,8 +31,8 @@ class RuleChangeStudioDialog(QDialog):
         root = QVBoxLayout(self)
         root.addWidget(QLabel(
             "Draft and review proposed rule metadata. Drafts remain outside active profiles. "
-            "Regression results are recorded references, not tests executed by this workspace. "
-            "Approval enables a patch export only; it does not deploy or activate a rule."
+            "The linked Regression Laboratory executes allow-listed predicates against local fixtures. "
+            "Rule approval and release approval are separate gates before profile changes."
         ))
         self.drafts = QTableWidget(0, 5)
         self.drafts.setHorizontalHeaderLabels(["Rule ID", "Profile", "Title", "Version", "Status"])
