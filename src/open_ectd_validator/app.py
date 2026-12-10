@@ -108,6 +108,10 @@ class MainWindow(QMainWindow):
         portfolio_button.clicked.connect(self.show_portfolio_dashboard)
         knowledge_button = QPushButton("Open regulatory knowledge explorer")
         knowledge_button.clicked.connect(self.show_knowledge_explorer)
+        self.finding_context_picker = QComboBox()
+        self.finding_context_picker.setPlaceholderText("Select a finding to inspect its regulatory context")
+        finding_context_button = QPushButton("Explain selected finding")
+        finding_context_button.clicked.connect(self.show_finding_knowledge)
 
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.4.0 development build"))
@@ -132,6 +136,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(dashboard_button)
         layout.addWidget(portfolio_button)
         layout.addWidget(knowledge_button)
+        layout.addWidget(QLabel("Finding knowledge drill-down"))
+        layout.addWidget(self.finding_context_picker)
+        layout.addWidget(finding_context_button)
         layout.addWidget(self.results)
 
         container = QWidget()
@@ -225,6 +232,13 @@ class MainWindow(QMainWindow):
             save_report_snapshot(self.selected_folder, self.last_report)
         except OSError as exc:
             QMessageBox.warning(self, "History snapshot unavailable", str(exc))
+        self.finding_context_picker.clear()
+        for index, item in enumerate(self.last_report.get("findings", [])):
+            label = (
+                f"[{item.get('severity')}] {item.get('rule_id')} | "
+                f"{item.get('path') or '(no path)'}"
+            )
+            self.finding_context_picker.addItem(label, index)
         summary = self.last_report["summary"]
         profile_header = ""
         if selected_profile:
@@ -472,6 +486,23 @@ class MainWindow(QMainWindow):
         from .visual_analytics import VisualAnalyticsDialog
         dialog = VisualAnalyticsDialog([], {"resolutions": {}}, self, portfolio_metrics=metrics)
         dialog.exec()
+
+    def show_finding_knowledge(self) -> None:
+        if self.last_report is None:
+            QMessageBox.information(self, "No findings", "Run validation before inspecting finding context.")
+            return
+        index = self.finding_context_picker.currentData()
+        findings = self.last_report.get("findings", [])
+        if index is None or not findings:
+            QMessageBox.information(self, "Select a finding", "Choose a finding from the list first.")
+            return
+        try:
+            finding = findings[int(index)]
+            dialog = RegulatoryKnowledgeExplorer(self, finding_record=finding)
+            dialog.tabs.setCurrentIndex(dialog.tabs.count() - 1)
+            dialog.exec()
+        except (IndexError, OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Finding context unavailable", str(exc))
 
     def show_knowledge_explorer(self) -> None:
         try:
