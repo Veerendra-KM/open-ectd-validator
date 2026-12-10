@@ -173,3 +173,34 @@ def test_html_report_includes_profile_execution_coverage(tmp_path):
     assert "FDA-CRIT-0002" in rendered
     assert "skipped_not_implemented" in rendered
     assert "profiles/fda_ectd_3_2_2.yaml" in rendered
+
+
+
+def test_reports_include_regulatory_context_in_html_and_csv(tmp_path):
+    finding = Finding(
+        rule_id="FDA-CRIT-1306",
+        severity="ERROR",
+        message="Unreferenced file",
+        path="0000/m1/file.pdf",
+        category="Regulatory rule",
+    )
+    report = build_report([finding], tmp_path)
+    item = report["findings"][0]
+    assert item["regulatory_context"]["criterion_id"] == "1306"
+    assert item["regulatory_context"]["regulatory_severity"] == "High"
+
+    rendered = render_html_report(report)
+    assert "Regulatory context" in rendered
+    assert "US FDA CDER/CBER" in rendered
+    assert "Criterion 1306" in rendered
+    assert "File inventory and placement" in rendered
+
+    output = write_csv_report(report, tmp_path / "regulatory.csv")
+    with output.open(encoding="utf-8-sig", newline="") as stream:
+        row = next(csv.DictReader(stream))
+    assert row["criterion_id"] == "1306"
+    assert row["validation_group"] == "File checks"
+    assert row["regulatory_severity"] == "High"
+    assert row["domain_id"] == "FILE_INVENTORY"
+    assert row["remediation_class"] == "Add or correct a backbone reference"
+    assert row["source_url"].startswith("https://www.fda.gov/")
