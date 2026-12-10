@@ -561,3 +561,62 @@ The profile update validates the resulting profile before replacement, creates a
 The laboratory history is stored locally at `~/.open-ectd-validator/regression-lab/laboratory.json`, outside submission packages. Historical submission fixtures remain at their original local locations.
 
 **Evidence limitations:** expected outcomes and historical finding IDs are supplied by the user and are not independently verified ground truth. A clean run proves only that the configured predicate matched the labelled fixtures. It does not prove regulatory applicability, complete submission correctness, authority acceptance or absence of defects in untested scenarios. Reviewers should use representative, version-matched, access-controlled fixtures and retain the original validation reports. The laboratory is not a substitute for the full software test suite or a validated release process.
+
+
+## Advanced XML, PDF and eCTD lifecycle regression checks
+
+The declarative regression language now supports local XML XPath checks, PDF text/structure checks and a first-pass eCTD v3.2.2 lifecycle metadata interpreter.
+
+### XML XPath
+
+Supported predicates:
+
+- `xml_xpath_exists`: XPath result/expression evaluates as true.
+- `xml_xpath_count_eq`: selected node-set count equals a configured integer.
+- `xml_xpath_text_equals`: first XPath result, converted to text, equals a configured string.
+
+Example:
+
+```yaml
+executable_rule:
+  rule_id: EXAMPLE-XML-001
+  severity: ERROR
+  message: Expected document node is missing
+  predicate:
+    operator: xml_xpath_exists
+    path: 0001/index.xml
+    expression: boolean(//*[local-name()='leaf'][@ID='doc-001'])
+```
+
+The engine uses libxml2 XPath 1.0, supports explicit namespace mappings, disables network access, DTD loading, entity resolution, XPath extension functions and external-document functions, and confines file paths to the selected fixture root. It is not an XSD/DTD validator and does not claim XPath 2.0/3.1 support. A rule author remains responsible for writing an expression that matches the correct versioned authority schema.
+
+### PDF inspection
+
+The optional `documents` extra installs pypdf. The inspector reports:
+- Page count, page dimensions and rotation.
+- Document metadata and encryption flag.
+- Per-page extractable character counts.
+- Annotation counts.
+- Extractable text and SHA-256 file fingerprint.
+
+Regression predicates include `pdf_text_contains` and `pdf_page_count_gt`. PDF text checks inspect the embedded text layer only. They do not OCR scanned pages, validate PDF/A, inspect every embedded object, establish signature validity, or guarantee visual fidelity. Encrypted or malformed files may require separate handling. The CI workflow installs the documents extra to exercise PDF tests.
+
+### eCTD lifecycle metadata interpretation
+
+The first lifecycle adapter reads leaf operation metadata for the explicitly supported adapter version `3.2.2` and reports New, Replace, Append, Delete or unspecified/unsupported operations. It surfaces the leaf href, modified-file target, operation counts and review notes. A declarative `lifecycle_operation_count_eq` predicate can be used in regression fixtures.
+
+This is a metadata interpretation aid, not a complete lifecycle validator. It does not yet reconstruct a complete sequence history, prove all prior-document target relationships, validate every operation against every authority's criteria, or translate v3.2.2 lifecycle operations into eCTD v4.0 Context of Use semantics. Missing operation metadata is not silently assumed to mean New.
+
+### FDA, EMA and ICH execution coverage
+
+These engines make more rule types executable, but do not make the current FDA, EMA or ICH catalogues complete. Existing profiles retain per-rule implementation statuses and source references. Only rules marked with an implemented status and backed by a registered handler or validated declarative definition execute. Planned, reference-only and not-implemented rules remain visible as skipped coverage, never silently counted as passes.
+
+A production authority rule pack still needs a criterion-by-criterion evidence process:
+1. Identify the governing authority, specification, version, effective date and applicability scope.
+2. Encode the rule and its exceptions with explicit source traceability.
+3. Build positive, negative, boundary and regression fixtures from approved test material.
+4. Independently review expected results against the primary specification.
+5. Run regression tests and record execution coverage.
+6. Release only the approved versioned profile patch.
+
+The current FDA catalogue remains partial (including the explicitly documented criteria 2 and 1306). EU checks remain limited to the implemented regional backbone/DTD and selected pre-checks; the provisional accepted-format matrix must be verified against the official annex before being treated as definitive. ICH terminology and v4.0 infrastructure are not a complete executable ICH validation pack. No FDA/EMA/ICH certification or authority acceptance is claimed.
