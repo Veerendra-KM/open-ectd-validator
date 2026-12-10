@@ -277,3 +277,37 @@ The desktop application includes a regulatory profile selector. Choosing a profi
 When an eCTD v4.0 profile is selected, the v3.2.2-specific sequence, index.xml, MD5, FDA criterion 2, and EU M1 pre-checks are not inherited. Only generic XML well-formedness and explicitly registered v4.0 handlers may run. No v4.0 regulatory handlers are currently claimed as implemented.
 
 This is the first rule-engine foundation, not full authority validation. Rule-by-rule regulatory implementation still requires exact current source criteria, version-specific fixtures, boundary tests, and independent review. A profile being selectable does not mean its listed criteria are all supported.
+
+
+## Regulatory vocabulary and finding semantics
+
+The validator now attaches a structured vocabulary record to each finding. This is separate from rule execution: vocabulary metadata explains the meaning and context of a diagnostic; it does not cause a rule to execute or imply that a regulatory criterion has passed.
+
+### Vocabulary dimensions
+
+- **Regulatory domain:** backbone and sequence structure, file reference integrity, file inventory and placement, XML well-formedness, schema conformance, regional metadata, controlled vocabulary, document format, document metadata, lifecycle operations, checksum integrity, transmission, and Study Tagging Files.
+- **Object type:** sequence folder, backbone XML, leaf reference, content file, regional backbone, DTD/XSD package, controlled value, PDF document, lifecycle operation, checksum file, or transmission package.
+- **Failure mode:** missing required object, unreferenced object, dangling reference, invalid XML, schema violation, invalid value, invalid location, invalid format, invalid lifecycle, or integrity mismatch.
+- **Evidence type:** the kind of local inspection that supports the finding.
+- **Remediation class:** add/restore, add reference, remove/relocate, correct XML, correct schema package, correct value, replace document, review lifecycle, regenerate checksum, or manual regulatory review.
+- **Authority context:** authority, eCTD version, criterion ID/title, validation group, authority severity, effective date, source version and source URL.
+- **Implementation scope:** explicit description of what the current check does and does not inspect.
+
+### FDA v3.2.2 vocabulary records
+
+The first authority-specific mappings are criterion 2 and criterion 1306 from FDA *Specifications for eCTD Validation Criteria* version 4.7, effective 2026-10-16.
+
+| Criterion | FDA group | FDA severity | Vocabulary domain | Current implementation |
+|---|---|---|---|---|
+| 2: Missing us-regional.xml | File checks | High | Regional metadata | Independent sequence-root file-presence pre-check |
+| 1306: No leaf element for file | File checks | High | File inventory and placement | Scoped M1-M5 unreferenced-file pre-check |
+
+FDA's High severity is distinct from the application's generic ERROR/WARNING/INFO severity. Both are retained in the finding record; the report must not conflate them. Criterion 1306's implementation scope is deliberately limited to files under immediate M1-M5 directories and does not claim complete FDA inventory semantics.
+
+Generic rule families receive taxonomy labels but do not receive fabricated FDA criterion IDs or authority metadata. Unknown rule IDs remain explicitly unclassified. The vocabulary is versioned independently and is not a substitute for the current authority profile, technical specifications, or a full validation engine.
+
+### Report output
+
+JSON retains a nested `regulatory_context` object and a `regulatory_summary`. HTML displays the authority/criterion context and summaries by regulatory domain, failure mode and remediation class. CSV flattens the same context into filterable columns, including authority, criterion, severity, domain, evidence, remediation and implementation scope.
+
+**Primary source:** [FDA eCTD Submission Standards for v3.2.2 and Regional M1](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1) and [FDA Specifications for eCTD Validation Criteria](https://www.fda.gov/media/87056/download?attachment=).
