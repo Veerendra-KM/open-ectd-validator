@@ -44,6 +44,10 @@ def test_compare_reports_added_removed_modified_text_and_section(tmp_path: Path)
     assert any(item["change_type"] == "modified" for item in report["change_hunks"])
     assert report["review_status"] == "Pending human regulatory review"
     assert report["interpretation"]["regulatory_impact_confirmed"] is False
+    semantic = report["semantic_classification"]
+    assert semantic["review_status"] == "Pending human regulatory review"
+    assert semantic["category_counts"]["modified_validation_criterion"] >= 1
+    assert semantic["regulatory_impact_confirmed"] is False
 
 
 def test_identical_documents_have_no_hunks(tmp_path: Path):
