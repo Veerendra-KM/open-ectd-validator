@@ -81,10 +81,38 @@ def analyze_findings(findings: Iterable[Finding]) -> dict:
         })
 
     category_counts: dict[str, int] = defaultdict(int)
+    domain_counts: dict[str, int] = defaultdict(int)
+    authority_counts: dict[str, int] = defaultdict(int)
+    failure_mode_counts: dict[str, int] = defaultdict(int)
+    remediation_counts: dict[str, int] = defaultdict(int)
     for item in enriched:
         category_counts[item["category"]] += 1
+        context = item.get("regulatory_context", {})
+        domain_counts[context.get("domain", "Unclassified")] += 1
+        if context.get("authority"):
+            authority_counts[context["authority"]] += 1
+        failure_mode_counts[context.get("failure_mode", "Unknown")] += 1
+        remediation_counts[context.get("remediation_class", "Unknown")] += 1
     return {
         "findings": enriched,
+        "regulatory_summary": {
+            "by_domain": [
+                {"domain": key, "count": value}
+                for key, value in sorted(domain_counts.items())
+            ],
+            "by_authority": [
+                {"authority": key, "count": value}
+                for key, value in sorted(authority_counts.items())
+            ],
+            "by_failure_mode": [
+                {"failure_mode": key, "count": value}
+                for key, value in sorted(failure_mode_counts.items())
+            ],
+            "by_remediation_class": [
+                {"remediation_class": key, "count": value}
+                for key, value in sorted(remediation_counts.items())
+            ],
+        },
         "category_summary": [
             {"category": category, "count": count}
             for category, count in sorted(category_counts.items())
