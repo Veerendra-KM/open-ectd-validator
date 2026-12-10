@@ -62,6 +62,10 @@ def test_build_plan_intersects_candidate_rules_and_source_impact():
     assert rule_task["candidate_rule_id"] == "FDA-CRIT-0002"
     assert rule_task["candidate_profiles"] == ["FDA-ECTD-3.2.2"]
     assert rule_task["source_ids"] == ["FDA_VALIDATION_4_7"]
+    unmatched = next(item for item in plan["tasks"]
+                    if item.get("candidate_rule_id") == "FDA-CRIT-9999")
+    assert unmatched["candidate_profiles"] == []
+    assert unmatched["source_ids"] == []
     assert plan["activation"]["activated"] is False
 
 
