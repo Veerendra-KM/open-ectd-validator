@@ -20,6 +20,7 @@ def test_portfolio_exposes_sequence_aware_finding_lifecycle():
     assert metrics["lifecycle_summary"]["recurring_across_sequences"] == 1
     item = metrics["finding_lifecycle"][0]
     assert item["project"] == "NDA-1"
+    assert item["application"] == "NDA 123"
     assert item["observed_sequences"] == ["0001", "0002"]
     assert metrics["sequence_lifecycle"][1]["sequence_counts"] == [
         {"sequence": "0002", "count": 1}
