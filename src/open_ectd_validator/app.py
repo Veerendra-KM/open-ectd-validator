@@ -32,6 +32,7 @@ from .dashboard import build_dashboard_metrics, DEFAULT_SCORE_CONFIG
 from .history import load_report_history, save_report_snapshot
 from .portfolio import build_portfolio_metrics, write_portfolio_html
 from .portfolio_registry import (add_snapshot, load_registry, materialize_projects, register_project, save_registry)
+from .profiles import load_profile
 from .resolution import (
     attach_resolutions, compare_reports, default_store_path,
     load_resolutions, save_resolutions, update_resolution,
@@ -50,6 +51,20 @@ class MainWindow(QMainWindow):
         self.selected_eu_dtd: Path | None = None
         self.selected_xml_target: Path | None = None
         self.last_report: dict | None = None
+        self.profile_selector = QComboBox()
+        self.profile_selector.addItem("Generic checks only", None)
+        profile_directory = Path(__file__).resolve().parents[2] / "profiles"
+        if profile_directory.is_dir():
+            for profile_file in sorted(profile_directory.glob("*.yaml")):
+                try:
+                    profile = load_profile(profile_file)
+                except ValueError:
+                    continue
+                label = (
+                    f"{profile.authority} | eCTD {profile.ectd_version} | "
+                    f"M1 {profile.module_1_version}"
+                )
+                self.profile_selector.addItem(label, str(profile_file))
         self.folder_label = QLabel("No submission folder selected")
         self.schema_label = QLabel("XSD: not selected")
         self.eu_dtd_label = QLabel("EU regional DTD: not selected")
@@ -93,6 +108,8 @@ class MainWindow(QMainWindow):
 
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.4.0 development build"))
+        layout.addWidget(QLabel("Regulatory validation profile"))
+        layout.addWidget(self.profile_selector)
         layout.addWidget(self.folder_label)
         layout.addWidget(choose_button)
         layout.addWidget(self.target_label)
@@ -163,20 +180,38 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Select a folder", "Choose a submission folder first.")
             return
 
+        execution_log: list[dict[str, str | int]] = []
+        selected_profile = self.profile_selector.currentData()
         try:
             findings = validate_submission(
                 self.selected_folder,
                 self.selected_xsd,
                 self.selected_xml_target,
-                include_fda_criterion_2=self.fda_criterion_2.isChecked(),
-                include_eu_m1_precheck=self.eu_m1_precheck.isChecked(),
+                include_fda_criterion_2=(
+                    self.fda_criterion_2.isChecked() if not selected_profile else False
+                ),
+                include_eu_m1_precheck=(
+                    self.eu_m1_precheck.isChecked() if not selected_profile else False
+                ),
                 eu_dtd_path=self.selected_eu_dtd,
+                profile_path=selected_profile,
+                execution_log=execution_log,
             )
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Inspection failed", str(exc))
             return
 
         self.last_report = build_report(findings, self.selected_folder)
+        if selected_profile:
+            counts: dict[str, int] = {}
+            for execution in execution_log:
+                status = str(execution["status"])
+                counts[status] = counts.get(status, 0) + 1
+            self.last_report["profile_execution"] = {
+                "profile_path": selected_profile,
+                "summary": counts,
+                "rules": execution_log,
+            }
         try:
             store = load_resolutions(default_store_path(self.selected_folder))
             self.last_report["findings"] = attach_resolutions(self.last_report["findings"], store)
@@ -187,8 +222,17 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.warning(self, "History snapshot unavailable", str(exc))
         summary = self.last_report["summary"]
+        profile_header = ""
+        if selected_profile:
+            profile_header = (
+                f"Profile rules: {len(execution_log)} | "
+                f"Executed: {sum(item['status'] == 'executed' for item in execution_log)} | "
+                f"Skipped: {sum(str(item['status']).startswith('skipped') for item in execution_log)} | "
+                f"Failed: {sum(item['status'] == 'failed' for item in execution_log)}\\n"
+            )
         header = (
-            f"Validation completed: {summary['total_findings']} finding(s) | "
+            profile_header
+            + f"Validation completed: {summary['total_findings']} finding(s) | "
             f"Errors: {summary['errors']} | Warnings: {summary['warnings']} | "
             f"Info: {summary['information']}\\n"
             "Only selected and implemented checks are represented. This is not "
