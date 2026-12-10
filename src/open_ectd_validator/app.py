@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .report import build_report, write_csv_report, write_html_report, write_json_report
 from .validator import validate_submission
 
 
@@ -29,6 +30,7 @@ class MainWindow(QMainWindow):
         self.selected_xsd: Path | None = None
         self.selected_eu_dtd: Path | None = None
         self.selected_xml_target: Path | None = None
+        self.last_report: dict | None = None
         self.folder_label = QLabel("No submission folder selected")
         self.schema_label = QLabel("XSD: not selected")
         self.eu_dtd_label = QLabel("EU regional DTD: not selected")
@@ -55,6 +57,13 @@ class MainWindow(QMainWindow):
         validate_button = QPushButton("Run available checks")
         validate_button.clicked.connect(self.run_validation)
 
+        export_html_button = QPushButton("Export HTML report")
+        export_html_button.clicked.connect(lambda: self.export_report("html"))
+        export_csv_button = QPushButton("Export CSV findings")
+        export_csv_button.clicked.connect(lambda: self.export_report("csv"))
+        export_json_button = QPushButton("Export JSON report")
+        export_json_button.clicked.connect(lambda: self.export_report("json"))
+
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.4.0 development build"))
         layout.addWidget(self.folder_label)
@@ -68,6 +77,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(eu_dtd_button)
         layout.addWidget(self.eu_m1_precheck)
         layout.addWidget(validate_button)
+        layout.addWidget(export_html_button)
+        layout.addWidget(export_csv_button)
+        layout.addWidget(export_json_button)
         layout.addWidget(self.results)
 
         container = QWidget()
