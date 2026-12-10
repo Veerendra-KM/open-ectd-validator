@@ -130,14 +130,14 @@ def test_eu_v3_profile_marks_only_limited_regional_prechecks_as_implemented() ->
 def test_profile_loads_and_validates_declarative_executable_rule(tmp_path: Path) -> None:
     profile_path = tmp_path / "declarative.yaml"
     profile_path.write_text(
-        "profile_id: TEST\\nname: Test\\nauthority: Test\\nectd_version: '3.2.2'\\n"
-        "module_1_version: '1'\\ndescription: Test\\n"
-        "sources:\\n  SRC: {title: Spec, version: '1', url: 'https://example.org/spec'}\\n"
-        "rules:\\n  - rule_id: RULE-01\\n    title: Test rule\\n"
-        "    status: implemented_independent_precheck\\n    regulatory_criterion: true\\n"
-        "    description: Test\\n    source_ids: [SRC]\\n"
-        "    executable_rule:\\n      rule_id: RULE-01\\n      severity: ERROR\\n"
-        "      message: Missing file\\n      predicate: {operator: path_missing, path: test.xml}\\n",
+        "profile_id: TEST\nname: Test\nauthority: Test\nectd_version: '3.2.2'\n"
+        "module_1_version: '1'\ndescription: Test\n"
+        "sources:\n  SRC: {title: Spec, version: '1', url: 'https://example.org/spec'}\n"
+        "rules:\n  - rule_id: RULE-01\n    title: Test rule\n"
+        "    status: implemented_independent_precheck\n    regulatory_criterion: true\n"
+        "    description: Test\n    source_ids: [SRC]\n"
+        "    executable_rule:\n      rule_id: RULE-01\n      severity: ERROR\n"
+        "      message: Missing file\n      predicate: {operator: path_missing, path: test.xml}\n",
         encoding="utf-8",
     )
     profile = load_profile(profile_path)
@@ -147,13 +147,13 @@ def test_profile_loads_and_validates_declarative_executable_rule(tmp_path: Path)
 def test_profile_rejects_unapproved_executable_predicate(tmp_path: Path) -> None:
     profile_path = tmp_path / "unsafe-predicate.yaml"
     profile_path.write_text(
-        "profile_id: TEST\\nname: Test\\nauthority: Test\\nectd_version: '3.2.2'\\n"
-        "module_1_version: '1'\\ndescription: Test\\n"
-        "sources:\\n  SRC: {title: Spec, version: '1', url: 'https://example.org/spec'}\\n"
-        "rules:\\n  - rule_id: RULE-01\\n    title: Test rule\\n"
-        "    status: implemented_independent_precheck\\n    regulatory_criterion: true\\n"
-        "    description: Test\\n    source_ids: [SRC]\\n"
-        "    executable_rule:\\n      rule_id: RULE-01\\n      predicate: {operator: python_eval, path: x}\\n",
+        "profile_id: TEST\nname: Test\nauthority: Test\nectd_version: '3.2.2'\n"
+        "module_1_version: '1'\ndescription: Test\n"
+        "sources:\n  SRC: {title: Spec, version: '1', url: 'https://example.org/spec'}\n"
+        "rules:\n  - rule_id: RULE-01\n    title: Test rule\n"
+        "    status: implemented_independent_precheck\n    regulatory_criterion: true\n"
+        "    description: Test\n    source_ids: [SRC]\n"
+        "    executable_rule:\n      rule_id: RULE-01\n      predicate: {operator: python_eval, path: x}\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="Unsupported predicate"):
