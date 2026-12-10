@@ -56,11 +56,16 @@ def inspect_pdf(root: str | Path, pdf_path: str, *,
     for number, page in enumerate(reader.pages, start=1):
         text = page.extract_text() or ""
         pages.append({"page": number, "character_count": len(text),
+                      "rotation": int(page.get("/Rotate", 0) or 0),
+                      "width_points": float(page.mediabox.width),
+                      "height_points": float(page.mediabox.height),
+                      "annotation_count": len(page.get("/Annots", [])),
                       "text": text if include_page_text else None})
     all_text = "\n".join((page.extract_text() or "") for page in reader.pages)
     return {
         "path": pdf_path, "page_count": len(reader.pages),
         "metadata": {str(key): str(value) for key, value in (reader.metadata or {}).items()},
+        "encrypted": bool(reader.is_encrypted),
         "total_text_characters": len(all_text),
         "has_extractable_text": bool(all_text.strip()),
         "pages": pages,
@@ -85,7 +90,7 @@ def interpret_lifecycle_operations(xml_path: str | Path, *,
     counts: Counter[str] = Counter()
     allowed = {"new", "replace", "append", "delete"}
     for leaf in leaves:
-        operation = (leaf.get("operation") or "new").strip().lower()
+        operation = (leaf.get("operation") or "unspecified").strip().lower()
         target = leaf.get("modified-file")
         href = leaf.get("{http://www.w3.org/1999/xlink}href") or leaf.get("href")
         status = "review_required"
