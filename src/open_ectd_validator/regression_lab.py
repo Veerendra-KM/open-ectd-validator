@@ -244,6 +244,8 @@ def run_regression_suite(*, manifest: dict[str, Any], fixture_root: str | Path,
         "draft_version": (draft_record or {}).get("version"),
         "draft_status": (draft_record or {}).get("draft_status"),
         "draft_approval": deepcopy((draft_record or {}).get("approval")),
+        "profile_path": (draft_record or {}).get("profile_path"),
+        "profile_id": (draft_record or {}).get("profile_id"),
         "baseline_mode": "declarative_rule" if old_rule else "historical_observations",
         "fixture_count": len(results), "counts": counts,
         "false_positive_count": counts["FALSE_POSITIVE"],
@@ -337,6 +339,8 @@ def apply_approved_profile_patch(laboratory: dict[str, Any], release_id: str,
     if not report.get("release_candidate"):
         raise ValueError("The linked regression report is not release-ready.")
     rule = report["proposed_rule"]
+    if report.get("profile_path") and target.name != Path(report["profile_path"]).name:
+        raise ValueError("Release target does not match the profile selected in the approved rule draft.")
     errors = validate_executable_rule(rule)
     if errors:
         raise ValueError("; ".join(errors))
