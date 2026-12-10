@@ -88,3 +88,16 @@ def test_engine_does_not_execute_planned_or_reference_only_rules(tmp_path):
         for item in result.executions
         if item.rule_id == "ICH-SEQ-001" or item.rule_id == "EU-VAL-001"
     )
+
+
+
+def test_generic_profile_rule_can_use_a_registered_local_precheck_handler(tmp_path):
+    profile = load_profile(ROOT / "profiles" / "eu_ectd_3_2_2.yaml")
+    result = execute_profile(
+        profile,
+        tmp_path,
+        handlers={"DTD-001": lambda context: []},
+    )
+    execution = next(item for item in result.executions if item.rule_id == "DTD-001")
+    assert execution.status == "executed"
+    assert execution.execution_mode == "generic_precheck"
