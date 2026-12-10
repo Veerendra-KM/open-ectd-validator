@@ -25,8 +25,9 @@ _VOCAB = re.compile(
     r"vocabulary package|value set)\b", re.I,
 )
 _LIFECYCLE = re.compile(
-    r"\b(context of use|lifecycle operation|lifecycle|new|replace|append|delete|"
-    r"replace operation|append operation|delete operation)\b", re.I,
+    r"\b(context of use|lifecycle(?:\s+operation)?|"
+    r"operation\s*[:\-]?\s*(?:new|replace|append|delete)|"
+    r"(?:new|replace|append|delete)\s+operation)\b", re.I,
 )
 _VALIDATION = re.compile(
     r"\b(validation criterion|validation criteria|validation rule|"
