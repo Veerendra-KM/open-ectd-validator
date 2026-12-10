@@ -33,6 +33,16 @@ The desktop application provides **Manage reviewer decisions** and **Compare wit
 
 JSON reports include quality analytics by CTD top-level module and four-digit sequence, including a sequence/module matrix and severity counts. Module and sequence assignments are inferred only from recognizable path segments; ambiguous paths are grouped as **Unassigned** rather than guessed. The analytics are diagnostic workload summaries, not measures of submission compliance.
 
+## Visual analytics and management dashboard
+
+The desktop application includes a dedicated **Visual Analytics** workspace with interactive Qt charts for sequence trends, module distribution, review status and reviewer workload; a sequence-by-module heatmap; reviewer performance metrics; and frequently triggered rules. Charts support drag-to-zoom and double-click reset. The sequence trend can be filtered to an individual sequence.
+
+Management exports are available as:
+- **Standalone HTML:** self-contained inline SVG charts, module heatmap, reviewer performance, rule frequency, methodology and a reviewer-name filter. No external web assets are loaded.
+- **CSV:** long-form management dataset covering sequence trends, module distribution, heatmap cells, rule frequency, review status and reviewer performance.
+
+Reviewer completion rates are descriptive workload metrics, not staff rankings. Turnaround is calculated only where the sidecar contains both the first recorded review timestamp and a resolved/accepted timestamp. Missing timestamps are reported as unavailable. Analytics and exports cover only selected implemented validation checks and remain separate from submission content.
+
 ## Validation intelligence dashboard
 
 The desktop dashboard aggregates the latest validation run and locally retained report snapshots. It provides:
