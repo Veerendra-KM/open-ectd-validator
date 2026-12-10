@@ -107,7 +107,7 @@ def _evaluate_predicate(submission: Path, predicate: dict[str, Any]) -> bool:
     if operator.startswith("xml_xpath_"):
         result = evaluate_xpath(submission, str(rel), predicate["expression"], predicate.get("namespaces"))
         if operator == "xml_xpath_exists":
-            return bool(result)
+            return bool(result) and bool(result[0])
         if operator == "xml_xpath_count_eq":
             return len(result) == predicate["value"]
         if operator == "xml_xpath_text_equals":
@@ -121,7 +121,8 @@ def _evaluate_predicate(submission: Path, predicate: dict[str, Any]) -> bool:
             return predicate["text"].casefold() in text_value.casefold()
         return predicate["text"] in text_value
     if operator == "lifecycle_operation_count_eq":
-        lifecycle = interpret_lifecycle_operations(target, ectd_version=predicate.get("ectd_version", "3.2.2"))
+        lifecycle_path = _resolve_fixture(submission, str(rel))
+        lifecycle = interpret_lifecycle_operations(lifecycle_path, ectd_version=predicate.get("ectd_version", "3.2.2"))
         return lifecycle["operation_counts"].get(predicate["operation"], 0) == predicate["value"]
     raise ValueError(f"Unsupported predicate operator: {operator}.")
 
