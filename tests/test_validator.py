@@ -298,3 +298,18 @@ def test_profile_engine_reports_eu_dtd_conformance_blocked_by_invalid_schema(tmp
     )
     assert any(item.rule_id == "DTD-001" and item.severity == "ERROR" for item in findings)
     assert any(item.rule_id == "DTD-002" and item.severity == "WARNING" for item in findings)
+
+
+
+def test_selected_v4_profile_does_not_apply_v3_sequence_and_leaf_checks(tmp_path: Path) -> None:
+    profile = Path(__file__).resolve().parents[1] / "profiles" / "fda_ectd_4_0.yaml"
+    (tmp_path / "0000").mkdir()
+    execution_log = []
+    findings = validate_submission(
+        tmp_path, profile_path=profile, execution_log=execution_log
+    )
+    assert not [item for item in findings if item.rule_id.startswith(("SEQ-", "MD5-", "REF-"))]
+    assert all(
+        item["status"] == "skipped_not_implemented"
+        for item in execution_log
+    )
