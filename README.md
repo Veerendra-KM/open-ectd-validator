@@ -443,3 +443,6 @@ Supported formats:
 PDF text extraction does not perform OCR. Scanned pages, images, annotations and complex table layouts may not be represented completely. Office/PDF extraction order may differ from visual reading order. The comparator retains source paths and SHA-256 fingerprints in its report, but does not modify source documents.
 
 Candidate criterion IDs and dates are text-pattern matches only. Section detection is heuristic. A changed passage is not automatically treated as a changed regulatory requirement, and a date string is not automatically accepted as an effective date. The tool does not infer severity, legal applicability, transition obligations or required implementation actions. Reviewers must compare the official documents, confirm the change, then record the verified regulatory impact in the Regulatory Change Impact workspace. The comparator is a document-difference aid, not a regulatory interpretation or compliance determination.
+
+
+The XML text extractor rejects DTD and entity declarations rather than resolving them. CSV exports neutralize spreadsheet-formula prefixes in untrusted extracted text. The comparator uses line-based matching and should be reviewed visually against the original source, especially for long documents with repeated boilerplate.
