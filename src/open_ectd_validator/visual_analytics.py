@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QPainter
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
-    QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
+    QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea,
     QPlainTextEdit, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 from PySide6.QtCharts import (
@@ -491,7 +491,7 @@ class VisualAnalyticsDialog(QDialog):
             ("observed_sequences", "Observed sequences"),
             ("snapshot_count", "Snapshots"), ("occurrence_count", "Occurrences"),
             ("state", "Lifecycle state"), ("first_seen", "First seen"),
-            ("last_seen", "Last seen"),
+            ("last_seen", "Last seen"), ("lifecycle_id", "Lifecycle ID"),
         ]
         table = QTableWidget(0, len(columns))
         self.lifecycle_table = table
@@ -500,6 +500,7 @@ class VisualAnalyticsDialog(QDialog):
         table.cellDoubleClicked.connect(self._show_lifecycle_detail)
         table.setSortingEnabled(True)
         layout.addWidget(table)
+        layout.addWidget(QLabel("Double-click a finding row to inspect source report evidence and reviewer history."))
 
         def refresh():
             selected_app = application_filter.currentText()
