@@ -204,3 +204,22 @@ def test_reports_include_regulatory_context_in_html_and_csv(tmp_path):
     assert row["domain_id"] == "FILE_INVENTORY"
     assert row["remediation_class"] == "Add or correct a backbone reference"
     assert row["source_url"].startswith("https://www.fda.gov/")
+
+
+
+def test_report_includes_regulatory_vocabulary_analytics(tmp_path):
+    findings = [
+        Finding("FDA-CRIT-1306", "ERROR", "Unreferenced file", path="0000/m1/a.pdf"),
+        Finding("REF-001", "WARNING", "Missing reference", path="0000/index.xml"),
+    ]
+    report = build_report(findings, tmp_path)
+    domains = {item["domain"]: item["count"] for item in report["regulatory_summary"]["by_domain"]}
+    assert domains["File inventory and placement"] == 1
+    assert domains["File reference integrity"] == 1
+    assert any(
+        item["failure_mode"] == "Submitted object has no valid backbone reference"
+        for item in report["regulatory_summary"]["by_failure_mode"]
+    )
+    rendered = render_html_report(report)
+    assert "Regulatory vocabulary analytics" in rendered
+    assert "By regulatory domain" in rendered
