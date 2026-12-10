@@ -73,6 +73,7 @@ def build_report(
             for rule_id, count in sorted(rule_counts.items())
         ],
         "category_summary": analysis["category_summary"],
+        "regulatory_summary": analysis["regulatory_summary"],
         "quality_analytics": build_quality_analytics(enriched),
         "duplicate_groups": analysis["duplicate_groups"],
         "disclaimer": REPORT_DISCLAIMER,
@@ -196,6 +197,20 @@ def render_html_report(report: dict) -> str:
         for item in profile_execution.get("rules", [])
     ) or '<tr><td colspan="6">No regulatory profile was selected.</td></tr>'
 
+    regulatory_summary = report.get("regulatory_summary", {})
+    regulatory_domain_rows = "".join(
+        f"<li>{_cell(item.get('domain'))}: {int(item.get('count', 0))}</li>"
+        for item in regulatory_summary.get("by_domain", [])
+    ) or "<li>No classified regulatory domains.</li>"
+    failure_mode_rows = "".join(
+        f"<li>{_cell(item.get('failure_mode'))}: {int(item.get('count', 0))}</li>"
+        for item in regulatory_summary.get("by_failure_mode", [])
+    ) or "<li>No classified failure modes.</li>"
+    remediation_rows = "".join(
+        f"<li>{_cell(item.get('remediation_class'))}: {int(item.get('count', 0))}</li>"
+        for item in regulatory_summary.get("by_remediation_class", [])
+    ) or "<li>No classified remediation classes.</li>"
+
     analytics = report.get("quality_analytics", {})
     module_summary = "".join(
         "<li>" + _cell(item["module"]) + ": " + str(int(item["count"])) + "</li>"
@@ -259,6 +274,13 @@ code {{ overflow-wrap: anywhere; }}
 <ul>{module_summary}</ul>
 <h3>By sequence</h3>
 <ul>{sequence_summary}</ul>
+<h2>Regulatory vocabulary analytics</h2>
+<h3>By regulatory domain</h3>
+<ul>{regulatory_domain_rows}</ul>
+<h3>By failure mode</h3>
+<ul>{failure_mode_rows}</ul>
+<h3>By remediation class</h3>
+<ul>{remediation_rows}</ul>
 <h2>Category summary</h2>
 <ul>{categories}</ul>
 <h2>Rule summary</h2>
