@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
+from .diagnostics import analyze_findings
 from .models import Finding
 
 SEVERITY_ORDER = {"ERROR": 0, "WARNING": 1, "INFO": 2}
@@ -16,7 +17,7 @@ REPORT_DISCLAIMER = (
     "It is not confirmation of complete eCTD or regulatory compliance."
 )
 CSV_FIELDS = (
-    "severity", "rule_id", "category", "path", "line", "column",
+    "finding_id", "severity", "rule_id", "category", "path", "line", "column",
     "message", "recommendation", "source", "technical_detail",
 )
 
@@ -39,32 +40,38 @@ def build_report(
             item.rule_id,
         ),
     )
-    severity_counts = Counter(item.severity for item in items)
-    rule_counts = Counter(item.rule_id for item in items)
+    analysis = analyze_findings(items)
+    enriched = analysis['findings']
+    severity_counts = Counter(item['severity'] for item in enriched)
+    rule_counts = Counter(item['rule_id'] for item in enriched)
     timestamp = generated_at or datetime.now(timezone.utc)
     if timestamp.tzinfo is None:
         timestamp = timestamp.replace(tzinfo=timezone.utc)
 
     return {
-        "report_version": "1.0",
+        "report_version": "1.1",
         "application": "Open eCTD Validator",
         "application_version": application_version,
         "generated_at": timestamp.astimezone(timezone.utc).isoformat(),
         "submission_root": str(root),
         "summary": {
-            "total_findings": len(items),
+            "total_findings": len(enriched),
             "errors": severity_counts.get("ERROR", 0),
             "warnings": severity_counts.get("WARNING", 0),
             "information": severity_counts.get("INFO", 0),
             "unique_rules_triggered": len(rule_counts),
+            "duplicate_groups": len(analysis["duplicate_groups"]),
+            "duplicate_occurrences": analysis["duplicate_occurrences"],
             "result": "FINDINGS_REPORTED" if items else "NO_FINDINGS_FROM_SELECTED_CHECKS",
         },
         "rule_summary": [
             {"rule_id": rule_id, "count": count}
             for rule_id, count in sorted(rule_counts.items())
         ],
+        "category_summary": analysis["category_summary"],
+        "duplicate_groups": analysis["duplicate_groups"],
         "disclaimer": REPORT_DISCLAIMER,
-        "findings": [item.to_dict() for item in items],
+        "findings": enriched,
     }
 
 
@@ -112,6 +119,7 @@ def render_html_report(report: dict) -> str:
         rows.append(
             "<tr>"
             f'<td><span class="severity severity-{severity.lower()}">{severity}</span></td>'
+            f"<td>{_cell(item.get('finding_id'))}</td>"
             f"<td>{_cell(item.get('rule_id'))}</td>"
             f"<td>{_cell(item.get('category'))}</td>"
             f"<td>{_cell(item.get('source'))}</td>"
@@ -124,7 +132,7 @@ def render_html_report(report: dict) -> str:
             "</tr>"
         )
     table_rows = "\n".join(rows) or (
-        '<tr><td colspan="10">No findings were produced by the selected checks.</td></tr>'
+        '<tr><td colspan="11">No findings were produced by the selected checks.</td></tr>'
     )
     rules = "".join(
         f"<li><code>{_cell(item['rule_id'])}</code>: {int(item['count'])}</li>"
@@ -175,7 +183,7 @@ code {{ overflow-wrap: anywhere; }}
 <ul>{rules}</ul>
 <h2>Detailed findings</h2>
 <table>
-<thead><tr><th>Severity</th><th>Rule ID</th><th>Category</th><th>Source</th><th>File / path</th><th>Line</th><th>Column</th><th>Finding</th><th>Recommended action</th><th>Technical detail</th></tr></thead>
+<thead><tr><th>Severity</th><th>Finding ID</th><th>Rule ID</th><th>Category</th><th>Source</th><th>File / path</th><th>Line</th><th>Column</th><th>Finding</th><th>Recommended action</th><th>Technical detail</th></tr></thead>
 <tbody>{table_rows}</tbody>
 </table>
 </body>
