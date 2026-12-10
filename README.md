@@ -382,3 +382,19 @@ After a validation run, select an entry in **Finding knowledge drill-down** and 
 Mappings are intentionally conservative. For example, FDA criterion 1306 resolves to its criterion record, M1–M5 scope, leaf/document terminology and FDA source. A generic `REF-001` finding receives generic classification only; the application does not invent an FDA, EMA or other authority criterion for it. If a rule has no curated relationship, the context view says so.
 
 This is a traceability and explanation feature, not an automated interpretation of the full submission or a regulatory decision. The source specification remains authoritative, and the user must confirm that its version applies to the submission date and regulatory pathway.
+
+
+### Regulatory remediation intelligence
+
+Reviewer decisions can now be supplemented with a structured corrective-action plan for each finding. Open **Manage reviewer decisions**, select a finding and choose **Manage corrective-action plan**. Plans are stored in the same external reviewer sidecar, never in the eCTD submission package.
+
+A plan records:
+- Action owner, plan status, corrective action and rationale.
+- Curated authority/criterion context and suggested remediation text when a rule relationship exists.
+- Evidence description, evidence type and a controlled document or repository reference. Evidence files themselves are not copied or uploaded by this feature.
+- Verification steps with Pending, Pass or Fail outcomes, verifier identity and result notes.
+- An independent approval record with reviewer, timestamp and rationale.
+
+Approval is gated: at least one evidence record and a passing result for every verification step are required. A plan with no verification steps cannot be approved. Plan creation, edits, evidence additions, verification and approval append events to the existing reviewer audit trail. The validator finding remains unchanged and validation results are not overwritten by reviewer decisions.
+
+The plan status **Verified** means the configured internal verification workflow was completed. It does not mean that an authority accepted the correction, that the submission is compliant, or that the original finding was necessarily cleared in a new validation run. Re-run the relevant checks and compare report snapshots to assess whether the finding is reproduced. Evidence references should point to controlled records in the organization's approved document repository; this release does not yet manage evidence-file attachments, electronic signatures, or tamper-proof audit storage.
