@@ -167,19 +167,19 @@ def write_management_csv(metrics, destination):
         for key, value in metrics.get("latest", {}).items():
             _safe_writerow(writer, ["latest_summary", key, "", value, "Latest validation run"])
         for status, count in metrics.get("review_status", {}).items():
-            writer.writerow(["review_status", status, "", count, "Latest run"])
+            _safe_writerow(writer, ["review_status", status, "", count, "Latest run"])
         for row in metrics.get("sequence_trend", []):
-            writer.writerow(["sequence_trend", row["sequence"], f"run_{row['run']}", row["count"], row.get("generated_at", "")])
+            _safe_writerow(writer, ["sequence_trend", row["sequence"], f"run_{row['run']}", row["count"], row.get("generated_at", "")])
         for row in metrics.get("by_module", []):
-            writer.writerow(["module_distribution", row["module"], "", row["count"], "Latest run"])
+            _safe_writerow(writer, ["module_distribution", row["module"], "", row["count"], "Latest run"])
         for row in metrics.get("module_heatmap", []):
-            writer.writerow(["module_heatmap", row["sequence"], row["module"], row["count"], "Latest run"])
+            _safe_writerow(writer, ["module_heatmap", row["sequence"], row["module"], row["count"], "Latest run"])
         for row in metrics.get("top_rules", []):
-            writer.writerow(["rule_frequency", row["rule_id"], "", row["count"], "Latest run"])
+            _safe_writerow(writer, ["rule_frequency", row["rule_id"], "", row["count"], "Latest run"])
         for row in metrics.get("reviewer_performance", []):
-            writer.writerow(["reviewer_performance", row["reviewer"], "assigned", row["assigned"], ""])
-            writer.writerow(["reviewer_performance", row["reviewer"], "resolved", row["resolved"], ""])
-            writer.writerow(["reviewer_performance", row["reviewer"], "open", row["open"], ""])
-            writer.writerow(["reviewer_performance", row["reviewer"], "resolution_rate_pct", row["resolution_rate_pct"], ""])
-            writer.writerow(["reviewer_performance", row["reviewer"], "avg_turnaround_hours", row["avg_turnaround_hours"] if row["avg_turnaround_hours"] is not None else "", ""])
+            _safe_writerow(writer, ["reviewer_performance", row["reviewer"], "assigned", row["assigned"], ""])
+            _safe_writerow(writer, ["reviewer_performance", row["reviewer"], "resolved", row["resolved"], ""])
+            _safe_writerow(writer, ["reviewer_performance", row["reviewer"], "open", row["open"], ""])
+            _safe_writerow(writer, ["reviewer_performance", row["reviewer"], "resolution_rate_pct", row["resolution_rate_pct"], ""])
+            _safe_writerow(writer, ["reviewer_performance", row["reviewer"], "avg_turnaround_hours", row["avg_turnaround_hours"] if row["avg_turnaround_hours"] is not None else "", ""])
     return path
