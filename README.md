@@ -496,7 +496,7 @@ Capabilities:
 - Validate the draft with safe YAML parsing and profile-aware checks. Source IDs must resolve to the selected profile or to a complete, explicitly supplied proposed source record. No YAML tags are constructed and no draft content is executed as code.
 - Maintain version numbers and a field-change history. Approved and rejected drafts are locked; a new revision must be forked.
 - Compare proposed rule metadata with the current profile entry, showing new-rule versus update intent and field-level differences.
-- Generate a structured regression specification with positive, negative and scope-boundary fixture templates. The workspace records externally executed regression outcomes and references; it does not generate or execute arbitrary Python tests.
+- Generate a structured regression specification with positive, negative and scope-boundary fixture templates. The linked Regression Laboratory executes only the allow-listed declarative predicate language against local fixtures; arbitrary Python tests and user-supplied code are never executed.
 - Require a passing regression record for the exact current draft version before review, and require an independent reviewer (not the author) to approve or reject it with a note.
 - Export an approved YAML profile patch with the rule metadata, source additions, regression specification and approval record.
 
