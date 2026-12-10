@@ -311,3 +311,43 @@ Generic rule families receive taxonomy labels but do not receive fabricated FDA 
 JSON retains a nested `regulatory_context` object and a `regulatory_summary`. HTML displays the authority/criterion context and summaries by regulatory domain, failure mode and remediation class. CSV flattens the same context into filterable columns, including authority, criterion, severity, domain, evidence, remediation and implementation scope.
 
 **Primary source:** [FDA eCTD Submission Standards for v3.2.2 and Regional M1](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1) and [FDA Specifications for eCTD Validation Criteria](https://www.fda.gov/media/87056/download?attachment=).
+
+
+## Regulatory Rule Knowledge Base
+
+A curated, versioned knowledge base is packaged at `open_ectd_validator/data/regulatory_knowledge_base.yaml`. It is explanatory and traceability metadata, separate from executable rule handlers.
+
+The first release contains:
+
+- **FDA criterion catalogue:** sourced records for criteria 2 and 1306, including criterion ID, title, validation group, regulatory severity, effective date, source version, implementation status and the exact limits of the current independent pre-checks. This is explicitly a partial catalogue, not the full FDA criteria set.
+- **ICH terminology:** eCTD, CTD, sequence, leaf element, modified-file, dossier, submission, application, regional Module 1, XML backbone, STF, controlled vocabulary, DTD, XSD and Context of Use.
+- **CTD hierarchy:** Modules 1–5 and core section headings, with Module 1 explicitly marked regional and Modules 2–5 marked harmonised.
+- **Version-specific lifecycle vocabulary:** New, Append, Replace and Delete semantics for eCTD v3.2.2, including whether a target, modified-file reference and content file are expected. The v4.0 record is deliberately separate and does not reuse v3.2.2 operation semantics.
+- **Authority terminology:** contextual entries for FDA, EMA, Health Canada, TGA and PMDA. These entries are not presented as executable validation criteria.
+- **Traceability relationships:** supported rule IDs connect to criterion records, terminology, CTD modules, local evidence descriptions, remediation guidance and governing sources.
+
+### Python knowledge-base API
+
+```python
+from open_ectd_validator.knowledge_base import (
+    get_criterion,
+    get_lifecycle_operation,
+    get_module,
+    get_rule_relationship,
+    get_term,
+    search_terms,
+)
+
+criterion = get_criterion("1306", authority="FDA")
+operation = get_lifecycle_operation("replace", version="3.2.2")
+module = get_module("M5")
+term = get_term("LEAF")
+matches = search_terms("Regulatory Enrolment Process")
+relationship = get_rule_relationship("FDA-CRIT-1306")
+```
+
+The loader validates catalogue structure, unique identifiers and source/relationship references. The query API returns copies so callers cannot mutate the loaded catalogue accidentally. The YAML catalogue is included in package builds.
+
+**Lifecycle caution:** v3.2.2 operation semantics are based on the ICH specification's leaf operation and `modified-file` model. eCTD v4.0 uses a different message/document/Context of Use model; this catalogue does not assert a one-to-one operation mapping. Authority-specific implementation guides may add constraints and must take precedence for regional execution.
+
+**Primary references:** [ICH M4(R4) CTD organisation](https://ich.org/guidelines/m4/), [ICH eCTD v3.2.2 specification](https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/), [FDA eCTD v3.2.2 standards](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1), [EMA eCTD resources](https://esubmission.ema.europa.eu/ectd/index.html), [Health Canada validation rules](https://www.canada.ca/en/health-canada/services/drugs-health-products/drug-products/applications-submissions/guidance-documents/ectd/notice-validation-rules-regulatory-transactions-submitted-health-canada-electronic-common-technical-document-format-2016-12-1.html), [TGA AU Module 1 v3.2](https://www.tga.gov.au/resources/resources/user-guide/ectd-au-module-1-and-regional-information-v32), and [PMDA eCTD implementation](https://www.pmda.go.jp/int-activities/int-harmony/ich/0009.html).
