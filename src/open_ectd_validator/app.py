@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QDoubleSpinBox,
     QFormLayout,
     QCheckBox,
     QFileDialog,
@@ -330,10 +331,35 @@ class MainWindow(QMainWindow):
         dialog.resize(900, 680)
         layout = QVBoxLayout(dialog)
         score = metrics["quality_score"]
-        layout.addWidget(QLabel(
-            f"Selected-check quality score: {score['score']:.1f}/100  |  "
-            f"{score['label']}  |  {score['method']}"
-        ))
+        score_label = QLabel()
+        layout.addWidget(score_label)
+        score_form = QFormLayout()
+        score_inputs = {"severity_weights": {}, "status_multipliers": {}}
+        for group, values in score["configuration"].items():
+            for key, value in values.items():
+                control = QDoubleSpinBox()
+                control.setRange(0.0, 100.0)
+                control.setDecimals(2)
+                control.setValue(float(value))
+                score_inputs[group][key] = control
+                score_form.addRow(f"{group.replace('_', ' ').title()} · {key}", control)
+        layout.addLayout(score_form)
+
+        def refresh_score() -> None:
+            config = {
+                group: {key: control.value() for key, control in values.items()}
+                for group, values in score_inputs.items()
+            }
+            updated = build_dashboard_metrics(history, store, config)["quality_score"]
+            score_label.setText(
+                f"Selected-check quality score: {updated['score']:.1f}/100  |  "
+                f"{updated['label']}  |  {updated['method']}"
+            )
+
+        refresh_button = QPushButton("Recalculate score with these weights")
+        refresh_button.clicked.connect(refresh_score)
+        layout.addWidget(refresh_button)
+        refresh_score()
         layout.addWidget(QLabel(
             f"Runs: {metrics['run_count']} | Latest findings: {metrics['latest']['total_findings']} | "
             f"Errors: {metrics['latest']['errors']} | Warnings: {metrics['latest']['warnings']} | "
