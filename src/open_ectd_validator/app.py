@@ -83,7 +83,7 @@ class MainWindow(QMainWindow):
         review_button.clicked.connect(self.manage_resolutions)
         compare_button = QPushButton("Compare with previous JSON report")
         compare_button.clicked.connect(self.compare_with_previous)
-        dashboard_button = QPushButton("Open validation intelligence dashboard")
+        dashboard_button = QPushButton("Open visual analytics workspace")
         dashboard_button.clicked.connect(self.show_dashboard)
 
         layout = QVBoxLayout()
@@ -315,7 +315,7 @@ class MainWindow(QMainWindow):
 
     def show_dashboard(self) -> None:
         if self.last_report is None or self.selected_folder is None:
-            QMessageBox.information(self, "No report available", "Run validation before opening the dashboard.")
+            QMessageBox.information(self, "No report available", "Run validation before opening the visual analytics workspace.")
             return
         history = load_report_history(self.selected_folder)
         if not history:
@@ -325,78 +325,8 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             QMessageBox.warning(self, "Reviewer data unavailable", str(exc))
             store = {"resolutions": {}}
-        metrics = build_dashboard_metrics(history, store, DEFAULT_SCORE_CONFIG)
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Validation Intelligence Dashboard")
-        dialog.resize(900, 680)
-        layout = QVBoxLayout(dialog)
-        score = metrics["quality_score"]
-        score_label = QLabel()
-        layout.addWidget(score_label)
-        score_form = QFormLayout()
-        score_inputs = {"severity_weights": {}, "status_multipliers": {}}
-        for group, values in score["configuration"].items():
-            for key, value in values.items():
-                control = QDoubleSpinBox()
-                control.setRange(0.0, 100.0)
-                control.setDecimals(2)
-                control.setValue(float(value))
-                score_inputs[group][key] = control
-                score_form.addRow(f"{group.replace('_', ' ').title()} · {key}", control)
-        layout.addLayout(score_form)
-
-        def refresh_score() -> None:
-            config = {
-                group: {key: control.value() for key, control in values.items()}
-                for group, values in score_inputs.items()
-            }
-            updated = build_dashboard_metrics(history, store, config)["quality_score"]
-            score_label.setText(
-                f"Selected-check quality score: {updated['score']:.1f}/100  |  "
-                f"{updated['label']}  |  {updated['method']}"
-            )
-
-        refresh_button = QPushButton("Recalculate score with these weights")
-        refresh_button.clicked.connect(refresh_score)
-        layout.addWidget(refresh_button)
-        refresh_score()
-        layout.addWidget(QLabel(
-            f"Runs: {metrics['run_count']} | Latest findings: {metrics['latest']['total_findings']} | "
-            f"Errors: {metrics['latest']['errors']} | Warnings: {metrics['latest']['warnings']} | "
-            f"Info: {metrics['latest']['information']}"
-        ))
-        layout.addWidget(QLabel(
-            "Reviewer status: " + " | ".join(
-                f"{key}: {value}" for key, value in metrics["review_status"].items()
-            )
-        ))
-        sections = [
-            ("Sequence trend (run snapshots)", metrics["sequence_trend"], ["run", "sequence", "count"]),
-            ("Distribution by CTD module", metrics["by_module"], ["module", "count"]),
-            ("Most frequently triggered rules", metrics["top_rules"], ["rule_id", "count"]),
-            ("Reviewer workload", metrics["reviewer_workload"], ["reviewer", "assigned", "resolved", "avg_turnaround_hours"]),
-            ("Resolution turnaround", metrics["turnaround"], ["status", "count", "avg_hours"]),
-        ]
-        for title, rows, columns in sections:
-            layout.addWidget(QLabel(title))
-            table = QTableWidget(len(rows), len(columns))
-            table.setHorizontalHeaderLabels([column.replace("_", " ").title() for column in columns])
-            for row_index, row in enumerate(rows):
-                for column_index, column in enumerate(columns):
-                    value = row.get(column, "")
-                    if isinstance(value, float):
-                        value = f"{value:.1f}"
-                    table.setItem(row_index, column_index, QTableWidgetItem(str(value)))
-            table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-            table.setMaximumHeight(min(190, 42 + 30 * max(1, len(rows))))
-            layout.addWidget(table)
-        layout.addWidget(QLabel(
-            "Score is a configurable operational indicator derived only from findings produced by selected checks. "
-            "It is not a regulatory compliance score, authority acceptance prediction, or certification."
-        ))
-        close = QDialogButtonBox(QDialogButtonBox.Close)
-        close.rejected.connect(dialog.reject)
-        layout.addWidget(close)
+        from .visual_analytics import VisualAnalyticsDialog
+        dialog = VisualAnalyticsDialog(history, store, self)
         dialog.exec()
 
     def export_report(self, report_format: str) -> None:
