@@ -121,7 +121,13 @@ def _evaluate_predicate(submission: Path, predicate: dict[str, Any]) -> bool:
             return predicate["text"].casefold() in text_value.casefold()
         return predicate["text"] in text_value
     if operator == "lifecycle_operation_count_eq":
-        lifecycle_path = _resolve_fixture(submission, str(rel))
+        lifecycle_path = target.resolve()
+        try:
+            lifecycle_path.relative_to(submission.resolve())
+        except ValueError as exc:
+            raise ValueError("Lifecycle XML path escapes its fixture root.") from exc
+        if not lifecycle_path.is_file():
+            raise FileNotFoundError(str(rel))
         lifecycle = interpret_lifecycle_operations(lifecycle_path, ectd_version=predicate.get("ectd_version", "3.2.2"))
         return lifecycle["operation_counts"].get(predicate["operation"], 0) == predicate["value"]
     raise ValueError(f"Unsupported predicate operator: {operator}.")
