@@ -174,7 +174,7 @@ def enrich_finding_record(record: dict[str, Any]) -> dict[str, Any]:
             "evidence_type": "Validator diagnostic; regulatory criterion mapping not asserted.",
             "remediation_class_id": remediation_id,
             "remediation_class": REMEDIATION_CLASSES[remediation_id],
-            "implementation_scope": "Generic validator classification only; not an authority-specific criterion mapping.",
+            "implementation_scope": "Generic validator classification only; authority-specific regulatory mapping is not asserted.",
             "source_title": None,
             "source_version": None,
             "source_url": None,
