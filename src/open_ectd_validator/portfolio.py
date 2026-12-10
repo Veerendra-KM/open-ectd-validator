@@ -31,6 +31,12 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
     overdue, bottlenecks = [], []
     project_rows, trends = [], []
     lifecycle_findings, lifecycle_timelines = [], []
+    remediation_rows = []
+    remediation_summary = {
+        "plans": 0, "approved": 0, "verified": 0, "with_evidence": 0,
+        "reproduced_after_action": 0, "not_reproduced_after_action": 0,
+        "awaiting_post_action_snapshot": 0, "no_baseline_finding": 0,
+    }
 
     for project in projects:
         metadata = project.get("metadata") or {}
@@ -106,7 +112,6 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
             for report in reports
         ]
         report_dates = [_time(report.get("generated_at")) for report in reports]
-        latest_post_action_ids = set()
         for finding_id, plan in remediation_plans.items():
             created = _time(plan.get("created_at"))
             if created is None:
