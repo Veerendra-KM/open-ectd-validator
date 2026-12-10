@@ -89,6 +89,20 @@ def _portfolio_metrics():
             "persistent_in_latest_snapshot": 0,
             "not_reproduced_in_latest_snapshot": 1, "observed_once": 1,
         },
+        "remediation_effectiveness": {
+            "plans": 1, "approved": 1, "verified": 1,
+            "reproduced_after_action": 0, "not_reproduced_after_action": 1,
+            "awaiting_post_action_snapshot": 0,
+        },
+        "remediation_plans": [{
+            "project": "P1", "application": "NDA 100", "authority": "FDA",
+            "rule_id": "FDA-CRIT-1306", "plan_status": "Verified",
+            "owner": "Publishing", "evidence_count": 1,
+            "verification_passed": 2, "verification_total": 2,
+            "approved": True, "outcome": "Not reproduced after action",
+            "latest_post_action_snapshot": "2026-12-03",
+        }],
+        "remediation_interpretation": "Not reproduced does not prove remediation or acceptance.",
     }
 
 
@@ -106,8 +120,11 @@ def test_portfolio_lifecycle_tab_filters_by_application_and_state():
     _app()
     reports, store, _ = _metrics()
     dialog = VisualAnalyticsDialog(reports, store, portfolio_metrics=_portfolio_metrics())
-    assert dialog.tabs.count() == 6
+    assert dialog.tabs.count() == 7
     assert dialog.tabs.tabText(5) == "Application lifecycle"
+    assert dialog.tabs.tabText(6) == "Remediation effectiveness"
+    assert dialog.remediation_table.rowCount() == 1
+    assert dialog.remediation_table.item(0, 10).text() == "Not reproduced after action"
     assert dialog.lifecycle_table.rowCount() == 3
     assert dialog.lifecycle_table.columnCount() == 11
     assert dialog.lifecycle_table.isColumnHidden(10)
