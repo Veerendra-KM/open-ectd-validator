@@ -235,6 +235,7 @@ class SpecificationComparatorDialog(QDialog):
                 "old_document": self.report["old_document"],
                 "new_document": self.report["new_document"],
                 "summary": self.report["summary"],
+                "knowledge_base_traceability": self.report.get("knowledge_base_traceability", []),
             }
             register_path = default_change_register_path()
             register = load_change_register(register_path)
