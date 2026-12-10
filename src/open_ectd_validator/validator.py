@@ -571,6 +571,18 @@ def validate_submission(
             selected_dtd = context.options.get("eu_dtd_path")
             if selected_dtd is None:
                 return None
+            try:
+                etree.DTD(str(selected_dtd))
+            except (etree.DTDParseError, OSError) as exc:
+                return [Finding(
+                    rule_id=rule_id, severity="WARNING",
+                    message=f"EU regional DTD conformance was not run because the selected DTD could not be loaded: {exc}",
+                    path=str(selected_dtd),
+                    recommendation="Correct the selected DTD package and rerun the EU profile.",
+                    category="DTD validation setup",
+                    source="Selected local EU DTD",
+                    technical_detail=str(exc),
+                )]
             return [
                 item for item in validate_eu_module_1(
                     context.submission_root, selected_dtd
