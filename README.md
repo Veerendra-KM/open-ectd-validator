@@ -430,3 +430,16 @@ Change records and impact assessments are stored locally at `~/.open-ectd-valida
 
 
 When the local portfolio registry is available, an assessment also shortlists projects by authority and scans imported report snapshots for findings whose rule IDs are linked to the changed source. It reports candidate applications, historical snapshot dates and matching rule IDs. This is a prioritisation aid: authority matching is metadata-based, and version applicability remains unverified unless the project registry contains explicit version metadata. A snapshot without a matching rule cannot be treated as unaffected.
+
+
+## Regulatory specification version comparator
+
+The desktop application includes a **Regulatory Specification Version Comparator** for two locally selected specification documents. It records SHA-256 fingerprints and compares normalized extracted text, reporting added, removed and modified text hunks, conservatively detected section headings, candidate criterion/rule identifiers, and candidate date strings. The comparator can export HTML, JSON and CSV difference reports.
+
+Supported formats:
+- Built-in text extraction: TXT, Markdown, CSV, TSV, HTML, XML, JSON, YAML.
+- Optional document extraction: PDF, DOCX and XLSX. Install with `pip install -e ".[documents]"`.
+
+PDF text extraction does not perform OCR. Scanned pages, images, annotations and complex table layouts may not be represented completely. Office/PDF extraction order may differ from visual reading order. The comparator retains source paths and SHA-256 fingerprints in its report, but does not modify source documents.
+
+Candidate criterion IDs and dates are text-pattern matches only. Section detection is heuristic. A changed passage is not automatically treated as a changed regulatory requirement, and a date string is not automatically accepted as an effective date. The tool does not infer severity, legal applicability, transition obligations or required implementation actions. Reviewers must compare the official documents, confirm the change, then record the verified regulatory impact in the Regulatory Change Impact workspace. The comparator is a document-difference aid, not a regulatory interpretation or compliance determination.
