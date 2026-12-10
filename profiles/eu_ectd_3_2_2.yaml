@@ -1,0 +1,68 @@
+profile_id: EU-ECTD-3.2.2
+name: European Union eCTD v3.2.2 with EU Regional Module 1
+authority: European Medicines Agency and EU National Competent Authorities
+ectd_version: "3.2.2"
+module_1_version: "EU M1 v3.1.1"
+description: >
+  Reference catalogue for EU eCTD v3.2.2 submissions. The harmonized
+  Modules 2-5 use ICH eCTD v3.2.2; EU Module 1, validation criteria,
+  file formats, and procedural requirements are regional. No EU-specific
+  regulatory criteria are claimed as implemented by this profile.
+
+sources:
+  ema_ectd:
+    title: EMA eCTD submission guidance and standards
+    version: "webpage accessed 2026-12-10; ICH v3.2.2 with EU regional M1"
+    url: https://esubmission.ema.europa.eu/ectd/index.html
+  eu_module_1:
+    title: EU eCTD Module 1 Specification
+    version: "3.1.1 (June 2025; mandatory from 2025-12-01)"
+    url: https://esubmission.ema.europa.eu/eumodule1/
+  eu_validation:
+    title: EU eCTD Module 1 Validation Criteria
+    version: "8.2 (June 2025; mandatory from 2025-12-01)"
+    url: https://esubmission.ema.europa.eu/eumodule1/
+  eu_harmonised_guidance:
+    title: EU Harmonised Technical eCTD Guidance
+    version: "6.0.1 (June 2025)"
+    url: https://esubmission.ema.europa.eu/ectd/index.html
+  ich_ectd:
+    title: ICH eCTD Specification
+    version: "3.2.2"
+    url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/
+
+rules:
+  - rule_id: EU-M1-001
+    title: EU Module 1 XML and DTD validation
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Validate the EU regional Module 1 backbone against the applicable
+      EU regional DTD and implementation guide. The current generic XML
+      parser does not implement EU-specific DTD or metadata rules.
+    source_ids: [eu_module_1, eu_ectd]
+  - rule_id: EU-VAL-001
+    title: EU validation criteria catalogue
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      EU validation criteria version 8.2 must be mapped individually to
+      executable checks and tested with representative EU submission fixtures.
+      No EU criterion is currently claimed as implemented.
+    source_ids: [eu_validation, eu_module_1]
+  - rule_id: EU-FMT-001
+    title: EU accepted file formats and document placement
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Check document formats and placement against the current EU accepted
+      file formats annex and Module 1 guidance. This rule is not implemented.
+    source_ids: [eu_module_1, eu_harmonised_guidance]
+  - rule_id: ICH-SEQ-001
+    title: ICH v3.2.2 sequence and lifecycle validation
+    status: planned
+    regulatory_criterion: true
+    description: >
+      Full sequence lifecycle, operation attributes, document replacement,
+      and cross-sequence relationships require a dedicated implementation.
+    source_ids: [ich_ectd]
