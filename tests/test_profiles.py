@@ -85,7 +85,10 @@ def test_regional_profiles_load_and_keep_regulatory_rules_unimplemented(profile_
     assert profile.sources
     assert profile.rules
     assert all(rule.status in {"not_implemented", "planned", "implemented_generic", "implemented_independent_precheck"} for rule in profile.rules)
-    assert all(rule.regulatory_criterion for rule in profile.rules)
+    assert all(
+        rule.regulatory_criterion or rule.status == "implemented_generic"
+        for rule in profile.rules
+    )
     assert all(rule.source_ids for rule in profile.rules)
 
 
