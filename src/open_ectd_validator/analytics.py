@@ -13,7 +13,7 @@ def _path_parts(path: str | None) -> list[str]:
 def locate_finding(path: str | None) -> dict:
     """Infer sequence and CTD module from conventional eCTD path segments."""
     parts = _path_parts(path)
-    sequence = next((part for part in parts if re.fullmatch(r"\\d{4}", part)), None)
+    sequence = next((part for part in parts if re.fullmatch(r"\d{4}", part)), None)
     module = None
     for part in parts:
         match = re.match(r"^(m[1-5])(?:$|[._-])", part, flags=re.IGNORECASE)
