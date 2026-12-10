@@ -62,3 +62,31 @@ def test_profile_rejects_unknown_source_reference(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="unknown source"):
         load_profile(invalid)
+
+
+REGIONAL_PROFILES = [
+    ROOT / "profiles" / "eu_ectd_3_2_2.yaml",
+    ROOT / "profiles" / "eu_ectd_4_0.yaml",
+    ROOT / "profiles" / "health_canada_ectd_3_2_2.yaml",
+    ROOT / "profiles" / "australia_ectd_3_2_2.yaml",
+    ROOT / "profiles" / "australia_ectd_4_0.yaml",
+    ROOT / "profiles" / "japan_ectd_4_0.yaml",
+]
+
+
+@pytest.mark.parametrize("profile_path", REGIONAL_PROFILES, ids=lambda path: path.stem)
+def test_regional_profiles_load_and_keep_regulatory_rules_unimplemented(profile_path: Path) -> None:
+    profile = load_profile(profile_path)
+    assert profile.profile_id
+    assert profile.ectd_version in {"3.2.2", "4.0"}
+    assert profile.sources
+    assert profile.rules
+    assert all(rule.status in {"not_implemented", "planned"} for rule in profile.rules)
+    assert all(rule.regulatory_criterion for rule in profile.rules)
+    assert all(rule.source_ids for rule in profile.rules)
+
+
+def test_regional_profiles_do_not_inherit_us_fda_criterion_2() -> None:
+    for profile_path in REGIONAL_PROFILES:
+        profile = load_profile(profile_path)
+        assert all(rule.rule_id != "FDA-CRIT-0002" for rule in profile.rules)
