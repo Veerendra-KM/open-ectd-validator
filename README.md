@@ -82,6 +82,18 @@ Rule statuses are explicit:
 
 The v3.2.2 FDA criterion 2 check verifies only the presence of `us-regional.xml`, not its XML validity, DTD conformance, or metadata. FDA's v3.2.2 criteria document states that error codes 2 through 7 are not validated by a commercial off-the-shelf product; this independent implementation must not be presented as an FDA-certified result.
 
+### eCTD v4.0 infrastructure milestone
+
+The codebase now has an isolated `open_ectd_validator.v4` package containing:
+
+- A normalized v4.0 message, submission-unit, Context of Use, and Document Reference model.
+- A local-only schema package inspector that requires both ICH package directories (`coreschemas` and `schema`) and a loader for an explicitly selected XSD.
+- An explicit, versioned controlled-vocabulary registry.
+- An authority/region/specification-version rule registry, so EU, FDA, Australia, and Japan rules are registered and resolved independently.
+- Regression tests for model relationships, schema package structure, schema validation, vocabulary lookup, and authority isolation.
+
+This is **infrastructure, not an executable regulatory v4.0 validator**. It does not yet parse the official ICH message into the normalized model, bundle schemas or controlled vocabularies, implement FDA/EU/TGA/PMDA criteria, or validate Context of Use lifecycle semantics. No v3.2.2 index.xml, sequence-folder, leaf-ID, or regional XML rules are imported into this package.
+
 ### eCTD v4.0 support status
 
 The FDA v4.0 profile records these reference baselines (ICH package version updated to the June 2026 endorsement):
