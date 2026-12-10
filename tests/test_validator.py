@@ -314,3 +314,60 @@ def test_selected_v4_profile_does_not_apply_v3_sequence_and_leaf_checks(tmp_path
         item["status"] == "skipped_not_implemented"
         for item in execution_log
     )
+
+
+
+def test_fda_criterion_1306_scoped_precheck_finds_unreferenced_m1_file(tmp_path: Path) -> None:
+    profile = Path(__file__).resolve().parents[1] / "profiles" / "fda_ectd_3_2_2.yaml"
+    sequence = tmp_path / "0000"
+    module = sequence / "m1"
+    module.mkdir(parents=True)
+    (module / "referenced.pdf").write_bytes(b"referenced")
+    (module / "orphan.pdf").write_bytes(b"orphan")
+    (sequence / "index.xml").write_text(
+        '<ectd xmlns:xlink="http://www.w3.org/1999/xlink">'
+        '<leaf ID="leaf-1" xlink:href="m1/referenced.pdf"/>'
+        '</ectd>',
+        encoding="utf-8",
+    )
+    execution_log = []
+    findings = validate_submission(
+        tmp_path, profile_path=profile, execution_log=execution_log
+    )
+    criterion = [item for item in findings if item.rule_id == "FDA-CRIT-1306"]
+    assert len(criterion) == 1
+    assert criterion[0].severity == "ERROR"
+    assert criterion[0].path == "0000/m1/orphan.pdf"
+    assert "M1-M5" in criterion[0].technical_detail
+    assert "FDA Specifications for eCTD Validation Criteria 4.7" in criterion[0].source
+    execution = next(item for item in execution_log if item["rule_id"] == "FDA-CRIT-1306")
+    assert execution["status"] == "executed"
+    assert execution["finding_count"] == 1
+
+
+def test_fda_criterion_1306_does_not_flag_referenced_or_out_of_scope_files(tmp_path: Path) -> None:
+    profile = Path(__file__).resolve().parents[1] / "profiles" / "fda_ectd_3_2_2.yaml"
+    sequence = tmp_path / "0000"
+    module = sequence / "m3"
+    module.mkdir(parents=True)
+    (module / "study.pdf").write_bytes(b"study")
+    util = sequence / "util"
+    util.mkdir()
+    (util / "support.dtd").write_text("<!ELEMENT root EMPTY>", encoding="utf-8")
+    (sequence / "index.xml").write_text(
+        '<ectd xmlns:xlink="http://www.w3.org/1999/xlink">'
+        '<leaf ID="leaf-1" xlink:href="m3/study.pdf"/>'
+        '</ectd>',
+        encoding="utf-8",
+    )
+    findings = validate_submission(tmp_path, profile_path=profile)
+    assert not [item for item in findings if item.rule_id == "FDA-CRIT-1306"]
+
+
+def test_fda_criterion_1306_profile_status_is_independent_precheck() -> None:
+    from open_ectd_validator.profiles import load_profile
+    profile_path = Path(__file__).resolve().parents[1] / "profiles" / "fda_ectd_3_2_2.yaml"
+    profile = load_profile(profile_path)
+    rule = next(item for item in profile.rules if item.rule_id == "FDA-CRIT-1306")
+    assert rule.status == "implemented_independent_precheck"
+    assert rule.regulatory_criterion is True
