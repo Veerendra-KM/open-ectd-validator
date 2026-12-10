@@ -118,5 +118,12 @@ def materialize_projects(registry):
                 resolutions["audit_events"].extend(data.get("audit_events", []))
             except (OSError, ValueError, KeyError):
                 continue
+        unique_events = {}
+        for event in resolutions["audit_events"]:
+            event_key = event.get("event_id") or (
+                event.get("finding_id"), event.get("occurred_at"), event.get("changes")
+            )
+            unique_events[event_key] = event
+        resolutions["audit_events"] = list(unique_events.values())
         projects.append({"metadata": dict(entry["metadata"]), "reports": reports, "resolutions": resolutions})
     return projects
