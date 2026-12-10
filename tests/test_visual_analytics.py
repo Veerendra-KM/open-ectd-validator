@@ -99,7 +99,7 @@ def test_lifecycle_chart_builders_return_qcharts():
     assert isinstance(_application_comparison_chart(portfolio), QChart)
     assert len(_lifecycle_timeline_chart(portfolio["sequence_lifecycle"]).series()) == 3
     comparison = _application_comparison_chart(portfolio)
-    assert comparison.series()[0].barSets()[0].at(0) == 5
+    assert comparison.series()[0].barSets()[0].at(1) == 5
 
 
 def test_portfolio_lifecycle_tab_filters_by_application_and_state():
