@@ -127,3 +127,24 @@ def test_engine_executes_profile_embedded_declarative_rule_without_python_handle
     (tmp_path / "us-regional.xml").write_text("<root/>", encoding="utf-8")
     clean = execute_profile(profile, tmp_path)
     assert not [x for x in clean.findings if x.rule_id == "FDA-CRIT-0002"]
+
+
+def test_fda_lifecycle_xpath_prechecks_run_across_all_sequence_indexes(tmp_path):
+    profile = load_profile(ROOT / "profiles" / "fda_ectd_3_2_2.yaml")
+    sequence = tmp_path / "0001"
+    sequence.mkdir()
+    (sequence / "index.xml").write_text(
+        '<root xmlns:xlink="http://www.w3.org/1999/xlink">'
+        '<leaf ID="new" operation="New" modified-file="old.xml" xlink:href="new.xml"/>'
+        '<leaf ID="replace" operation="Replace" xlink:href="replacement.xml"/>'
+        '<leaf ID="delete" operation="Delete" modified-file="removed.xml"/>'
+        '<leaf ID="missing-op"/>'
+        '</root>', encoding="utf-8",
+    )
+    result = execute_profile(profile, tmp_path)
+    statuses = {item.rule_id: item.status for item in result.executions}
+    findings = {item.rule_id for item in result.findings}
+    for rule_id in ("FDA-CRIT-1034", "FDA-CRIT-1068",
+                    "FDA-CRIT-1136", "FDA-CRIT-1170"):
+        assert statuses[rule_id] == "executed"
+        assert rule_id in findings
