@@ -4,7 +4,7 @@ from open_ectd_validator.analytics import build_quality_analytics, locate_findin
 def test_locates_sequence_and_module_in_common_ectd_paths():
     assert locate_finding("0003/m1/us/regional.xml") == {"sequence": "0003", "module": "M1"}
     assert locate_finding("0004/32-body/m3/32s/32s1.xml") == {"sequence": "0004", "module": "M3"}
-    assert locate_finding("0004/5.3.3.5/dataset.csv") == {"sequence": "0004", "module": "M5.3"}
+    assert locate_finding("0004/5.3.3.5/dataset.csv") == {"sequence": "0004", "module": "M5"}
 
 
 def test_unassigned_path_is_not_guessed():
