@@ -257,8 +257,11 @@ def set_regression_spec(studio: dict[str, Any], draft_id: str,
         raise ValueError("Each regression case needs an ID and expected Pass, Fail or Not applicable.")
     if len({x["case_id"] for x in cases}) != len(cases):
         raise ValueError("Regression case IDs must be unique.")
+    item["version"] += 1
     item["regression_spec"] = {"schema_version": 1, "rule_id": item["rule_id"],
                                "cases": deepcopy(cases)}
+    item["regression_runs"] = []
+    item["approval"] = None
     item["updated_at"] = _now()
     item["history"].append({"version": item["version"], "actor": actor,
                             "occurred_at": item["updated_at"],
@@ -271,8 +274,8 @@ def record_studio_regression(studio: dict[str, Any], draft_id: str, *,
                              recorded_by: str, note: str = "",
                              recorded_at: str | None = None) -> dict[str, Any]:
     item = _draft(studio, draft_id)
-    if item["draft_status"] in {"Approved", "Rejected"}:
-        raise ValueError("Regression records are locked after a final decision.")
+    if item["draft_status"] in {"Approved", "Rejected", "In Review"}:
+        raise ValueError("Regression records are locked during review or after a final decision.")
     if outcome not in {"Pass", "Fail"} or not run_reference.strip() or not recorded_by.strip():
         raise ValueError("Regression requires Pass/Fail, a run reference and recorder.")
     result = {"outcome": outcome, "run_reference": run_reference.strip(),
