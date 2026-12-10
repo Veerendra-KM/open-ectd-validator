@@ -1,0 +1,64 @@
+profile_id: AU-ECTD-3.2.2
+name: Australia TGA eCTD v3.2.2 with Australian Regional Module 1
+authority: Australian Therapeutic Goods Administration
+ectd_version: "3.2.2"
+module_1_version: "AU Module 1 and Regional Information v3.2"
+description: >
+  Reference catalogue for Australian eCTD v3.2.2 submissions. ICH
+  specifications apply to Modules 2-5, with TGA-specific regional
+  Module 1, XSD, sequence matrix, code lists, and validation criteria.
+  No TGA-specific rules are claimed as implemented.
+
+sources:
+  tga_module_1:
+    title: eCTD AU Module 1 and Regional Information
+    version: "3.2 (mandatory 2025-11-01; page updated 2026-09-04)"
+    url: https://www.tga.gov.au/resources/resources/user-guide/ectd-au-module-1-and-regional-information-v32
+  tga_module_1_specs:
+    title: TGA Module 1 Specifications
+    version: "AU Module 1 v3.2"
+    url: https://www.tga.gov.au/products/medicines/prescription-medicines/application-and-market-authorisation/supply-prescription-medicine/submit-evaluation-information-us-electronically/submit-data-electronic-common-technical-document-ectd-format/tga-module-1-specifications
+  tga_validation:
+    title: Australian eCTD Validation Criteria
+    version: "3.2 (associated with AU regional information v3.2)"
+    url: https://www.tga.gov.au/resources/resources/user-guide/ectd-au-module-1-and-regional-information-v32
+  ich_ectd:
+    title: ICH eCTD Specification
+    version: "3.2.2"
+    url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/
+
+rules:
+  - rule_id: AU-M1-001
+    title: Australian regional backbone XSD validation
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Validate au-regional.xml against the authoritative au-regional.xsd
+      and applicable version-specific constraints. The schema and its
+      checksum must be obtained from the TGA package; no schema is bundled.
+    source_ids: [tga_module_1, tga_module_1_specs]
+  - rule_id: AU-VAL-001
+    title: Australian eCTD validation criteria
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Implement TGA validation criteria v3.2 individually, including
+      applicable severity and sequence-type conditions. Not implemented.
+    source_ids: [tga_validation, tga_module_1]
+  - rule_id: AU-CV-001
+    title: Australian regional controlled values and sequence matrix
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Validate regional code values and sequence type/description
+      combinations against the applicable TGA code definition files
+      and sequence matrix. Not implemented.
+    source_ids: [tga_module_1, tga_validation]
+  - rule_id: ICH-SEQ-001
+    title: ICH v3.2.2 sequence and lifecycle validation
+    status: planned
+    regulatory_criterion: true
+    description: >
+      Full ICH sequence lifecycle and cross-sequence relationships
+      are planned separately from Australian regional checks.
+    source_ids: [ich_ectd]
