@@ -100,7 +100,7 @@ def materialize_projects(registry):
     projects = []
     for entry in registry["projects"]:
         reports = []
-        resolutions = {"resolutions": {}, "audit_events": []}
+        resolutions = {"resolutions": {}, "audit_events": [], "remediation_plans": {}}
         for snapshot in entry.get("snapshots", []):
             try:
                 report = json.loads(Path(snapshot["report_path"]).read_text(encoding="utf-8"))
@@ -116,6 +116,7 @@ def materialize_projects(registry):
                 data = json.loads(Path(sidecar).read_text(encoding="utf-8"))
                 resolutions["resolutions"].update(data.get("resolutions", {}))
                 resolutions["audit_events"].extend(data.get("audit_events", []))
+                resolutions["remediation_plans"].update(data.get("remediation_plans", {}))
             except (OSError, ValueError, KeyError):
                 continue
         unique_events = {}
