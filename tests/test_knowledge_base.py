@@ -45,7 +45,7 @@ def test_v322_operations_are_not_assumed_for_v40():
 
 def test_fda_criterion_catalogue_is_explicitly_partial_and_versioned():
     data = load_knowledge_base()
-    assert "FDA criteria 2 through 7, 1034, 1068, 1136, 1170 and 1306" in data["catalogue_scope"]
+    assert "FDA criteria 2 through 7, 1034, 1051, 1068, 1085, 1102, 1136, 1170, 1289 and 1306" in data["catalogue_scope"]
     criterion = get_criterion("1306")
     assert criterion["severity"] == "High"
     assert criterion["effective_date"] == "2022-03-01"
@@ -54,6 +54,10 @@ def test_fda_criterion_catalogue_is_explicitly_partial_and_versioned():
     assert get_criterion("5")["implementation_status"] == "not_implemented"
     assert get_criterion("1034")["implementation_status"] == "implemented_independent_precheck"
     assert get_criterion("1170")["severity"] == "Medium"
+    assert get_criterion("1051")["implementation_status"] == "implemented_independent_precheck"
+    assert get_criterion("1085")["severity"] == "Medium"
+    assert get_criterion("1102")["effective_date"] == "2008-03-10"
+    assert get_criterion("1289")["title"] == "Omitted leaf element title"
     assert get_criterion("9999") is None
 
 
@@ -94,4 +98,14 @@ def test_fda_lifecycle_rules_have_evidence_module_and_source_traceability():
         assert "M3" in relationship["module_ids"]
         assert relationship["evidence"]
         assert relationship["remediation"]
+        assert relationship["source_ids"]
+
+
+def test_additional_fda_leaf_rules_have_traceability():
+    for rule_id in ("FDA-CRIT-1051", "FDA-CRIT-1085",
+                    "FDA-CRIT-1102", "FDA-CRIT-1289"):
+        relationship = get_rule_relationship(rule_id)
+        assert "LEAF" in relationship["term_ids"]
+        assert "M3" in relationship["module_ids"]
+        assert relationship["evidence"] and relationship["remediation"]
         assert relationship["source_ids"]
