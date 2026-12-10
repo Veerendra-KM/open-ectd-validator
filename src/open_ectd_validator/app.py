@@ -421,21 +421,9 @@ class MainWindow(QMainWindow):
             )
             return
         metrics = build_portfolio_metrics(projects)
-        destination, _ = QFileDialog.getSaveFileName(
-            self, "Export portfolio dashboard", "ectd-portfolio-intelligence.html",
-            "HTML dashboard (*.html)",
-        )
-        if not destination:
-            return
-        try:
-            write_portfolio_html(metrics, destination)
-        except OSError as exc:
-            QMessageBox.critical(self, "Export failed", str(exc))
-            return
-        QMessageBox.information(
-            self, "Portfolio exported",
-            "Saved persistent portfolio dashboard to:\\n" + destination,
-        )
+        from .visual_analytics import VisualAnalyticsDialog
+        dialog = VisualAnalyticsDialog([], {"resolutions": {}}, self, portfolio_metrics=metrics)
+        dialog.exec()
 
     def export_report(self, report_format: str) -> None:
         if self.last_report is None:
