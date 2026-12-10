@@ -3,6 +3,8 @@
 from collections import Counter
 from datetime import datetime, timezone
 
+from .lifecycle import build_lifecycle_metrics
+
 
 def _time(value):
     if not value:
@@ -28,6 +30,7 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
     status_counts = Counter()
     overdue, bottlenecks = [], []
     project_rows, trends = [], []
+    lifecycle_findings, lifecycle_timelines = [], []
 
     for project in projects:
         metadata = project.get("metadata") or {}
@@ -40,6 +43,9 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
         authority_counts[authority] += 1
         reports = sorted(project.get("reports") or [], key=lambda r: r.get("generated_at") or "")
         latest = reports[-1] if reports else {"findings": [], "summary": {}}
+        lifecycle = build_lifecycle_metrics(reports, project=project_id)
+        lifecycle_findings.extend(lifecycle["findings"])
+        lifecycle_timelines.extend(dict(row, project=project_id, product=product, application=application, authority=authority) for row in lifecycle["timeline"])
         decisions = (project.get("resolutions") or {}).get("resolutions", {})
         findings = []
 
@@ -111,6 +117,16 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
         "bottlenecks": bottlenecks,
         "project_summary": project_rows,
         "quality_trends": trends,
+        "sequence_lifecycle": lifecycle_timelines,
+        "finding_lifecycle": lifecycle_findings,
+        "lifecycle_summary": {
+            "tracked_findings": len(lifecycle_findings),
+            "recurring_across_sequences": sum(x["state"] == "Recurring across sequences" for x in lifecycle_findings),
+            "persistent_in_latest_snapshot": sum(x["state"] == "Persistent in latest snapshot" for x in lifecycle_findings),
+            "not_reproduced_in_latest_snapshot": sum(x["state"] == "Not reproduced in latest snapshot" for x in lifecycle_findings),
+            "observed_once": sum(x["state"] == "Observed once" for x in lifecycle_findings),
+        },
+        "lifecycle_interpretation": "Finding identity is correlated using rule ID, sequence-normalized path and message. A finding not reproduced in the latest snapshot is not proof of remediation, regulatory acceptance, or a shared underlying root cause.",
         "overdue_after_hours": overdue_after_hours,
         "generated_at": now.astimezone(timezone.utc).isoformat(),
         "disclaimer": "Portfolio intelligence covers only imported snapshots and reviewer sidecars. It is not a regulatory compliance score or authority acceptance prediction.",
@@ -157,6 +173,11 @@ table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{border:1px solid #
 <section><h2>Overdue reviews</h2>""" + table(["project", "product", "application", "authority", "finding_id", "rule_id", "status", "reviewer", "age_hours"], metrics.get("overdue_reviews", [])) + """</section>
 <section><h2>Submission bottlenecks</h2>""" + table(["project", "finding_id", "rule_id", "status", "age_hours", "authority"], metrics.get("bottlenecks", [])) + """</section>
 <section><h2>Quality trends</h2>""" + table(["project", "product", "application", "authority", "run", "generated_at", "total_findings", "errors", "warnings"], metrics.get("quality_trends", [])) + """</section>
+<section><h2>Sequence lifecycle</h2>
+<p>Tracked: """ + str(metrics.get("lifecycle_summary", {}).get("tracked_findings", 0)) + """ · Recurring across sequences: """ + str(metrics.get("lifecycle_summary", {}).get("recurring_across_sequences", 0)) + """ · Persistent in latest snapshot: """ + str(metrics.get("lifecycle_summary", {}).get("persistent_in_latest_snapshot", 0)) + """ · Not reproduced in latest snapshot: """ + str(metrics.get("lifecycle_summary", {}).get("not_reproduced_in_latest_snapshot", 0)) + """</p>
+<p>""" + esc(metrics.get("lifecycle_interpretation")) + """</p>
+""" + table(["project", "rule_id", "canonical_path", "observed_sequences", "snapshot_count", "occurrence_count", "state", "first_seen", "last_seen"], [{**x, "observed_sequences": ", ".join(x.get("observed_sequences", []))} for x in metrics.get("finding_lifecycle", [])]) + """</section>
+<section><h2>Sequence timeline</h2>""" + table(["project", "run", "generated_at", "total_findings", "sequence_counts"], [{**x, "sequence_counts": ", ".join(str(s.get("sequence")) + ": " + str(s.get("count")) for s in x.get("sequence_counts", []))} for x in metrics.get("sequence_lifecycle", [])]) + """</section>
 </body>
 </html>"""
 
