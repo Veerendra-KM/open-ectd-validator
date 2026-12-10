@@ -186,6 +186,7 @@ def update_rule_draft(studio: dict[str, Any], draft_id: str,
         raise ValueError("\n".join(errors))
     previous_version = item["version"]
     item.update(deepcopy(changes))
+    item["change_kind"] = candidate.get("change_kind", item.get("change_kind", "new"))
     item["version"] = previous_version + 1
     item["updated_at"] = updated_at or _now()
     item["regression_spec"] = item.get("regression_spec") or default_regression_spec(item)
