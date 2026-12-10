@@ -576,6 +576,37 @@ def validate_fda_criterion_1306(submission_root: str | Path) -> list[Finding]:
                 ))
     return findings
 
+def validate_fda_criterion_4(submission_root: str | Path) -> list[Finding]:
+    """Independent pre-check for FDA criterion 4: submission contains no files.
+
+    This checks the selected submission root recursively. It does not decide
+    whether an otherwise empty package is a valid submission type or gateway
+    transaction.
+    """
+    root = Path(submission_root).resolve()
+    try:
+        has_file = any(
+            path.is_file() and not path.is_symlink()
+            for path in root.rglob("*")
+        )
+    except OSError as exc:
+        return [Finding(
+            rule_id="FDA-CRIT-0004", severity="WARNING",
+            message=f"FDA criterion 4 pre-check could not inspect the submission root: {exc}",
+            path=".", recommendation="Check folder permissions and retry.",
+        )]
+    if has_file:
+        return []
+    return [Finding(
+        rule_id="FDA-CRIT-0004", severity="ERROR",
+        message="FDA validation criterion 4 (High): the selected submission contains no files.",
+        path=".",
+        recommendation="Confirm that the correct submission package root was selected and that the package contains the required submission files.",
+        category="FDA validation criterion",
+        source="FDA Specifications for eCTD Validation Criteria v4.7",
+    )]
+
+
 def validate_fda_criterion_2(submission_root: str | Path) -> list[Finding]:
     """Independently pre-check FDA eCTD v3.2.2 criterion 2.
 
@@ -721,9 +752,8 @@ def validate_submission(
             selected_profile,
             inventory.root,
             handlers={
-                "FDA-CRIT-0002": lambda context: validate_fda_criterion_2(
-                    context.submission_root
-                ),
+                "FDA-CRIT-0002": lambda context: validate_fda_criterion_2(context.submission_root),
+                "FDA-CRIT-0004": lambda context: validate_fda_criterion_4(context.submission_root),
                 "FDA-CRIT-1306": lambda context: validate_fda_criterion_1306(
                     context.submission_root
                 ),
