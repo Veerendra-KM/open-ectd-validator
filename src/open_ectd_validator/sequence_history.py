@@ -1,0 +1,284 @@
+"""ICH eCTD v3.2.2 sequence-history reconstruction.
+
+The engine is deliberately conservative: it uses exact normalized document
+references, records unresolved operations, and never guesses a target from a
+basename alone. It does not implement v4.0 Context of Use semantics.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from pathlib import Path
+from typing import Any
+import json
+import re
+
+from lxml import etree
+
+_XLINK = "http://www.w3.org/1999/xlink"
+_SEQUENCE = re.compile(r"^\\d{4}$")
+_ALLOWED = {"new", "replace", "append", "delete"}
+
+
+def _parser() -> etree.XMLParser:
+    return etree.XMLParser(
+        resolve_entities=False, no_network=True, load_dtd=False,
+        recover=False, huge_tree=False,
+    )
+
+
+def _safe_relative(value: str | None) -> str | None:
+    """Normalize a package-relative reference, rejecting absolute/traversal paths."""
+    if value is None or not str(value).strip():
+        return None
+    raw = str(value).replace("\\\\", "/").strip()
+    if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+        return None
+    parts = []
+    for part in raw.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            return None
+        parts.append(part)
+    return "/".join(parts) if parts else None
+
+
+def _canonical_reference(value: str) -> str:
+    """Remove a leading four-digit sequence component from a reference."""
+    parts = [part for part in value.split("/") if part]
+    if parts and _SEQUENCE.fullmatch(parts[0]):
+        parts = parts[1:]
+    return "/".join(parts)
+
+
+def _sequence_directories(root: Path) -> list[tuple[str, Path]]:
+    return sorted(
+        ((path.name, path) for path in root.iterdir()
+         if path.is_dir() and _SEQUENCE.fullmatch(path.name)),
+        key=lambda item: int(item[0]),
+    )
+
+
+def build_sequence_history(submission_root: str | Path, *,
+                           ectd_version: str = "3.2.2") -> dict[str, Any]:
+    """Reconstruct active document state from all four-digit sequence indexes.
+
+    New adds a document. Replace retires the referenced prior document and
+    introduces the new href. Append retains the referenced document and adds
+    the appended document. Delete retires the referenced document. Missing
+    operation is interpreted as New, matching the v3.2.2 default convention.
+    """
+    if ectd_version != "3.2.2":
+        raise ValueError(
+            f"Sequence-history semantics are not registered for eCTD {ectd_version}."
+        )
+    root = Path(submission_root).resolve()
+    if not root.is_dir():
+        raise NotADirectoryError(str(root))
+
+    active: dict[str, dict[str, Any]] = {}
+    events: list[dict[str, Any]] = []
+    issues: list[dict[str, Any]] = []
+    sequence_summaries = []
+    operation_counts: Counter[str] = Counter()
+
+    for sequence, folder in _sequence_directories(root):
+        index_path = folder / "index.xml"
+        summary = {"sequence": sequence, "index_present": index_path.is_file(),
+                   "leaf_count": 0, "operations": {}}
+        if not index_path.is_file():
+            issues.append({
+                "code": "SEQUENCE_INDEX_MISSING", "severity": "ERROR",
+                "sequence": sequence, "path": f"{sequence}/index.xml",
+                "message": "Sequence has no index.xml; its document history cannot be reconstructed.",
+            })
+            sequence_summaries.append(summary)
+            continue
+        try:
+            document = etree.parse(str(index_path), _parser())
+        except (OSError, etree.XMLSyntaxError) as exc:
+            issues.append({
+                "code": "SEQUENCE_INDEX_UNREADABLE", "severity": "ERROR",
+                "sequence": sequence, "path": f"{sequence}/index.xml",
+                "message": "Sequence index could not be parsed safely.",
+                "detail": str(exc),
+            })
+            sequence_summaries.append(summary)
+            continue
+
+        leaves = document.xpath("//*[local-name()='leaf']")
+        summary["leaf_count"] = len(leaves)
+        counts: Counter[str] = Counter()
+        for ordinal, leaf in enumerate(leaves, start=1):
+            raw_operation = leaf.get("operation")
+            operation = (raw_operation or "New").strip().lower()
+            counts[operation] += 1
+            operation_counts[operation] += 1
+            raw_href = leaf.get(f"{{{_XLINK}}}href") or leaf.get("href")
+            href = _safe_relative(raw_href)
+            raw_target = leaf.get("modified-file")
+            target = _safe_relative(raw_target)
+            leaf_id = leaf.get("ID") or leaf.get("id")
+            event = {
+                "sequence": sequence, "ordinal": ordinal, "leaf_id": leaf_id,
+                "operation": operation, "href": raw_href,
+                "modified_file": raw_target, "resolved_target": None,
+                "status": "processed", "document_id": None,
+                "title": leaf.get("title"),
+            }
+
+            if operation not in _ALLOWED:
+                event["status"] = "unsupported_operation"
+                issues.append({
+                    "code": "UNSUPPORTED_LIFECYCLE_OPERATION", "severity": "ERROR",
+                    "sequence": sequence, "leaf_id": leaf_id,
+                    "message": f"Unsupported lifecycle operation: {operation}.",
+                })
+                events.append(event)
+                continue
+
+            if operation in {"new", "replace", "append"} and not href:
+                event["status"] = "invalid_href"
+                issues.append({
+                    "code": "INVALID_OR_MISSING_HREF", "severity": "ERROR",
+                    "sequence": sequence, "leaf_id": leaf_id,
+                    "message": "A document-creating operation has a missing, absolute, or traversal href.",
+                })
+                events.append(event)
+                continue
+
+            if operation in {"replace", "append", "delete"}:
+                if not target:
+                    event["status"] = "missing_modified_file"
+                    issues.append({
+                        "code": "MODIFIED_FILE_MISSING_OR_UNSAFE", "severity": "ERROR",
+                        "sequence": sequence, "leaf_id": leaf_id,
+                        "message": f"{operation.title()} operation has no safe modified-file reference.",
+                    })
+                    events.append(event)
+                    continue
+                canonical_target = _canonical_reference(target)
+                candidates = [key for key, item in active.items()
+                              if key == target or key == canonical_target
+                              or item["canonical_path"] == canonical_target]
+                candidates = sorted(set(candidates))
+                if len(candidates) != 1:
+                    event["status"] = (
+                        "ambiguous_modified_file" if candidates
+                        else "unresolved_modified_file"
+                    )
+                    issues.append({
+                        "code": "MODIFIED_FILE_AMBIGUOUS" if candidates else "MODIFIED_FILE_UNRESOLVED",
+                        "severity": "WARNING", "sequence": sequence,
+                        "leaf_id": leaf_id, "modified_file": raw_target,
+                        "candidate_documents": candidates,
+                        "message": (
+                            "Modified-file reference matches multiple active documents."
+                            if candidates else
+                            "Modified-file reference does not match an active document in prior sequence history."
+                        ),
+                    })
+                    events.append(event)
+                    continue
+                resolved = candidates[0]
+                event["resolved_target"] = resolved
+                event["document_id"] = active[resolved]["document_id"]
+
+                if operation in {"replace", "delete"}:
+                    retired = active.pop(resolved)
+                    retired["retired_in_sequence"] = sequence
+                    retired["retired_by_operation"] = operation
+                    retired["retired_by_href"] = href
+                    if operation == "replace":
+                        retired["superseded_by"] = href
+                # Append deliberately retains the target in active state.
+
+            if operation == "delete":
+                event["status"] = "deleted"
+                events.append(event)
+                continue
+
+            assert href is not None
+            canonical_href = _canonical_reference(href)
+            if operation == "new" and href in active:
+                issues.append({
+                    "code": "DUPLICATE_ACTIVE_DOCUMENT_REFERENCE", "severity": "WARNING",
+                    "sequence": sequence, "leaf_id": leaf_id, "href": href,
+                    "message": "New operation reuses a path that is already active.",
+                })
+            sequence_file = (folder / href).resolve()
+            try:
+                sequence_file.relative_to(root)
+                safe_file = sequence_file.is_file() and not sequence_file.is_symlink()
+            except ValueError:
+                safe_file = False
+            if not safe_file:
+                issues.append({
+                    "code": "DOCUMENT_FILE_MISSING", "severity": "WARNING",
+                    "sequence": sequence, "leaf_id": leaf_id, "href": href,
+                    "message": "Leaf href does not resolve to a regular file inside its sequence folder.",
+                })
+
+            prior_key = event.get("resolved_target")
+            prior_document = active.get(prior_key) if prior_key else None
+            document_id = (
+                prior_document["document_id"] if operation == "append" and prior_document
+                else f"{sequence}:{ordinal}:{href}"
+            )
+            active[href] = {
+                "document_id": document_id, "href": href,
+                "canonical_path": canonical_href, "title": leaf.get("title"),
+                "introduced_in_sequence": sequence,
+                "last_operation": operation, "last_updated_in_sequence": sequence,
+                "source_leaf_id": leaf_id, "file_present": safe_file,
+                "history": ([*prior_document["history"]] if prior_document else [])
+                           + [{"sequence": sequence, "operation": operation,
+                               "href": href, "modified_file": raw_target,
+                               "leaf_id": leaf_id}],
+            }
+            event["document_id"] = document_id
+            event["status"] = "added" if operation == "new" else (
+                "appended" if operation == "append" else "replaced"
+            )
+            events.append(event)
+
+        summary["operations"] = dict(sorted(counts.items()))
+        sequence_summaries.append(summary)
+
+    documents = sorted(active.values(), key=lambda item: (item["canonical_path"], item["href"]))
+    return {
+        "ectd_version": ectd_version,
+        "submission_root": str(root),
+        "sequences_processed": len(sequence_summaries),
+        "sequences": sequence_summaries,
+        "operation_counts": dict(sorted(operation_counts.items())),
+        "events": events,
+        "active_documents": documents,
+        "issues": issues,
+        "summary": {
+            "active_documents": len(documents),
+            "lifecycle_events": len(events),
+            "issues": len(issues),
+            "unresolved_modified_file_references": sum(
+                issue["code"] in {"MODIFIED_FILE_UNRESOLVED", "MODIFIED_FILE_AMBIGUOUS"}
+                for issue in issues
+            ),
+        },
+        "limitations": [
+            "This adapter is limited to eCTD v3.2.2 lifecycle metadata.",
+            "Modified-file resolution is exact/canonical-path based; ambiguous or unresolved references are never guessed.",
+            "The engine does not infer regulatory acceptability, document equivalence, or approval status.",
+            "Sequence indexes and referenced files are read only; source submission content is not modified.",
+        ],
+    }
+
+
+def write_sequence_history_report(result: dict[str, Any], output_path: str | Path) -> Path:
+    """Write a deterministic UTF-8 JSON lifecycle report."""
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(
+        json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\\n",
+        encoding="utf-8",
+    )
+    return destination
