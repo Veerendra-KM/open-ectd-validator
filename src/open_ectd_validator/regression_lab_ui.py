@@ -48,9 +48,14 @@ class RegressionLaboratoryDialog(QDialog):
                 "predicate": {"operator": "path_missing", "path": "replace-with-relative-path"},
             }, indent=2
         ))
-        self.rule_json.setMaximumHeight(170)
+        self.rule_json.setMaximumHeight(150)
         root.addWidget(QLabel("Proposed executable rule (JSON, allow-listed predicate only)"))
         root.addWidget(self.rule_json)
+        self.old_rule_json = QPlainTextEdit()
+        self.old_rule_json.setPlaceholderText("Optional old declarative rule JSON. Leave blank to use imported historical finding IDs as the baseline.")
+        self.old_rule_json.setMaximumHeight(110)
+        root.addWidget(QLabel("Old executable rule JSON (optional)"))
+        root.addWidget(self.old_rule_json)
 
         fixture_form = QFormLayout()
         self.fixture_root = QLineEdit()
@@ -119,9 +124,11 @@ class RegressionLaboratoryDialog(QDialog):
             manifest = self._manifest()
             if not self.fixture_root.text().strip():
                 raise ValueError("Select a historical fixture root.")
+            old_text = self.old_rule_json.toPlainText().strip()
+            old_rule = json.loads(old_text) if old_text else None
             report = run_regression_suite(
                 manifest=manifest, fixture_root=self.fixture_root.text().strip(),
-                proposed_rule=rule, draft_record=self.draft,
+                proposed_rule=rule, old_rule=old_rule, draft_record=self.draft,
             )
             store_regression_run(self.laboratory, report)
             save_laboratory(self.laboratory, self.laboratory_path)
