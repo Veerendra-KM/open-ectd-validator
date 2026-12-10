@@ -61,20 +61,13 @@ rules:
     source_ids: [eu_module_1]
   - rule_id: EU-VAL-001
     title: EU validation criteria catalogue
-    status: implemented_independent_precheck
-    regulatory_criterion: true
-    description: >
-      The DTD-based regional XML syntax check is implemented as a limited
-      pre-check. Individual EU Validation Criteria v8.2 remain to be mapped.
-    source_ids: [eu_validation, eu_module_1]
-  - rule_id: EU-VAL-001
-    title: EU validation criteria catalogue
     status: not_implemented
     regulatory_criterion: true
     description: >
       EU validation criteria version 8.2 must be mapped individually to
       executable checks and tested with representative EU submission fixtures.
-      No individual EU Validation Criteria v8.2 rule is currently claimed as implemented.
+      The regional DTD pre-check is a limited independent check, not
+      implementation of the individual v8.2 criteria.
     source_ids: [eu_validation, eu_module_1]
   - rule_id: EU-FMT-001
     title: EU accepted file formats and document placement
