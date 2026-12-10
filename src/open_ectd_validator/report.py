@@ -77,12 +77,23 @@ def write_json_report(report: dict, destination: str | Path) -> Path:
     return path
 
 
+def _spreadsheet_safe(value: object) -> object:
+    """Neutralize spreadsheet formula prefixes in untrusted report values."""
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+        return "'" + value
+    return value
+
+
 def write_csv_report(report: dict, destination: str | Path) -> Path:
     path = Path(destination)
     with path.open("w", newline="", encoding="utf-8-sig") as stream:
         writer = csv.DictWriter(stream, fieldnames=CSV_FIELDS, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(report.get("findings", []))
+        for finding in report.get("findings", []):
+            writer.writerow({
+                key: _spreadsheet_safe(value)
+                for key, value in finding.items()
+            })
     return path
 
 
