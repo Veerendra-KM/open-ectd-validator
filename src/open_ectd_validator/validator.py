@@ -480,6 +480,102 @@ def validate_eu_module_1(
     return findings
 
 
+
+def validate_fda_criterion_1306(submission_root: str | Path) -> list[Finding]:
+    """Scoped FDA criterion 1306 pre-check for unreferenced M1-M5 content files.
+
+    Only files beneath immediate m1-m5 directories are considered. Sequence
+    backbones, utility resources, and files outside those module directories
+    are intentionally out of scope. This is not a complete FDA file-inventory
+    validator and must be interpreted as an independent pre-check.
+    """
+    root = Path(submission_root).resolve()
+    try:
+        sequence_dirs = sorted((
+            path for path in root.iterdir()
+            if path.is_dir() and not path.is_symlink()
+            and SEQUENCE_NAME.fullmatch(path.name)
+        ), key=lambda path: int(path.name))
+    except OSError as exc:
+        return [Finding(
+            rule_id="FDA-CRIT-1306", severity="WARNING",
+            message=f"FDA criterion 1306 pre-check could not inspect the submission root: {exc}",
+            path=".",
+            recommendation="Check folder permissions and retry the pre-check.",
+            category="File checks", source="FDA eCTD Validation Criteria 4.7",
+            technical_detail=str(exc),
+        )]
+
+    findings: list[Finding] = []
+    xlink_href = "{http://www.w3.org/1999/xlink}href"
+    module_names = {"m1", "m2", "m3", "m4", "m5"}
+    for sequence_dir in sequence_dirs:
+        index_file = sequence_dir / "index.xml"
+        if not index_file.is_file():
+            continue
+        try:
+            document = etree.parse(str(index_file), _safe_xml_parser())
+        except (etree.XMLSyntaxError, OSError):
+            continue
+
+        referenced: set[Path] = set()
+        for leaf in document.xpath("//*[local-name()='leaf']"):
+            href = leaf.get(xlink_href) or leaf.get("href")
+            if not href:
+                continue
+            parsed = urlsplit(href)
+            if parsed.scheme or parsed.netloc:
+                continue
+            raw_path = unquote(parsed.path).replace("\\\\", "/")
+            if not raw_path:
+                continue
+            target = (sequence_dir / Path(raw_path)).resolve()
+            try:
+                target.relative_to(sequence_dir.resolve())
+            except ValueError:
+                continue
+            referenced.add(target)
+
+        try:
+            module_dirs = [
+                path for path in sequence_dir.iterdir()
+                if path.is_dir() and not path.is_symlink()
+                and path.name.lower() in module_names
+            ]
+        except OSError:
+            continue
+        for module_dir in module_dirs:
+            for candidate in module_dir.rglob("*"):
+                if candidate.is_symlink() or not candidate.is_file():
+                    continue
+                resolved = candidate.resolve()
+                try:
+                    resolved.relative_to(sequence_dir.resolve())
+                except ValueError:
+                    continue
+                if resolved in referenced:
+                    continue
+                findings.append(Finding(
+                    rule_id="FDA-CRIT-1306", severity="ERROR",
+                    message=(
+                        "FDA criterion 1306 (High) scoped pre-check: content file "
+                        "under an M1-M5 directory has no matching leaf reference in index.xml."
+                    ),
+                    path=_relative_path(candidate, root),
+                    recommendation=(
+                        "Confirm this file belongs in the submission. If required, add the correct "
+                        "backbone leaf reference; otherwise remove the unintended file. Review the "
+                        "official FDA criterion and applicable exceptions before resubmission."
+                    ),
+                    category="File checks",
+                    source="FDA Specifications for eCTD Validation Criteria 4.7 (criterion 1306)",
+                    technical_detail=(
+                        "Scope: files beneath immediate m1-m5 directories only. "
+                        "Sequence-level and UTIL resources are not assessed by this pre-check."
+                    ),
+                ))
+    return findings
+
 def validate_fda_criterion_2(submission_root: str | Path) -> list[Finding]:
     """Independently pre-check FDA eCTD v3.2.2 criterion 2.
 
@@ -626,6 +722,9 @@ def validate_submission(
             inventory.root,
             handlers={
                 "FDA-CRIT-0002": lambda context: validate_fda_criterion_2(
+                    context.submission_root
+                ),
+                "FDA-CRIT-1306": lambda context: validate_fda_criterion_1306(
                     context.submission_root
                 ),
                 "EU-M1-001": _eu_presence,
