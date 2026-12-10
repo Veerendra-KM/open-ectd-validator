@@ -64,6 +64,8 @@ def update_remediation_plan(store: dict[str, Any], finding_id: str, *,
     updated_at: datetime | None = None) -> dict[str, Any]:
     if status is not None and status not in PLAN_STATUSES:
         raise ValueError(f"Status must be one of: {', '.join(sorted(PLAN_STATUSES))}")
+    if status == "Verified":
+        raise ValueError("Verified status is assigned only after all verification steps pass.")
     result = json.loads(json.dumps(store))
     plan = result.get("remediation_plans", {}).get(finding_id)
     if not plan:
@@ -112,6 +114,8 @@ def record_verification(store: dict[str, Any], finding_id: str, step_id: str, *,
     plan = result.get("remediation_plans", {}).get(finding_id)
     if not plan:
         raise ValueError("No remediation plan exists for this finding.")
+    if plan.get("approval", {}).get("approved"):
+        raise ValueError("Approved plan is locked.")
     step = next((item for item in plan.get("verification_steps", [])
                  if item.get("step_id") == step_id), None)
     if not step:
@@ -129,6 +133,8 @@ def record_verification(store: dict[str, Any], finding_id: str, step_id: str, *,
         item.get("status") == "Pass" for item in plan["verification_steps"]
     ):
         plan["status"] = "Verified"
+    elif plan.get("status") == "Verified":
+        plan["status"] = "Implemented"
     return result
 
 def approve_remediation_plan(store: dict[str, Any], finding_id: str, *,
