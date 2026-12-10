@@ -7,7 +7,7 @@ from typing import Any
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
+    QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QComboBox,
     QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
     QPlainTextEdit, QSplitter, QHeaderView,
 )
@@ -221,6 +221,7 @@ class RegulatoryKnowledgeExplorer(QDialog):
                 item.setData(Qt.UserRole, row)
                 table.setItem(row, col, item)
         if records:
+            table.setCurrentCell(0, 0)
             table.selectRow(0)
             self._show_selected(tab)
         else:
