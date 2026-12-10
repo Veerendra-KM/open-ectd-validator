@@ -77,6 +77,8 @@ def extract_document(path: str | Path) -> dict[str, Any]:
         parser.feed(_decode_text(source))
         text = "\n".join(parser.parts)
     elif suffix == ".xml":
+        if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
+            raise ValueError("XML comparison does not process DTD or entity declarations.")
         try:
             root = ET.fromstring(raw)
             lines = []
@@ -179,7 +181,7 @@ def _sections(lines: list[str]) -> dict[str, list[str]]:
 
 
 def _changed_hunks(old_lines: list[str], new_lines: list[str]) -> list[dict[str, Any]]:
-    matcher = SequenceMatcher(a=old_lines, b=new_lines, autojunk=False)
+    matcher = SequenceMatcher(a=old_lines, b=new_lines, autojunk=True)
     hunks = []
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
@@ -351,6 +353,12 @@ def write_comparison_html(report: dict[str, Any], destination: str | Path) -> Pa
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(render_comparison_html(report), encoding="utf-8")
     return path
+
+
+def _safe_csv_cell(value: Any) -> Any:
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+        return "'" + value
+    return value
 
 
 def write_comparison_csv(report: dict[str, Any], destination: str | Path) -> Path:
