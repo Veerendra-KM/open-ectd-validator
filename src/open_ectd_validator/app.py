@@ -27,9 +27,13 @@ class MainWindow(QMainWindow):
 
         self.selected_folder: Path | None = None
         self.selected_xsd: Path | None = None
+        self.selected_eu_dtd: Path | None = None
         self.selected_xml_target: Path | None = None
         self.folder_label = QLabel("No submission folder selected")
         self.schema_label = QLabel("XSD: not selected")
+        self.eu_dtd_label = QLabel("EU regional DTD: not selected")
+        self.eu_m1_precheck = QCheckBox("Run EU eCTD v3.2.2 / M1 v3.1.1 pre-check")
+        self.eu_m1_precheck.setToolTip("Checks eu-regional.xml in each detected sequence and validates it against a selected local EU regional DTD when provided. This is not full EU Validation Criteria v8.2 validation.")
         self.target_label = QLabel("XML target: not selected")
         self.results = QPlainTextEdit()
         self.results.setReadOnly(True)
@@ -45,6 +49,9 @@ class MainWindow(QMainWindow):
         schema_button = QPushButton("Choose local XSD")
         schema_button.clicked.connect(self.choose_schema)
 
+        eu_dtd_button = QPushButton("Choose local EU regional DTD")
+        eu_dtd_button.clicked.connect(self.choose_eu_dtd)
+
         validate_button = QPushButton("Run available checks")
         validate_button.clicked.connect(self.run_validation)
 
@@ -57,6 +64,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.schema_label)
         layout.addWidget(schema_button)
         layout.addWidget(self.fda_criterion_2)
+        layout.addWidget(self.eu_dtd_label)
+        layout.addWidget(eu_dtd_button)
+        layout.addWidget(self.eu_m1_precheck)
         layout.addWidget(validate_button)
         layout.addWidget(self.results)
 
@@ -93,6 +103,17 @@ class MainWindow(QMainWindow):
             self.selected_xsd = Path(schema)
             self.schema_label.setText(f"XSD: {self.selected_xsd}")
 
+    def choose_eu_dtd(self) -> None:
+        dtd_file, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select EU regional DTD (eu-regional.dtd)",
+            "",
+            "DTD files (*.dtd);;All files (*)",
+        )
+        if dtd_file:
+            self.selected_eu_dtd = Path(dtd_file)
+            self.eu_dtd_label.setText(f"EU regional DTD: {self.selected_eu_dtd}")
+
     def run_validation(self) -> None:
         if self.selected_folder is None:
             QMessageBox.information(self, "Select a folder", "Choose a submission folder first.")
@@ -104,6 +125,8 @@ class MainWindow(QMainWindow):
                 self.selected_xsd,
                 self.selected_xml_target,
                 include_fda_criterion_2=self.fda_criterion_2.isChecked(),
+                include_eu_m1_precheck=self.eu_m1_precheck.isChecked(),
+                eu_dtd_path=self.selected_eu_dtd,
             )
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Inspection failed", str(exc))
