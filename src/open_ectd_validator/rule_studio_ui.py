@@ -48,7 +48,7 @@ class RuleChangeStudioDialog(QDialog):
                 loaded = load_profile(path)
                 self.profile.addItem(
                     f"{loaded.authority} | {loaded.ectd_version} | {loaded.profile_id}",
-                    {"path": path.name, "profile_id": loaded.profile_id,
+                    {"profile_path": path.name, "profile_id": loaded.profile_id,
                      "authority": loaded.authority, "ectd_version": loaded.ectd_version},
                 )
             except ValueError:
@@ -121,7 +121,7 @@ class RuleChangeStudioDialog(QDialog):
         row = rows[0].row()
         self.current_id = self.drafts.item(row, 0).data(256)
         item = next(x for x in self.studio["drafts"] if x["draft_id"] == self.current_id)
-        idx = self.profile.findData({"path": item["profile_path"], "profile_id": item["profile_id"],
+        idx = self.profile.findData({"profile_path": item["profile_path"], "profile_id": item["profile_id"],
                                      "authority": item["authority"], "ectd_version": item["ectd_version"]})
         if idx >= 0:
             self.profile.setCurrentIndex(idx)
