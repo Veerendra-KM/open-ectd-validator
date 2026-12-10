@@ -71,6 +71,12 @@ The desktop workflow accepts multiple JSON validation reports and exports a self
 
 The desktop workflow now maintains a persistent local project registry at `~/.open-ectd-validator/portfolio/registry.json` (Windows resolves this beneath the current user's home directory). When importing reports, assign the selected snapshots to an existing project or create a project with a unique ID, product, application and authority. Reports are copied into the registry's adjacent `snapshots` directory, grouped under the project, sorted by report timestamp and deduplicated by SHA-256 of the report bytes. The original report and submission package are not modified. If the source submission's reviewer sidecar is present, its path is associated with the imported snapshot so current review decisions can be incorporated into the portfolio. Keep the registry and its snapshots backed up together. Moving the registry requires preserving relative folder structure or re-importing source reports.
 
+### Submission sequence lifecycle intelligence
+
+The portfolio dashboard now normalizes finding identity across four-digit sequence folder names using the rule ID, sequence-independent relative path and diagnostic message. It shows first/last observed timestamps, the sequences in which a finding appeared, how many snapshots contained it, and whether it recurred across sequences, persisted into the latest snapshot, appeared once, or was not reproduced in the latest snapshot. A per-snapshot sequence timeline also shows finding counts by sequence.
+
+These lifecycle labels are evidence-tracking aids, not automated remediation decisions. “Not reproduced in latest snapshot” does not mean resolved, accepted by an authority, or proven corrected. Different findings can share a rule or path without sharing an underlying root cause. Finding identity depends on the stability of the reported path and message; changed wording or location can produce a separate lifecycle record. The analysis uses imported JSON snapshots only.
+
 ### Reviewer audit trail
 
 Every change to a finding's status, reviewer, comment or resolution note now appends an audit event to the separate reviewer sidecar. Each event records a unique event ID, finding ID, UTC timestamp, actor, event type and field-level previous/new values. Existing events are retained when later decisions are saved. The audit trail is operational history, not a cryptographically signed or tamper-proof audit log; protect and back up the sidecar using the organization's normal records controls.
