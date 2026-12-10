@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 from .report import build_report, write_csv_report, write_html_report, write_json_report
 from .dashboard import build_dashboard_metrics, DEFAULT_SCORE_CONFIG
 from .history import load_report_history, save_report_snapshot
+from .knowledge_explorer import RegulatoryKnowledgeExplorer
 from .portfolio import build_portfolio_metrics, write_portfolio_html
 from .portfolio_registry import (add_snapshot, load_registry, materialize_projects, register_project, save_registry)
 from .profiles import load_profile
@@ -105,6 +106,8 @@ class MainWindow(QMainWindow):
         dashboard_button.clicked.connect(self.show_dashboard)
         portfolio_button = QPushButton("Open multi-submission portfolio dashboard")
         portfolio_button.clicked.connect(self.show_portfolio_dashboard)
+        knowledge_button = QPushButton("Open regulatory knowledge explorer")
+        knowledge_button.clicked.connect(self.show_knowledge_explorer)
 
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.4.0 development build"))
@@ -128,6 +131,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(compare_button)
         layout.addWidget(dashboard_button)
         layout.addWidget(portfolio_button)
+        layout.addWidget(knowledge_button)
         layout.addWidget(self.results)
 
         container = QWidget()
@@ -468,6 +472,13 @@ class MainWindow(QMainWindow):
         from .visual_analytics import VisualAnalyticsDialog
         dialog = VisualAnalyticsDialog([], {"resolutions": {}}, self, portfolio_metrics=metrics)
         dialog.exec()
+
+    def show_knowledge_explorer(self) -> None:
+        try:
+            dialog = RegulatoryKnowledgeExplorer(self)
+            dialog.exec()
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Knowledge base unavailable", str(exc))
 
     def export_report(self, report_format: str) -> None:
         if self.last_report is None:
