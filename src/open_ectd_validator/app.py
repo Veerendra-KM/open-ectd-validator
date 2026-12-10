@@ -32,6 +32,7 @@ from .dashboard import build_dashboard_metrics, DEFAULT_SCORE_CONFIG
 from .history import load_report_history, save_report_snapshot
 from .knowledge_explorer import RegulatoryKnowledgeExplorer
 from .change_management import RegulatoryChangeDialog
+from .spec_comparator_ui import SpecificationComparatorDialog
 from .portfolio import build_portfolio_metrics, write_portfolio_html
 from .portfolio_registry import (add_snapshot, load_registry, materialize_projects, register_project, save_registry)
 from .profiles import load_profile
@@ -116,6 +117,8 @@ class MainWindow(QMainWindow):
         knowledge_button.clicked.connect(self.show_knowledge_explorer)
         change_button = QPushButton("Open regulatory change impact intelligence")
         change_button.clicked.connect(self.show_regulatory_changes)
+        spec_compare_button = QPushButton("Compare regulatory specification versions")
+        spec_compare_button.clicked.connect(self.show_specification_comparator)
         self.finding_context_picker = QComboBox()
         self.finding_context_picker.setPlaceholderText("Select a finding to inspect its regulatory context")
         finding_context_button = QPushButton("Explain selected finding")
@@ -145,6 +148,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(portfolio_button)
         layout.addWidget(knowledge_button)
         layout.addWidget(change_button)
+        layout.addWidget(spec_compare_button)
         layout.addWidget(QLabel("Finding knowledge drill-down"))
         layout.addWidget(self.finding_context_picker)
         layout.addWidget(finding_context_button)
@@ -631,6 +635,13 @@ class MainWindow(QMainWindow):
             dialog.exec()
         except (IndexError, OSError, ValueError) as exc:
             QMessageBox.critical(self, "Finding context unavailable", str(exc))
+
+    def show_specification_comparator(self) -> None:
+        try:
+            dialog = SpecificationComparatorDialog(self)
+            dialog.exec()
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Specification comparator unavailable", str(exc))
 
     def show_regulatory_changes(self) -> None:
         try:
