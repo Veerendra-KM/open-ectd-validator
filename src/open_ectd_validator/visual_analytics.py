@@ -3,7 +3,7 @@
 from collections import defaultdict
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QBrush
+from PySide6.QtGui import QColor, QBrush, QPainter
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea,
@@ -22,7 +22,7 @@ def _chart_view(chart):
     chart.legend().setVisible(True)
     chart.legend().setAlignment(Qt.AlignBottom)
     view = QChartView(chart)
-    view.setRenderHint(view.renderHints())
+    view.setRenderHint(QPainter.Antialiasing)
     view.setRubberBand(QChartView.RectangleRubberBand)
     view.setMinimumHeight(300)
     view.setToolTip("Drag to zoom into a region. Hover over points or bars for details. Double-click to reset.")
@@ -142,6 +142,31 @@ def _status_chart(metrics):
     bars.attachAxis(axis)
     return chart
 
+
+
+def _rule_chart(metrics):
+    chart = QChart()
+    chart.setTitle("Most frequently triggered validation rules")
+    values = metrics.get("top_rules", [])
+    if not values:
+        chart.setTitle("No triggered rules in the latest run")
+        return chart
+    bars = QBarSeries()
+    bar_set = QBarSet("Findings")
+    for item in values:
+        bar_set.append(int(item["count"]))
+    bars.append(bar_set)
+    chart.addSeries(bars)
+    categories = QBarCategoryAxis()
+    categories.append([item["rule_id"] for item in values])
+    axis = QValueAxis()
+    axis.setRange(0, max(1, max(int(x["count"]) for x in values) * 1.15))
+    axis.setLabelFormat("%d")
+    chart.addAxis(categories, Qt.AlignBottom)
+    chart.addAxis(axis, Qt.AlignLeft)
+    bars.attachAxis(categories)
+    bars.attachAxis(axis)
+    return chart
 
 class VisualAnalyticsDialog(QDialog):
     """Tabbed interactive charts, heatmap, reviewer analytics and management exports."""
@@ -283,9 +308,7 @@ class VisualAnalyticsDialog(QDialog):
     def _build_rules(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.addWidget(_chart_view(_module_chart({
-            "by_module": self.metrics.get("top_rules", [])
-        })))
+        layout.addWidget(_chart_view(_rule_chart(self.metrics)))
         rows = self.metrics.get("top_rules", [])
         table = QTableWidget(len(rows), 2)
         table.setHorizontalHeaderLabels(["Rule ID", "Finding count"])
