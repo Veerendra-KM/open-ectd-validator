@@ -526,7 +526,7 @@ def validate_fda_criterion_1306(submission_root: str | Path) -> list[Finding]:
             parsed = urlsplit(href)
             if parsed.scheme or parsed.netloc:
                 continue
-            raw_path = unquote(parsed.path).replace("\\\\", "/")
+            raw_path = unquote(parsed.path).replace("\\", "/")
             if not raw_path:
                 continue
             target = (sequence_dir / Path(raw_path)).resolve()
