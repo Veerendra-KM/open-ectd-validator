@@ -53,6 +53,7 @@ def test_reconstructs_new_append_replace_and_delete_across_sequences(tmp_path):
     assert [item["status"] for item in result["events"]] == [
         "added", "appended", "replaced", "deleted"
     ]
+    assert len({item["document_id"] for item in result["events"]}) == 1
     assert result["summary"]["active_documents"] == 1
     assert result["operation_counts"] == {
         "append": 1, "delete": 1, "new": 1, "replace": 1
