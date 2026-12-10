@@ -468,3 +468,20 @@ Each classification includes its text-change type, matched evidence, candidate r
 The JSON and HTML reports include the classification output; CSV differences include candidate semantic categories. The desktop comparator displays the classifications and carries them into the Regulatory Change Register comparison reference. The register still requires a reviewer to confirm the official source, authority, publication/effective dates, applicability and actions.
 
 The classifier is intentionally conservative and can miss paraphrases, meaning conveyed by tables or diagrams, cross-section context and scanned text. It does not assign regulatory severity, determine applicability to an application, infer implementation deadlines or automatically change validation profiles.
+
+
+## Regulatory change-to-rule mapping and implementation planning
+
+When a reviewer records a specification comparison in the local Regulatory Change Register, the application now generates a **draft implementation plan** from the comparison's candidate semantic categories and the source-linked impact assessment.
+
+The planner creates traceable review tasks for candidate effective-date, controlled-vocabulary, lifecycle, validation-criterion, new-requirement, withdrawal, removed-normative-text and guidance changes. Candidate rule identifiers are retained. A candidate rule is linked to a profile only when the existing impact assessment contains an explicit matching rule/profile record; unmatched identifiers remain visibly unlinked and are not assigned an inferred source or profile.
+
+The **Manage proposed rule implementation plan** workspace supports:
+- Assigning an owner and target date to each task.
+- Recording task progress and reviewer notes.
+- Recording external regression-suite outcomes with a run/evidence reference and recorder.
+- Requiring the latest regression check to pass before independent task approval.
+- Requiring every proposed task to be approved before the overall plan can be approved.
+- Preserving task history, previous/new status values, reviewer and regression references in the local change register.
+
+**Activation is deliberately not implemented.** This workflow does not edit YAML profiles, alter the executable rule registry, change rule severity, or deploy code. Regression results are manually recorded evidence references; the application does not run a test suite from this workspace. A passing recorded test is not proof of regulatory correctness. Rule changes must still be developed, independently reviewed, tested in the normal software workflow and released through a controlled code change. An empty task plan can occur when no configured semantic category was detected; this is not evidence that the specification has no impact.
