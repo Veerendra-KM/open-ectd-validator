@@ -237,7 +237,7 @@ def _application_comparison_chart(portfolio_metrics):
         return chart
     latest_set, recurring_set = QBarSet("Latest snapshot findings"), QBarSet("Recurring findings")
     for application in applications:
-        latest_set.append(latest_by_application.get(application, ("", 0))[1])
+        latest_set.append(latest_by_application.get(application, 0))
         recurring_set.append(recurring.get(application, 0))
     series = QBarSeries()
     series.append(latest_set)
