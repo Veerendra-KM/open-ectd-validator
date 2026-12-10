@@ -1,13 +1,19 @@
 """Minimal desktop entry point for Open eCTD Validator."""
 
+import json
 import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
     QCheckBox,
     QFileDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -17,6 +23,10 @@ from PySide6.QtWidgets import (
 )
 
 from .report import build_report, write_csv_report, write_html_report, write_json_report
+from .resolution import (
+    attach_resolutions, compare_reports, default_store_path,
+    load_resolutions, save_resolutions, update_resolution,
+)
 from .validator import validate_submission
 
 
@@ -63,6 +73,10 @@ class MainWindow(QMainWindow):
         export_csv_button.clicked.connect(lambda: self.export_report("csv"))
         export_json_button = QPushButton("Export JSON report")
         export_json_button.clicked.connect(lambda: self.export_report("json"))
+        review_button = QPushButton("Manage reviewer decisions")
+        review_button.clicked.connect(self.manage_resolutions)
+        compare_button = QPushButton("Compare with previous JSON report")
+        compare_button.clicked.connect(self.compare_with_previous)
 
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.4.0 development build"))
@@ -80,6 +94,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(export_html_button)
         layout.addWidget(export_csv_button)
         layout.addWidget(export_json_button)
+        layout.addWidget(review_button)
+        layout.addWidget(compare_button)
         layout.addWidget(self.results)
 
         container = QWidget()
@@ -146,6 +162,11 @@ class MainWindow(QMainWindow):
             return
 
         self.last_report = build_report(findings, self.selected_folder)
+        try:
+            store = load_resolutions(default_store_path(self.selected_folder))
+            self.last_report["findings"] = attach_resolutions(self.last_report["findings"], store)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            QMessageBox.warning(self, "Reviewer sidecar unavailable", str(exc))
         summary = self.last_report["summary"]
         header = (
             f"Validation completed: {summary['total_findings']} finding(s) | "
@@ -168,6 +189,112 @@ class MainWindow(QMainWindow):
             for item in findings
         ]
         self.results.setPlainText(header + "\\n\\n".join(lines))
+
+
+    def manage_resolutions(self) -> None:
+        if self.last_report is None or self.selected_folder is None:
+            QMessageBox.information(self, "No findings", "Run validation before managing reviewer decisions.")
+            return
+        findings = self.last_report.get("findings", [])
+        if not findings:
+            QMessageBox.information(self, "No findings", "There are no findings to review in this report.")
+            return
+        sidecar = default_store_path(self.selected_folder)
+        try:
+            store = load_resolutions(sidecar)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            QMessageBox.critical(self, "Cannot load reviewer decisions", str(exc))
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Finding review and resolution")
+        dialog.resize(650, 430)
+        layout = QVBoxLayout(dialog)
+        form = QFormLayout()
+        finding_picker = QComboBox()
+        for item in findings:
+            label = f"[{item.get('severity')}] {item.get('rule_id')} | {item.get('path') or '(no path)'} | {item.get('finding_id')}"
+            finding_picker.addItem(label, item.get("finding_id"))
+        status_picker = QComboBox()
+        status_picker.addItems(["Open", "In Review", "Resolved", "Accepted"])
+        reviewer_input = QLineEdit()
+        comment_input = QPlainTextEdit()
+        comment_input.setPlaceholderText("Reviewer comments or investigation notes")
+        note_input = QPlainTextEdit()
+        note_input.setPlaceholderText("Resolution rationale or acceptance justification")
+        form.addRow("Finding", finding_picker)
+        form.addRow("Status", status_picker)
+        form.addRow("Reviewer", reviewer_input)
+        form.addRow("Comment", comment_input)
+        form.addRow("Resolution note", note_input)
+        layout.addLayout(form)
+        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Close)
+        layout.addWidget(buttons)
+
+        def load_selected(index: int) -> None:
+            finding_id = finding_picker.itemData(index)
+            current = store.get("resolutions", {}).get(finding_id, {})
+            status_picker.setCurrentText(current.get("status", "Open"))
+            reviewer_input.setText(current.get("reviewer", ""))
+            comment_input.setPlainText(current.get("comment", ""))
+            note_input.setPlainText(current.get("resolution_note", ""))
+
+        def save_selected() -> None:
+            nonlocal store
+            finding_id = finding_picker.currentData()
+            store = update_resolution(
+                store,
+                finding_id,
+                status=status_picker.currentText(),
+                reviewer=reviewer_input.text(),
+                comment=comment_input.toPlainText(),
+                resolution_note=note_input.toPlainText(),
+            )
+            try:
+                save_resolutions(store, sidecar)
+            except OSError as exc:
+                QMessageBox.critical(dialog, "Save failed", str(exc))
+                return
+            QMessageBox.information(dialog, "Saved", "Reviewer decision saved outside the submission folder.")
+            dialog.accept()
+
+        finding_picker.currentIndexChanged.connect(load_selected)
+        buttons.accepted.connect(save_selected)
+        buttons.rejected.connect(dialog.reject)
+        load_selected(0)
+        dialog.exec()
+
+    def compare_with_previous(self) -> None:
+        if self.last_report is None:
+            QMessageBox.information(self, "No current report", "Run validation before comparing reports.")
+            return
+        source, _ = QFileDialog.getOpenFileName(
+            self, "Select previous JSON validation report", "",
+            "JSON reports (*.json);;All files (*)",
+        )
+        if not source:
+            return
+        try:
+            previous = json.loads(Path(source).read_text(encoding="utf-8"))
+            comparison = compare_reports(previous, self.last_report)
+        except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+            QMessageBox.critical(self, "Comparison failed", str(exc))
+            return
+        destination, _ = QFileDialog.getSaveFileName(
+            self, "Save before-and-after comparison", "ectd-quality-comparison.json",
+            "JSON comparison (*.json)",
+        )
+        if not destination:
+            return
+        try:
+            Path(destination).write_text(json.dumps(comparison, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.critical(self, "Export failed", str(exc))
+            return
+        QMessageBox.information(
+            self, "Comparison exported",
+            f"New: {len(comparison['new_findings'])} | Persistent: {len(comparison['persistent_findings'])} | Not reproduced: {len(comparison['resolved_or_not_reproduced'])}\\n\\n{destination}",
+        )
 
     def export_report(self, report_format: str) -> None:
         if self.last_report is None:
