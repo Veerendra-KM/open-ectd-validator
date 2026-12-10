@@ -60,8 +60,8 @@ def test_dashboard_sequence_trend_compares_multiple_snapshots():
     ]}
     result = build_dashboard_metrics([before, after])
     assert result["run_count"] == 2
-    assert {"run": 1, "sequence": "0001", "count": 1} in result["sequence_trend"]
-    assert {"run": 2, "sequence": "0002", "count": 1} in result["sequence_trend"]
+    assert any(row["run"] == 1 and row["sequence"] == "0001" and row["count"] == 1 for row in result["sequence_trend"])
+    assert any(row["run"] == 2 and row["sequence"] == "0002" and row["count"] == 1 for row in result["sequence_trend"])
 
 
 def test_snapshot_history_is_stored_outside_submission(tmp_path):
