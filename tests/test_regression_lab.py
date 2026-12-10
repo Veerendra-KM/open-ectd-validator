@@ -140,3 +140,24 @@ def test_failed_regression_cannot_be_approved_for_release(tmp_path):
     store_regression_run(lab, report)
     with pytest.raises(ValueError, match="clean regression"):
         approve_release(lab, report["run_id"], reviewer="Reviewer", note="Approve")
+
+
+def test_old_and_proposed_declarative_rules_are_both_executed(tmp_path):
+    root = _fixtures(tmp_path)
+    manifest = generate_fixture_manifest(
+        {"rule_id": "FDA-CRIT-0002", "cases": [
+            {"case_id": "GOOD", "expected": "Pass"},
+            {"case_id": "BAD", "expected": "Fail"},
+        ]},
+        {"GOOD": "compliant", "BAD": "noncompliant"},
+    )
+    old_rule = {
+        "rule_id": "FDA-CRIT-0002", "severity": "ERROR",
+        "predicate": {"operator": "path_exists", "path": "us-regional.xml"},
+    }
+    report = run_regression_suite(
+        manifest=manifest, fixture_root=root, old_rule=old_rule,
+        proposed_rule=_rule(),
+    )
+    assert report["baseline_mode"] == "declarative_rule"
+    assert report["changed_outcome_count"] == 2
