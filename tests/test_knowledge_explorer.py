@@ -17,7 +17,7 @@ def test_knowledge_explorer_builds_all_reference_tabs_and_selects_records():
     assert dialog.tabs.tabText(3) == "Lifecycle"
     assert dialog.tabs.tabText(4) == "Authorities"
     assert dialog.tabs.tabText(5) == "Rule traceability"
-    assert dialog._tables["FDA criteria"].rowCount() == 6
+    assert dialog._tables["FDA criteria"].rowCount() == 11
     assert dialog._tables["CTD hierarchy"].rowCount() == 5
     dialog.close()
 
@@ -29,7 +29,7 @@ def test_search_filters_records_across_all_knowledge_tabs():
     assert dialog._tables["Authorities"].rowCount() >= 1
     assert dialog._tables["FDA criteria"].rowCount() == 0
     dialog.search.clear()
-    assert dialog._tables["FDA criteria"].rowCount() == 6
+    assert dialog._tables["FDA criteria"].rowCount() == 11
     dialog.close()
 
 
