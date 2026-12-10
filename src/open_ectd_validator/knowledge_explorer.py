@@ -12,13 +12,13 @@ from PySide6.QtWidgets import (
     QPlainTextEdit, QSplitter, QHeaderView,
 )
 
-from .knowledge_base import load_knowledge_base
+from .knowledge_base import load_knowledge_base, get_rule_relationship
 
 
 class RegulatoryKnowledgeExplorer(QDialog):
     """Browse terminology, CTD hierarchy, lifecycle semantics and criteria."""
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, finding_record: dict | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Regulatory Knowledge Explorer")
         self.resize(1120, 760)
@@ -47,6 +47,8 @@ class RegulatoryKnowledgeExplorer(QDialog):
         self._add_tab("Lifecycle", self._lifecycle(), ("Version", "Operation", "Target", "Content file"))
         self._add_tab("Authorities", self._authorities(), ("Authority", "Term", "Definition"))
         self._add_tab("Rule traceability", self._relationships(), ("Rule ID", "Criterion", "Modules", "Evidence"))
+        if finding_record is not None:
+            self._add_finding_context(finding_record)
 
         footer = QHBoxLayout()
         self.source_status = QLabel("Select an entry to inspect its definition, scope and sources.")
@@ -60,6 +62,82 @@ class RegulatoryKnowledgeExplorer(QDialog):
         footer.addWidget(self.close_button)
         root.addLayout(footer)
         self._apply_filter("")
+
+    def _add_finding_context(self, finding: dict[str, Any]) -> None:
+        """Show the selected diagnostic beside its curated regulatory mapping."""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        title = QLabel(
+            f"Finding context: {finding.get('rule_id', 'Unknown rule')} | "
+            f"{finding.get('severity', 'Unknown severity')}"
+        )
+        title.setWordWrap(True)
+        layout.addWidget(title)
+        detail = QPlainTextEdit()
+        detail.setReadOnly(True)
+        context = finding.get("regulatory_context") or {}
+        relationship = get_rule_relationship(str(finding.get("rule_id", "")), self.knowledge_base)
+        criterion_id = context.get("criterion_id")
+        criterion = next((
+            item for item in self.knowledge_base["criteria"]
+            if criterion_id is not None and str(item.get("criterion_id")) == str(criterion_id)
+            and (not context.get("authority") or item.get("authority", "").casefold()
+                 in str(context.get("authority")).casefold())
+        ), None)
+        modules = []
+        terms = []
+        sources = []
+        if relationship:
+            module_ids = set(relationship.get("module_ids", []))
+            term_ids = set(relationship.get("term_ids", []))
+            modules = [item for item in self.knowledge_base["ctd_modules"]
+                       if item.get("id") in module_ids]
+            terms = [item for item in self.knowledge_base["terms"]
+                     if item.get("id") in term_ids]
+            source_ids = relationship.get("source_ids", [])
+            sources = [{"id": source_id, **self.knowledge_base["sources"].get(source_id, {})}
+                       for source_id in source_ids]
+        if context.get("source_url"):
+            sources.append({
+                "id": "finding_regulatory_source",
+                "title": context.get("source_title"),
+                "version": context.get("source_version"),
+                "url": context.get("source_url"),
+            })
+        payload = {
+            "finding": finding,
+            "regulatory_context": context,
+            "criterion_record": criterion,
+            "rule_relationship": relationship,
+            "related_ctd_modules": modules,
+            "related_terminology": terms,
+            "source_specifications": sources,
+            "interpretation": (
+                "A criterion mapping is shown only when the rule has an explicit curated "
+                "relationship or verified criterion record. Generic classifications are "
+                "not authority-specific regulatory requirements."
+            ),
+        }
+        detail.setPlainText(json.dumps(payload, indent=2, ensure_ascii=False))
+        layout.addWidget(detail, 1)
+        source_row = QHBoxLayout()
+        self.finding_source_picker = QComboBox()
+        for source in sources:
+            if source.get("url"):
+                label = f"{source.get('id')}: {source.get('title', source.get('url'))}"
+                self.finding_source_picker.addItem(label, source["url"])
+        open_button = QPushButton("Open linked specification")
+        open_button.setEnabled(self.finding_source_picker.count() > 0)
+        open_button.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl(self.finding_source_picker.currentData()))
+            if self.finding_source_picker.currentData() else None
+        )
+        source_row.addWidget(self.finding_source_picker, 1)
+        source_row.addWidget(open_button)
+        layout.addLayout(source_row)
+        self.tabs.addTab(page, "Selected finding")
+        self.finding_context_detail = detail
+        self.finding_context_payload = payload
 
     def _criteria(self) -> list[dict]:
         return self.knowledge_base["criteria"]
