@@ -338,6 +338,9 @@ class MainWindow(QMainWindow):
             plan_finding = dict(finding)
             plan_finding["rule_relationship"] = relationship or {}
             plan = store.get("remediation_plans", {}).get(finding_id)
+            if plan is not None and plan.get("approval", {}).get("approved"):
+                QMessageBox.information(dialog, "Plan approved", "This plan is approved and locked. Preserve it as the review record.")
+                return
             if plan is None:
                 seed = create_remediation_plan(
                     store, plan_finding,
@@ -353,8 +356,10 @@ class MainWindow(QMainWindow):
             plan_form = QFormLayout()
             owner = QLineEdit(plan.get("owner", ""))
             plan_status = QComboBox()
-            plan_status.addItems(["Draft", "Planned", "In Progress", "Implemented", "Verified", "Rejected"])
-            plan_status.setCurrentText(plan.get("status", "Draft"))
+            plan_status.addItems(["Draft", "Planned", "In Progress", "Implemented", "Rejected"])
+            plan_is_verified = plan.get("status") == "Verified"
+            plan_status.setCurrentText("Implemented" if plan_is_verified else plan.get("status", "Draft"))
+            plan_status.setEnabled(not plan_is_verified)
             action = QPlainTextEdit()
             action.setPlainText(plan.get("action", ""))
             rationale = QPlainTextEdit()
@@ -403,7 +408,7 @@ class MainWindow(QMainWindow):
                 nonlocal store
                 try:
                     store = update_remediation_plan(
-                        store, finding_id, status=plan_status.currentText(),
+                        store, finding_id, status=None if plan_is_verified else plan_status.currentText(),
                         owner=owner.text(), action=action.toPlainText(),
                         rationale=rationale.toPlainText(),
                     )
