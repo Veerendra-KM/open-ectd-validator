@@ -26,7 +26,9 @@ def _fixtures(tmp_path):
     (root / "compliant").mkdir(parents=True)
     (root / "noncompliant").mkdir()
     (root / "out_of_scope").mkdir()
+    (root / "historical_false_negative").mkdir()
     (root / "compliant" / "us-regional.xml").write_text("<root/>")
+    (root / "historical_false_negative" / "us-regional.xml").write_text("<root/>")
     return root
 
 
@@ -59,23 +61,24 @@ def test_fixture_manifest_generation_requires_every_fixture():
 
 def test_run_compares_historical_and_proposed_outcomes_and_classifies_errors(tmp_path):
     root = _fixtures(tmp_path)
-    (root / "noncompliant" / "us-regional.xml").write_text("<root/>")
     spec = {"rule_id": "FDA-CRIT-0002", "cases": [
         {"case_id": "GOOD", "expected": "Pass"},
         {"case_id": "BAD", "expected": "Fail"},
-        {"case_id": "BOUNDARY", "expected": "Not applicable"},
+        {"case_id": "BOUNDARY", "expected": "Pass"},
+        {"case_id": "MISS", "expected": "Fail"},
     ]}
     manifest = generate_fixture_manifest(
         spec,
-        {"GOOD": "compliant", "BAD": "noncompliant", "BOUNDARY": "out_of_scope"},
-        {"GOOD": ["FDA-CRIT-0002"], "BAD": [], "BOUNDARY": []},
+        {"GOOD": "compliant", "BAD": "noncompliant", "BOUNDARY": "out_of_scope",
+         "MISS": "historical_false_negative"},
+        {"GOOD": ["FDA-CRIT-0002"], "BAD": [], "BOUNDARY": [], "MISS": []},
     )
     proposed = _rule()
     report = run_regression_suite(manifest=manifest, fixture_root=root,
                                   proposed_rule=proposed)
-    assert report["false_positive_count"] == 0
+    assert report["false_positive_count"] == 1
     assert report["false_negative_count"] == 1
-    assert report["unexpected_finding_count"] == 1
+    assert report["unexpected_finding_count"] == 2
     assert report["counts"]["TRUE_POSITIVE"] == 1
     assert report["baseline_mode"] == "historical_observations"
     assert report["results"][0]["changed_from_old"] is True
