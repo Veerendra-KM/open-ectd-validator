@@ -21,9 +21,13 @@ def test_change_management_dialog_loads_sources_and_existing_events(tmp_path):
     dialog.close()
 
 
-def test_change_management_dialog_can_record_and_assess_change(tmp_path):
+def test_change_management_dialog_can_record_and_assess_change(tmp_path, monkeypatch):
     _app()
     register = tmp_path / "changes.json"
+    monkeypatch.setattr(
+        "open_ectd_validator.change_management.QMessageBox.information",
+        lambda *_args: None,
+    )
     dialog = RegulatoryChangeDialog(register_path=register)
     index = dialog.source.findData("FDA_CRITERIA_47")
     dialog.source.setCurrentIndex(index)
