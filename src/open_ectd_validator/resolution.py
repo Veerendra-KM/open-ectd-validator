@@ -82,7 +82,7 @@ def save_resolutions(store: dict, path: str | Path) -> Path:
     """Atomically persist only reviewer metadata to a separate sidecar file."""
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(store, indent=2, ensure_ascii=False) + "\\n"
+    payload = json.dumps(store, indent=2, ensure_ascii=False) + "\n"
     fd, temporary = tempfile.mkstemp(prefix=destination.name, suffix=".tmp", dir=destination.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
