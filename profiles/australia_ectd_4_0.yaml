@@ -1,0 +1,40 @@
+profile_id: AU-ECTD-4.0
+name: Australia TGA eCTD v4.0 Regional Implementation
+authority: Australian Therapeutic Goods Administration
+ectd_version: "4.0"
+module_1_version: "AU Module 1 v4.0 (published 2025-04; technical pilot announced)"
+description: >
+  Reference catalogue for Australia's transition to ICH eCTD v4.0.
+  TGA published an Australian Module 1 v4.0 package and invited technical
+  pilot participation. The currently operational v3.2 regional guidance
+  remains a separate profile. No Australian v4.0 validation criteria are
+  claimed as implemented here.
+
+sources:
+  tga_v4_module_1:
+    title: TGA Module 1 specifications and eCTD v4.0 adoption information
+    version: "AU Module 1 v4.0 published April 2025; pilot announced"
+    url: https://www.tga.gov.au/products/medicines/prescription-medicines/application-and-market-authorisation/supply-prescription-medicine/submit-evaluation-information-us-electronically/submit-data-electronic-common-technical-document-ectd-format/tga-module-1-specifications
+  ich_v4:
+    title: ICH eCTD v4.0 Implementation Guide Package
+    version: "1.7 (endorsed June 2026)"
+    url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v4-0/
+
+rules:
+  - rule_id: AU-ECTD4-MSG-001
+    title: ICH v4.0 message and schema validation
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Implement the harmonized ICH v4.0 message and schema requirements
+      using the official ICH package. Not implemented.
+    source_ids: [ich_v4, tga_v4_module_1]
+  - rule_id: AU-ECTD4-REG-001
+    title: Australian v4.0 Regional Module 1
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Extract Australian regional message fields, controlled values,
+      and validation rules from the official TGA v4.0 Module 1 package.
+      Confirm current pilot and adoption status before implementation.
+    source_ids: [tga_v4_module_1]
