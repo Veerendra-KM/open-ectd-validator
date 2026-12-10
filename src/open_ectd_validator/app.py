@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QHeaderView,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -43,6 +44,7 @@ from .resolution import (
 )
 from .validator import validate_submission
 from .knowledge_base import get_rule_relationship
+from .sequence_history import build_sequence_history, write_sequence_history_report
 from .remediation import (
     add_remediation_evidence, approve_remediation_plan, create_remediation_plan,
     record_verification, update_remediation_plan,
@@ -122,6 +124,8 @@ class MainWindow(QMainWindow):
         spec_compare_button.clicked.connect(self.show_specification_comparator)
         rule_studio_button = QPushButton("Open regulatory rule change development studio")
         rule_studio_button.clicked.connect(self.show_rule_change_studio)
+        sequence_history_button = QPushButton("Analyze ICH sequence history")
+        sequence_history_button.clicked.connect(self.show_sequence_history)
         self.finding_context_picker = QComboBox()
         self.finding_context_picker.setPlaceholderText("Select a finding to inspect its regulatory context")
         finding_context_button = QPushButton("Explain selected finding")
@@ -153,6 +157,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(change_button)
         layout.addWidget(spec_compare_button)
         layout.addWidget(rule_studio_button)
+        layout.addWidget(sequence_history_button)
         layout.addWidget(QLabel("Finding knowledge drill-down"))
         layout.addWidget(self.finding_context_picker)
         layout.addWidget(finding_context_button)
@@ -667,6 +672,103 @@ class MainWindow(QMainWindow):
             dialog.exec()
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Knowledge base unavailable", str(exc))
+
+
+    def show_sequence_history(self) -> None:
+        if self.selected_folder is None:
+            QMessageBox.information(
+                self, "Select a submission", "Choose an eCTD submission folder first."
+            )
+            return
+        try:
+            result = build_sequence_history(self.selected_folder, ectd_version="3.2.2")
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Sequence history analysis failed", str(exc))
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("ICH eCTD v3.2.2 sequence history")
+        dialog.resize(1050, 680)
+        layout = QVBoxLayout(dialog)
+        summary = result["summary"]
+        layout.addWidget(QLabel(
+            f"Sequences: {result['sequences_processed']} | "
+            f"Lifecycle events: {summary['lifecycle_events']} | "
+            f"Active documents: {summary['active_documents']} | "
+            f"Review issues: {summary['issues']}"
+        ))
+        tabs = QTabWidget()
+
+        def make_table(headers: list[str], rows: list[list[object]]) -> QTableWidget:
+            table = QTableWidget(len(rows), len(headers))
+            table.setHorizontalHeaderLabels(headers)
+            table.setEditTriggers(QTableWidget.NoEditTriggers)
+            table.setAlternatingRowColors(True)
+            for row_index, values in enumerate(rows):
+                for column_index, value in enumerate(values):
+                    table.setItem(
+                        row_index, column_index,
+                        QTableWidgetItem("" if value is None else str(value)),
+                    )
+            table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+            table.horizontalHeader().setStretchLastSection(True)
+            return table
+
+        event_rows = [[
+            item["sequence"], item["operation"], item.get("href"),
+            item.get("modified_file"), item.get("resolved_target"),
+            item["status"], item.get("document_id"),
+        ] for item in result["events"]]
+        tabs.addTab(make_table(
+            ["Sequence", "Operation", "href", "modified-file",
+             "Resolved target", "Status", "Document ID"], event_rows
+        ), "Lifecycle events")
+
+        active_rows = [[
+            item["document_id"], item["href"], item.get("title"),
+            item["introduced_in_sequence"], item["last_updated_in_sequence"],
+            item["last_operation"], item["file_present"],
+        ] for item in result["active_documents"]]
+        tabs.addTab(make_table(
+            ["Document ID", "Active href", "Title", "Introduced",
+             "Last updated", "Last operation", "File present"], active_rows
+        ), "Active documents")
+
+        issue_rows = [[
+            item.get("severity"), item["code"], item.get("sequence"),
+            item.get("leaf_id"), item.get("modified_file") or item.get("href"),
+            item["message"],
+        ] for item in result["issues"]]
+        tabs.addTab(make_table(
+            ["Severity", "Issue", "Sequence", "Leaf ID", "Reference", "Details"],
+            issue_rows,
+        ), "Review issues")
+        layout.addWidget(tabs)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        export_button = QPushButton("Export JSON history report")
+        export_button.clicked.connect(lambda: export_history())
+        buttons.addButton(export_button, QDialogButtonBox.ActionRole)
+        buttons.rejected.connect(dialog.reject)
+        buttons.accepted.connect(dialog.accept)
+        layout.addWidget(buttons)
+
+        def export_history() -> None:
+            destination, _ = QFileDialog.getSaveFileName(
+                dialog, "Export sequence history report",
+                "ectd-sequence-history.json", "JSON report (*.json)",
+            )
+            if not destination:
+                return
+            try:
+                write_sequence_history_report(result, destination)
+            except OSError as exc:
+                QMessageBox.critical(dialog, "Export failed", str(exc))
+                return
+            QMessageBox.information(
+                dialog, "Report exported", f"Sequence history saved to:\\n{destination}"
+            )
+        dialog.exec()
 
     def export_report(self, report_format: str) -> None:
         if self.last_report is None:
