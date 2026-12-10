@@ -30,7 +30,7 @@ def _safe_relative(value: str | None) -> str | None:
     """Normalize a package-relative reference, rejecting absolute/traversal paths."""
     if value is None or not str(value).strip():
         return None
-    raw = str(value).replace("\\\\", "/").strip()
+    raw = str(value).replace("\\", "/").strip()
     if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
         return None
     parts = []
