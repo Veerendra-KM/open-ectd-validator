@@ -31,7 +31,7 @@ def test_engine_runs_only_registered_implemented_rules_and_reports_coverage(tmp_
     assert len(result.findings) == 1
     assert result.findings[0].source.startswith("Specifications for eCTD Validation Criteria")
     assert result.findings[0].category == "Regulatory rule"
-    assert result.summary["executed"] == 3
+    assert result.summary["executed"] == 7
 
 
 def test_engine_does_not_claim_implemented_rule_passed_without_handler(tmp_path):
