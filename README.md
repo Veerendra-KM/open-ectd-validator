@@ -76,6 +76,18 @@ The desktop workflow now maintains a persistent local project registry at `~/.op
 The portfolio dashboard now normalizes finding identity across four-digit sequence folder names using the rule ID, sequence-independent relative path and diagnostic message. It shows first/last observed timestamps, the sequences in which a finding appeared, how many snapshots contained it, and whether it recurred across sequences, persisted into the latest snapshot, appeared once, or was not reproduced in the latest snapshot. A per-snapshot sequence timeline also shows finding counts by sequence.
 
 These lifecycle labels are evidence-tracking aids, not automated remediation decisions. “Not reproduced in latest snapshot” does not mean resolved, accepted by an authority, or proven corrected. Different findings can share a rule or path without sharing an underlying root cause. Finding identity depends on the stability of the reported path and message; changed wording or location can produce a separate lifecycle record. The analysis uses imported JSON snapshots only.
+### Interactive application lifecycle workspace
+
+The multi-submission portfolio workflow opens inside the Visual Analytics workspace and adds an **Application lifecycle** tab. It includes:
+
+- An application selector that filters the sequence timeline and finding table.
+- A lifecycle-state filter for recurring, persistent, not reproduced in latest snapshot, and observed-once findings.
+- A sequence timeline chart with series grouped by application and sequence.
+- An application comparison chart showing latest-snapshot finding counts alongside recurring finding counts.
+- A finding-level table with rule, normalized path, observed sequences, snapshot/occurrence counts, and first/last observed timestamps.
+- An export action for the self-contained portfolio HTML report.
+
+The comparison is descriptive, not a league table: applications can differ in size, scope, selected validation checks, and number of imported snapshots. Interpret counts in that context. The lifecycle matching heuristic and its non-remediation caveat still apply.
 
 ### Reviewer audit trail
 
