@@ -101,3 +101,29 @@ def test_generic_profile_rule_can_use_a_registered_local_precheck_handler(tmp_pa
     execution = next(item for item in result.executions if item.rule_id == "DTD-001")
     assert execution.status == "executed"
     assert execution.execution_mode == "generic_precheck"
+
+
+def test_engine_executes_profile_embedded_declarative_rule_without_python_handler(tmp_path):
+    from dataclasses import replace
+
+    profile = load_profile(ROOT / "profiles" / "fda_ectd_3_2_2.yaml")
+    executable = {
+        "rule_id": "FDA-CRIT-0002",
+        "severity": "ERROR",
+        "message": "Missing US regional backbone",
+        "recommendation": "Include us-regional.xml.",
+        "predicate": {"operator": "path_missing", "path": "us-regional.xml"},
+    }
+    rules = tuple(
+        replace(rule, executable_rule=executable)
+        if rule.rule_id == "FDA-CRIT-0002" else rule
+        for rule in profile.rules
+    )
+    profile = replace(profile, rules=rules)
+    result = execute_profile(profile, tmp_path)
+    execution = next(x for x in result.executions if x.rule_id == "FDA-CRIT-0002")
+    assert execution.status == "executed"
+    assert len([x for x in result.findings if x.rule_id == "FDA-CRIT-0002"]) == 1
+    (tmp_path / "us-regional.xml").write_text("<root/>", encoding="utf-8")
+    clean = execute_profile(profile, tmp_path)
+    assert not [x for x in clean.findings if x.rule_id == "FDA-CRIT-0002"]
