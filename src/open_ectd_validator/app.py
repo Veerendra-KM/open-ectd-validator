@@ -39,6 +39,11 @@ from .resolution import (
     load_resolutions, save_resolutions, update_resolution,
 )
 from .validator import validate_submission
+from .knowledge_base import get_rule_relationship
+from .remediation import (
+    add_remediation_evidence, approve_remediation_plan, create_remediation_plan,
+    record_verification, update_remediation_plan,
+)
 
 
 class MainWindow(QMainWindow):
@@ -303,12 +308,15 @@ class MainWindow(QMainWindow):
         comment_input.setPlaceholderText("Reviewer comments or investigation notes")
         note_input = QPlainTextEdit()
         note_input.setPlaceholderText("Resolution rationale or acceptance justification")
+        remediation_button = QPushButton("Manage corrective-action plan")
+        remediation_button.clicked.connect(lambda: manage_remediation())
         form.addRow("Finding", finding_picker)
         form.addRow("Status", status_picker)
         form.addRow("Reviewer", reviewer_input)
         form.addRow("Comment", comment_input)
         form.addRow("Resolution note", note_input)
         layout.addLayout(form)
+        layout.addWidget(remediation_button)
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Close)
         layout.addWidget(buttons)
 
@@ -319,6 +327,117 @@ class MainWindow(QMainWindow):
             reviewer_input.setText(current.get("reviewer", ""))
             comment_input.setPlainText(current.get("comment", ""))
             note_input.setPlainText(current.get("resolution_note", ""))
+
+        def manage_remediation() -> None:
+            nonlocal store
+            finding_id = finding_picker.currentData()
+            finding = next((item for item in findings if item.get("finding_id") == finding_id), None)
+            if not finding:
+                return
+            relationship = get_rule_relationship(str(finding.get("rule_id", "")))
+            plan_finding = dict(finding)
+            plan_finding["rule_relationship"] = relationship or {}
+            plan = store.get("remediation_plans", {}).get(finding_id)
+            if plan is None:
+                seed = create_remediation_plan(
+                    store, plan_finding,
+                    verification_steps=["Re-run the relevant implemented validation check"],
+                )
+                store = seed
+                plan = store["remediation_plans"][finding_id]
+
+            plan_dialog = QDialog(dialog)
+            plan_dialog.setWindowTitle("Corrective-action plan")
+            plan_dialog.resize(720, 700)
+            plan_layout = QVBoxLayout(plan_dialog)
+            plan_form = QFormLayout()
+            owner = QLineEdit(plan.get("owner", ""))
+            plan_status = QComboBox()
+            plan_status.addItems(["Draft", "Planned", "In Progress", "Implemented", "Verified", "Rejected"])
+            plan_status.setCurrentText(plan.get("status", "Draft"))
+            action = QPlainTextEdit()
+            action.setPlainText(plan.get("action", ""))
+            rationale = QPlainTextEdit()
+            rationale.setPlainText(plan.get("rationale", ""))
+            evidence_desc = QLineEdit()
+            evidence_desc.setPlaceholderText("Evidence record description")
+            evidence_type = QLineEdit()
+            evidence_type.setPlaceholderText("e.g. Document review, updated XML, validation output")
+            evidence_ref = QLineEdit()
+            evidence_ref.setPlaceholderText("Controlled document ID or local evidence reference")
+            checks = QComboBox()
+            for step in plan.get("verification_steps", []):
+                checks.addItem(step.get("description", ""), step.get("step_id"))
+            check_status = QComboBox()
+            check_status.addItems(["Pending", "Pass", "Fail"])
+            verifier = QLineEdit()
+            result_note = QPlainTextEdit()
+            result_note.setPlaceholderText("Verification result and evidence reference")
+            approver = QLineEdit()
+            approval_note = QPlainTextEdit()
+            approval_note.setPlaceholderText("Independent reviewer approval rationale")
+            approve = QCheckBox("Approve plan after evidence and all verification checks pass")
+            plan_form.addRow("Plan status", plan_status)
+            plan_form.addRow("Action owner", owner)
+            plan_form.addRow("Corrective action", action)
+            plan_form.addRow("Rationale", rationale)
+            plan_form.addRow("Evidence description", evidence_desc)
+            plan_form.addRow("Evidence type", evidence_type)
+            plan_form.addRow("Evidence reference", evidence_ref)
+            plan_form.addRow("Verification step", checks)
+            plan_form.addRow("Verification result", check_status)
+            plan_form.addRow("Verified by", verifier)
+            plan_form.addRow("Verification note", result_note)
+            plan_form.addRow("Approving reviewer", approver)
+            plan_form.addRow("Approval note", approval_note)
+            plan_form.addRow("", approve)
+            plan_layout.addLayout(plan_form)
+            plan_layout.addWidget(QLabel(
+                f"Evidence records currently attached: {len(plan.get('evidence', []))}. "
+                "Evidence references are metadata only; source documents remain in your controlled repository."
+            ))
+            plan_buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+            plan_layout.addWidget(plan_buttons)
+
+            def save_plan() -> None:
+                nonlocal store
+                try:
+                    store = update_remediation_plan(
+                        store, finding_id, status=plan_status.currentText(),
+                        owner=owner.text(), action=action.toPlainText(),
+                        rationale=rationale.toPlainText(),
+                    )
+                    if evidence_desc.text().strip() or evidence_type.text().strip():
+                        store = add_remediation_evidence(
+                            store, finding_id, description=evidence_desc.text(),
+                            evidence_type=evidence_type.text(), reference=evidence_ref.text(),
+                            added_by=reviewer_input.text(),
+                        )
+                    if checks.count() and check_status.currentText() != "Pending":
+                        store = record_verification(
+                            store, finding_id, checks.currentData(),
+                            status=check_status.currentText(),
+                            result_note=result_note.toPlainText(),
+                            verified_by=verifier.text(),
+                        )
+                    if approve.isChecked():
+                        store = approve_remediation_plan(
+                            store, finding_id, reviewer=approver.text(),
+                            note=approval_note.toPlainText(),
+                        )
+                    save_resolutions(store, sidecar)
+                except (OSError, ValueError) as exc:
+                    QMessageBox.warning(plan_dialog, "Plan not saved", str(exc))
+                    return
+                QMessageBox.information(
+                    plan_dialog, "Corrective-action plan saved",
+                    "The plan, evidence metadata, verification record and audit events were saved to the external reviewer sidecar. This is internal review evidence, not regulatory acceptance."
+                )
+                plan_dialog.accept()
+
+            plan_buttons.accepted.connect(save_plan)
+            plan_buttons.rejected.connect(plan_dialog.reject)
+            plan_dialog.exec()
 
         def save_selected() -> None:
             nonlocal store
