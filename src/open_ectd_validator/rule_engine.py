@@ -103,6 +103,22 @@ def execute_profile(
     for rule in loaded.rules:
         if rule.status == "implemented_generic":
             handler = registered.get(rule.rule_id)
+        if handler is None and rule.executable_rule is not None:
+            definition = rule.executable_rule
+
+            def handler(ctx: RuleContext, executable=definition) -> list[Finding]:
+                from .regression_lab import evaluate_executable_rule
+                outcome = evaluate_executable_rule(executable, ctx.submission_root)
+                if not outcome["triggered"]:
+                    return []
+                return [Finding(
+                    rule_id=rule.rule_id,
+                    severity=executable.get("severity", "ERROR"),
+                    message=executable.get("message", rule.title),
+                    path=executable["predicate"]["path"],
+                    recommendation=executable.get("recommendation"),
+                    category="Regulatory rule" if rule.regulatory_criterion else "Generic rule",
+                )]
             if handler is not None:
                 try:
                     produced = handler(context)
