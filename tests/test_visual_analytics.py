@@ -60,6 +60,9 @@ def _portfolio_metrics():
             {"application": "NDA 100", "project": "P1", "run": 2,
              "generated_at": "2026-12-02", "total_findings": 1,
              "sequence_counts": [{"sequence": "0002", "count": 1}]},
+            {"application": "NDA 100", "project": "P3", "run": 1,
+             "generated_at": "2026-12-03", "total_findings": 4,
+             "sequence_counts": [{"sequence": "0001", "count": 4}]},
             {"application": "BLA 200", "project": "P2", "run": 1,
              "generated_at": "2026-12-02", "total_findings": 2,
              "sequence_counts": [{"sequence": "0001", "count": 2}]},
@@ -94,7 +97,9 @@ def test_lifecycle_chart_builders_return_qcharts():
     portfolio = _portfolio_metrics()
     assert isinstance(_lifecycle_timeline_chart(portfolio["sequence_lifecycle"]), QChart)
     assert isinstance(_application_comparison_chart(portfolio), QChart)
-    assert len(_lifecycle_timeline_chart(portfolio["sequence_lifecycle"]).series()) == 2
+    assert len(_lifecycle_timeline_chart(portfolio["sequence_lifecycle"]).series()) == 3
+    comparison = _application_comparison_chart(portfolio)
+    assert comparison.series()[0].barSets()[0].at(0) == 5
 
 
 def test_portfolio_lifecycle_tab_filters_by_application_and_state():
