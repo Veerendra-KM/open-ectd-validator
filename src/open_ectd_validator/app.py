@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 from .report import build_report, write_csv_report, write_html_report, write_json_report
 from .dashboard import build_dashboard_metrics, DEFAULT_SCORE_CONFIG
 from .history import load_report_history, save_report_snapshot
+from .portfolio import build_portfolio_metrics, write_portfolio_html
 from .resolution import (
     attach_resolutions, compare_reports, default_store_path,
     load_resolutions, save_resolutions, update_resolution,
@@ -85,6 +86,8 @@ class MainWindow(QMainWindow):
         compare_button.clicked.connect(self.compare_with_previous)
         dashboard_button = QPushButton("Open visual analytics workspace")
         dashboard_button.clicked.connect(self.show_dashboard)
+        portfolio_button = QPushButton("Open multi-submission portfolio dashboard")
+        portfolio_button.clicked.connect(self.show_portfolio_dashboard)
 
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Open eCTD Validator  |  Version 0.4.0 development build"))
@@ -105,6 +108,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(review_button)
         layout.addWidget(compare_button)
         layout.addWidget(dashboard_button)
+        layout.addWidget(portfolio_button)
         layout.addWidget(self.results)
 
         container = QWidget()
@@ -329,6 +333,33 @@ class MainWindow(QMainWindow):
         dialog = VisualAnalyticsDialog(history, store, self)
         dialog.exec()
 
+    def show_portfolio_dashboard(self) -> None:
+        sources, _ = QFileDialog.getOpenFileNames(self, "Select validation JSON reports", "", "JSON reports (*.json)")
+        if not sources:
+            return
+        projects = []
+        for source in sources:
+            try:
+                report = json.loads(Path(source).read_text(encoding="utf-8"))
+                if not isinstance(report, dict) or not isinstance(report.get("findings"), list):
+                    continue
+            except (OSError, ValueError, json.JSONDecodeError):
+                continue
+            root = Path(report.get("submission_root") or source).expanduser()
+            projects.append({"metadata": {"project": root.name, "product": "Unspecified", "application": "Unspecified", "authority": "Unspecified"}, "reports": [report], "resolutions": {"resolutions": {}}})
+        if not projects:
+            QMessageBox.information(self, "No reports", "No readable validation reports were selected.")
+            return
+        metrics = build_portfolio_metrics(projects)
+        destination, _ = QFileDialog.getSaveFileName(self, "Export portfolio dashboard", "ectd-portfolio-intelligence.html", "HTML dashboard (*.html)")
+        if not destination:
+            return
+        try:
+            write_portfolio_html(metrics, destination)
+        except OSError as exc:
+            QMessageBox.critical(self, "Export failed", str(exc))
+            return
+        QMessageBox.information(self, "Portfolio exported", "Saved portfolio dashboard to:\n" + destination)
     def export_report(self, report_format: str) -> None:
         if self.last_report is None:
             QMessageBox.information(
