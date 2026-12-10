@@ -86,3 +86,14 @@ def test_loader_rejects_unknown_source_reference(tmp_path: Path):
     bad.write_text(data.replace("source_ids: [ICH_M4_R4]", "source_ids: [MISSING_SOURCE]", 1))
     with pytest.raises(ValueError, match="Unknown source IDs"):
         load_knowledge_base(bad)
+
+
+def test_fda_lifecycle_rules_have_evidence_module_and_source_traceability():
+    for rule_id in ("FDA-CRIT-1034", "FDA-CRIT-1068",
+                    "FDA-CRIT-1136", "FDA-CRIT-1170"):
+        relationship = get_rule_relationship(rule_id)
+        assert "LEAF" in relationship["term_ids"]
+        assert "M3" in relationship["module_ids"]
+        assert relationship["evidence"]
+        assert relationship["remediation"]
+        assert relationship["source_ids"]
