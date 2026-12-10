@@ -54,7 +54,8 @@ def _canonical_reference(value: str) -> str:
 def _sequence_directories(root: Path) -> list[tuple[str, Path]]:
     return sorted(
         ((path.name, path) for path in root.iterdir()
-         if path.is_dir() and _SEQUENCE.fullmatch(path.name)),
+         if path.is_dir() and not path.is_symlink()
+         and _SEQUENCE.fullmatch(path.name)),
         key=lambda item: int(item[0]),
     )
 
@@ -84,9 +85,10 @@ def build_sequence_history(submission_root: str | Path, *,
 
     for sequence, folder in _sequence_directories(root):
         index_path = folder / "index.xml"
-        summary = {"sequence": sequence, "index_present": index_path.is_file(),
+        index_present = index_path.is_file() and not index_path.is_symlink()
+        summary = {"sequence": sequence, "index_present": index_present,
                    "leaf_count": 0, "operations": {}}
-        if not index_path.is_file():
+        if not index_present:
             issues.append({
                 "code": "SEQUENCE_INDEX_MISSING", "severity": "ERROR",
                 "sequence": sequence, "path": f"{sequence}/index.xml",
