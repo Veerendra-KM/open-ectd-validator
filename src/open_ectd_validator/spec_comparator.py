@@ -372,10 +372,10 @@ def write_comparison_csv(report: dict[str, Any], destination: str | Path) -> Pat
         ])
         for section in report["section_changes"]:
             for hunk in section["hunks"]:
-                writer.writerow([
+                writer.writerow([_safe_csv_cell(value) for value in [
                     section["section"], hunk["change_type"],
                     hunk["old_line_start"], hunk["old_line_end"],
                     hunk["new_line_start"], hunk["new_line_end"],
                     "\n".join(hunk["old_text"]), "\n".join(hunk["new_text"]),
-                ])
+                ]])
     return path
