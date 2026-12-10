@@ -2,7 +2,7 @@ knowledge_base_version: "1.0.0"
 catalogue_status: "initial_curated_release"
 catalogue_scope: >
   This is a curated terminology and traceability catalogue, not a complete
-  regulatory rulebook. FDA criteria 2 through 7, 1034, 1068, 1136, 1170 and 1306 are populated
+  regulatory rulebook. FDA criteria 2 through 7, 1034, 1051, 1068, 1085, 1102, 1136, 1170, 1289 and 1306 are populated
   as criterion records in this curated subset; other FDA criteria remain outside it. Other authority terminology is contextual and must
   not be interpreted as executable validation criteria.
 sources:
@@ -402,6 +402,54 @@ criteria:
     implementation_status: "implemented_independent_precheck"
     implementation_scope: "XPath detects Append, Replace or Delete leaf elements without modified-file; prior-target existence is not verified."
     source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - id: FDA-CRIT-1051
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "1051"
+    title: "Extraneous leaf element path"
+    description: "A path is supplied for a leaf operation that does not require one, for example Delete."
+    validation_group: "File checks"
+    severity: "Medium"
+    effective_date: "2008-03-10"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "XPath detects Delete leaves with href; all exceptions and sequence semantics are not evaluated."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - id: FDA-CRIT-1085
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "1085"
+    title: "Leaf element path length exceeds maximum"
+    description: "A leaf path exceeds the specified maximum of 230 characters."
+    validation_group: "File checks"
+    severity: "Medium"
+    effective_date: "2008-03-10"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "Checks href string length only; does not reproduce internal path expansion."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - id: FDA-CRIT-1102
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "1102"
+    title: "Leaf element path contains invalid characters"
+    description: "The href path contains a restricted character such as backslash, colon, asterisk, question mark, angle bracket, pipe or space."
+    validation_group: "File checks"
+    severity: "Medium"
+    effective_date: "2008-03-10"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "XPath checks the listed character set; does not reproduce every file-system or gateway constraint."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - id: FDA-CRIT-1289
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "1289"
+    title: "Omitted leaf element title"
+    description: "A leaf element has no title."
+    validation_group: "File checks"
+    severity: "Medium"
+    effective_date: "2008-03-10"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "Detects a missing title attribute; does not evaluate title quality or exceptions."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
   - id: FDA-CRIT-1306
     authority: FDA
     standard: "eCTD v3.2.2 / US DTD 3.3"
@@ -481,6 +529,34 @@ rule_relationships:
     module_ids: [M1, M2, M3, M4, M5]
     evidence: "Inspect Append, Replace and Delete leaf operations for a missing modified-file attribute."
     remediation: "Resolve the intended prior leaf and provide the appropriate modified-file reference after checking sequence history."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - rule_id: FDA-CRIT-1051
+    criterion_id: FDA-CRIT-1051
+    term_ids: [ECTD, SEQUENCE, LEAF, LIFECYCLE]
+    module_ids: [M1, M2, M3, M4, M5]
+    evidence: "Inspect Delete leaf elements for href path attributes."
+    remediation: "Remove extraneous path information where the applicable lifecycle operation does not require it."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - rule_id: FDA-CRIT-1085
+    criterion_id: FDA-CRIT-1085
+    term_ids: [ECTD, SEQUENCE, LEAF, BACKBONE]
+    module_ids: [M1, M2, M3, M4, M5]
+    evidence: "Measure each leaf href value in index.xml."
+    remediation: "Shorten file and directory naming while preserving the required submission structure."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - rule_id: FDA-CRIT-1102
+    criterion_id: FDA-CRIT-1102
+    term_ids: [ECTD, SEQUENCE, LEAF, BACKBONE]
+    module_ids: [M1, M2, M3, M4, M5]
+    evidence: "Inspect leaf href values for the restricted character set."
+    remediation: "Rename affected files or folders and update the corresponding relative href."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - rule_id: FDA-CRIT-1289
+    criterion_id: FDA-CRIT-1289
+    term_ids: [ECTD, SEQUENCE, LEAF, DOCUMENT]
+    module_ids: [M1, M2, M3, M4, M5]
+    evidence: "Inspect each leaf element for a title attribute."
+    remediation: "Add a concise, reviewer-meaningful title consistent with the applicable backbone specification."
     source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
   - rule_id: FDA-CRIT-1306
     criterion_id: FDA-CRIT-1306
