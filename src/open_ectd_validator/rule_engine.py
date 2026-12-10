@@ -147,7 +147,7 @@ def execute_profile(
 
     for rule in loaded.rules:
         handler = registered.get(rule.rule_id)
-        mode = "registered_handler"
+        mode = "generic_precheck" if rule.status == "implemented_generic" else "independent_precheck"
         if handler is None and rule.executable_rule is not None:
             handler = _declarative_handler(rule)
             mode = "declarative_profile"
