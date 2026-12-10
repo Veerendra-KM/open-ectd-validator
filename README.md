@@ -449,3 +449,22 @@ The XML text extractor rejects DTD and entity declarations rather than resolving
 
 
 Where a text-extracted identifier exactly matches a curated knowledge-base criterion or rule relationship, the comparison report records that explicit match and its authority/source references. The match is surfaced as traceability evidence only. The **Record confirmed change** action carries the comparison ID, document fingerprints, summary and exact knowledge-base matches into the local Regulatory Change Register, where a reviewer selects the governing source and assesses potential portfolio impact.
+
+
+### Regulatory semantic change classification
+
+The specification comparator now includes an explainable semantic classification layer. It examines each text-difference hunk and reports candidate categories for:
+- Effective/implementation-date wording.
+- Controlled vocabulary, terminology and code-list changes.
+- eCTD lifecycle and Context of Use changes.
+- Modified validation-criterion wording.
+- Newly added normative requirement wording (for example, must, shall or required).
+- Removed normative text, distinguishing explicit withdrawal wording from a passage that was simply removed.
+- Guidance, clarification and illustrative-text changes.
+- Text changes that do not match a configured category.
+
+Each classification includes its text-change type, matched evidence, candidate rule identifiers, method description and a mandatory human-review flag. Categories are deterministic pattern matches with ordered rules. They are not semantic AI, legal interpretation or a finding that a requirement has actually been introduced, changed or withdrawn. In particular, a removed normative passage without explicit withdrawal wording is labelled **removed requirement text**, not a confirmed withdrawal.
+
+The JSON and HTML reports include the classification output; CSV differences include candidate semantic categories. The desktop comparator displays the classifications and carries them into the Regulatory Change Register comparison reference. The register still requires a reviewer to confirm the official source, authority, publication/effective dates, applicability and actions.
+
+The classifier is intentionally conservative and can miss paraphrases, meaning conveyed by tables or diagrams, cross-section context and scanned text. It does not assign regulatory severity, determine applicability to an application, infer implementation deadlines or automatically change validation profiles.
