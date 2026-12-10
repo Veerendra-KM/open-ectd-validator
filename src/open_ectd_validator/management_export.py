@@ -165,7 +165,7 @@ def write_management_csv(metrics, destination):
         writer = csv.writer(stream)
         _safe_writerow(writer, ["section", "dimension_1", "dimension_2", "value", "detail"])
         for key, value in metrics.get("latest", {}).items():
-            writer.writerow(["latest_summary", key, "", value, "Latest validation run"])
+            _safe_writerow(writer, ["latest_summary", key, "", value, "Latest validation run"])
         for status, count in metrics.get("review_status", {}).items():
             writer.writerow(["review_status", status, "", count, "Latest run"])
         for row in metrics.get("sequence_trend", []):
