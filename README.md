@@ -556,7 +556,7 @@ The release path has separate gates:
 4. A separate release reviewer records approval and rationale in the local laboratory.
 5. Only then can the user explicitly apply the approved executable definition to an existing matching rule in the selected YAML profile.
 
-The profile update validates the resulting profile before replacement, creates a timestamped backup beside the profile and records the applied path in the local release record. Reapplying the same release is blocked. New-rule insertion is not enabled in this first release; the controlled updater only updates an existing matching profile rule. A proposed rule with no matching rule ID must go through a separately reviewed profile-authoring change.
+The profile update validates the resulting profile before replacement, creates a timestamped backup beside the profile and records the applied path in the local release record. Reapplying the same release is blocked. New-rule insertion and updates are supported only when the approved Rule Studio draft carries the complete required profile metadata and the rule ID matches the regression specification. The resulting YAML is validated before replacement; a new rule is appended only through this explicit, reviewer-gated release action.
 
 The laboratory history is stored locally at `~/.open-ectd-validator/regression-lab/laboratory.json`, outside submission packages. Historical submission fixtures remain at their original local locations.
 
