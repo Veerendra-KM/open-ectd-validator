@@ -96,7 +96,7 @@ def test_release_requires_clean_report_and_independent_approval(tmp_path):
     ]}
     manifest = generate_fixture_manifest(spec, {"GOOD": "compliant", "BAD": "noncompliant"})
     report = run_regression_suite(manifest=manifest, fixture_root=root, proposed_rule=_rule(),
-                                  draft_record={"draft_id": "RULE-TEST", "version": 1, "author": "Rule Author",
+                                  draft_record={"draft_id": "RULE-TEST", "version": 1, "author": "Rule Author", "rule_id": "FDA-CRIT-0002",
                                                 "draft_status": "Approved", "profile_path": "profile.yaml",
                                                 "profile_id": "TEST", "title": "Updated title",
                                                 "status": "implemented_independent_precheck",
@@ -173,6 +173,7 @@ def test_old_and_proposed_declarative_rules_are_both_executed(tmp_path):
 
 def test_release_can_add_new_rule_with_complete_reviewed_metadata(tmp_path):
     root = _fixtures(tmp_path)
+    (root / "compliant" / "test.xml").write_text("<root/>", encoding="utf-8")
     rule = {
         "rule_id": "NEW-RULE-01", "severity": "WARNING",
         "message": "Missing local test file",
