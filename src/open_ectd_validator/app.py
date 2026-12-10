@@ -90,6 +90,7 @@ class MainWindow(QMainWindow):
         folder = QFileDialog.getExistingDirectory(self, "Select eCTD submission folder")
         if folder:
             self.selected_folder = Path(folder)
+            self.last_report = None
             self.folder_label.setText(str(self.selected_folder))
             self.results.clear()
 
