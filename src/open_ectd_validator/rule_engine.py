@@ -102,7 +102,43 @@ def execute_profile(
 
     for rule in loaded.rules:
         if rule.status == "implemented_generic":
-            if rule.rule_id in generic_rule_ids:
+            handler = registered.get(rule.rule_id)
+            if handler is not None:
+                try:
+                    produced = handler(context)
+                    if produced is None:
+                        executions.append(RuleExecution(
+                            rule.rule_id, rule.title, "skipped_missing_configuration",
+                            "generic_precheck", 0,
+                            "The rule requires local configuration that was not supplied.",
+                        ))
+                        continue
+                    if not isinstance(produced, list) or any(
+                        not isinstance(item, Finding) for item in produced
+                    ):
+                        raise TypeError("Rule handlers must return a list of Finding objects or None.")
+                    findings.extend(_with_provenance(item, loaded, rule) for item in produced)
+                    executions.append(RuleExecution(
+                        rule.rule_id, rule.title, "executed",
+                        "generic_precheck", len(produced),
+                        "Registered generic pre-check executed.",
+                    ))
+                except Exception as exc:
+                    findings.append(Finding(
+                        rule_id="ENGINE-001", severity="WARNING",
+                        message=f"Rule handler {rule.rule_id} could not complete: {exc}",
+                        path=".",
+                        recommendation="Review the local profile configuration; do not interpret this rule as passed.",
+                        category="Rule engine",
+                        source="Open eCTD Validator rule engine",
+                        technical_detail=f"{type(exc).__name__}: {exc}",
+                    ))
+                    executions.append(RuleExecution(
+                        rule.rule_id, rule.title, "failed",
+                        "generic_precheck", 1,
+                        f"Handler failed: {type(exc).__name__}: {exc}",
+                    ))
+            elif rule.rule_id in generic_rule_ids:
                 executions.append(RuleExecution(
                     rule.rule_id, rule.title, "executed",
                     "generic_pipeline", 0,
