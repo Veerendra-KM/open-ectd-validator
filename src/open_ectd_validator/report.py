@@ -113,6 +113,8 @@ def render_html_report(report: dict) -> str:
             "<tr>"
             f'<td><span class="severity severity-{severity.lower()}">{severity}</span></td>'
             f"<td>{_cell(item.get('rule_id'))}</td>"
+            f"<td>{_cell(item.get('category'))}</td>"
+            f"<td>{_cell(item.get('source'))}</td>"
             f"<td>{_cell(item.get('path'))}</td>"
             f"<td>{_cell(item.get('line'))}</td>"
             f"<td>{_cell(item.get('column'))}</td>"
@@ -122,7 +124,7 @@ def render_html_report(report: dict) -> str:
             "</tr>"
         )
     table_rows = "\n".join(rows) or (
-        '<tr><td colspan="8">No findings were produced by the selected checks.</td></tr>'
+        '<tr><td colspan="10">No findings were produced by the selected checks.</td></tr>'
     )
     rules = "".join(
         f"<li><code>{_cell(item['rule_id'])}</code>: {int(item['count'])}</li>"
@@ -173,7 +175,7 @@ code {{ overflow-wrap: anywhere; }}
 <ul>{rules}</ul>
 <h2>Detailed findings</h2>
 <table>
-<thead><tr><th>Severity</th><th>Rule ID</th><th>File / path</th><th>Line</th><th>Column</th><th>Finding</th><th>Recommended action</th><th>Technical detail</th></tr></thead>
+<thead><tr><th>Severity</th><th>Rule ID</th><th>Category</th><th>Source</th><th>File / path</th><th>Line</th><th>Column</th><th>Finding</th><th>Recommended action</th><th>Technical detail</th></tr></thead>
 <tbody>{table_rows}</tbody>
 </table>
 </body>
