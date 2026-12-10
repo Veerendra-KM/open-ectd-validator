@@ -144,3 +144,32 @@ def test_different_locations_are_not_grouped_as_duplicates():
     analysis = analyze_findings([first, second])
     assert len(analysis["findings"]) == 2
     assert analysis["duplicate_groups"] == []
+
+
+
+def test_html_report_includes_profile_execution_coverage(tmp_path):
+    report = build_report(sample_findings(), tmp_path)
+    report["profile_execution"] = {
+        "profile_path": "profiles/fda_ectd_3_2_2.yaml",
+        "summary": {"executed": 2, "skipped_not_implemented": 4},
+        "rules": [{
+            "rule_id": "FDA-CRIT-0002",
+            "title": "Missing us-regional.xml",
+            "status": "executed",
+            "execution_mode": "independent_precheck",
+            "finding_count": 1,
+            "detail": "Independent pre-check executed.",
+        }, {
+            "rule_id": "FDA-VAL-001",
+            "title": "FDA validation catalogue",
+            "status": "skipped_not_implemented",
+            "execution_mode": "none",
+            "finding_count": 0,
+            "detail": "No validation result is claimed.",
+        }],
+    }
+    rendered = render_html_report(report)
+    assert "Regulatory profile execution" in rendered
+    assert "FDA-CRIT-0002" in rendered
+    assert "skipped_not_implemented" in rendered
+    assert "profiles/fda_ectd_3_2_2.yaml" in rendered
