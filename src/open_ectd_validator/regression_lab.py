@@ -246,6 +246,10 @@ def run_regression_suite(*, manifest: dict[str, Any], fixture_root: str | Path,
         "draft_approval": deepcopy((draft_record or {}).get("approval")),
         "profile_path": (draft_record or {}).get("profile_path"),
         "profile_id": (draft_record or {}).get("profile_id"),
+        "profile_rule_patch": ({key: deepcopy(draft_record[key]) for key in
+            ("title", "status", "regulatory_criterion", "description", "source_ids")
+            if key in draft_record} if draft_record else None),
+        "proposed_sources": deepcopy((draft_record or {}).get("proposed_sources", {})),
         "baseline_mode": "declarative_rule" if old_rule else "historical_observations",
         "fixture_count": len(results), "counts": counts,
         "false_positive_count": counts["FALSE_POSITIVE"],
@@ -351,10 +355,15 @@ def apply_approved_profile_patch(laboratory: dict[str, Any], release_id: str,
     if report.get("profile_id") and raw.get("profile_id") != report["profile_id"]:
         raise ValueError("Release target profile ID does not match the approved draft.")
     rule_id = report["rule_id"]
+    for source_id, source in (report.get("proposed_sources") or {}).items():
+        if source_id in raw.get("sources", {}) and raw["sources"][source_id] != source:
+            raise ValueError(f"Proposed source ID {source_id} conflicts with the selected profile.")
+        raw.setdefault("sources", {})[source_id] = deepcopy(source)
     matches = [item for item in raw["rules"] if item.get("rule_id") == rule_id]
     if len(matches) > 1:
         raise ValueError("Target profile contains duplicate rule IDs.")
     if matches:
+        matches[0].update(deepcopy(report.get("profile_rule_patch") or {}))
         matches[0]["executable_rule"] = deepcopy(rule)
     else:
         raise ValueError("New rule release requires an explicitly reviewed profile metadata patch; implicit rule creation is blocked.")
