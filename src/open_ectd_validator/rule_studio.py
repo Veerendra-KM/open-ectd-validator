@@ -92,6 +92,12 @@ def validate_rule_draft(draft: dict[str, Any], profile_directory: str | Path | N
         errors.append(f"Unsupported rule status: {draft['status']}.")
     if draft["severity"] not in SEVERITIES:
         errors.append("Severity must be ERROR, WARNING or INFO.")
+    executable_rule = draft.get("executable_rule")
+    if executable_rule is not None:
+        from .regression_lab import validate_executable_rule
+        errors.extend(validate_executable_rule(executable_rule))
+        if isinstance(executable_rule, dict) and executable_rule.get("rule_id", draft["rule_id"]) != draft["rule_id"]:
+            errors.append("Executable rule ID must match the draft rule ID.")
     if not isinstance(draft["regulatory_criterion"], bool):
         errors.append("regulatory_criterion must be a boolean.")
     if not isinstance(draft["source_ids"], list) or not draft["source_ids"] or any(
