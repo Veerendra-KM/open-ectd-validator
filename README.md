@@ -501,3 +501,63 @@ Capabilities:
 - Export an approved YAML profile patch with the rule metadata, source additions, regression specification and approval record.
 
 **Release boundary:** approval does not deploy, activate, or modify a validation profile. Exported patches are review artifacts for a separate controlled release process. Severity, applicability and regulatory interpretation remain subject to source verification and human review. A manually recorded passing run is evidence entered by a user, not an independently verified execution by this application.
+
+
+## Automated Rule Regression Laboratory
+
+The Rule Change Development Studio now includes an **Automated Rule Regression Laboratory** for executable, local regression testing of proposed rules. Open a saved rule draft, define its declarative predicate, then choose **Open regression laboratory**.
+
+### Executable rule model
+
+The first laboratory release deliberately supports a small allow-listed predicate language rather than executing Python, shell commands, plug-ins or expressions from YAML:
+
+- `path_exists`: trigger when a relative file or directory exists.
+- `path_missing`: trigger when a relative file or directory is absent.
+- `file_count_gt`: trigger when the number of files at a relative path exceeds a configured non-negative integer.
+- `file_count_eq`: trigger when the number of files at a relative path equals a configured non-negative integer.
+
+A rule definition includes a rule ID, severity, finding message, optional recommendation and one predicate. Paths must be relative and cannot traverse outside the selected submission fixture. XML XPath, arbitrary expressions, network calls and user-supplied code are not supported in this first release. These predicates are a controlled execution substrate, not a complete regulatory rule language.
+
+Example:
+
+```json
+{
+  "rule_id": "FDA-CRIT-0002",
+  "severity": "ERROR",
+  "message": "Missing US regional backbone",
+  "recommendation": "Include the applicable us-regional.xml backbone.",
+  "predicate": {
+    "operator": "path_missing",
+    "path": "us-regional.xml"
+  }
+}
+```
+
+### Fixture generation and execution
+
+The laboratory converts the saved regression specification into a fixture manifest. Each case must be assigned a local fixture directory and expected result (Pass, Fail or Not applicable). Historical finding IDs can be entered for the baseline comparison. The fixture tree is read locally and is not copied into the laboratory store.
+
+For every fixture, the report records:
+- SHA-256 fingerprint of the fixture files and relative paths.
+- Expected outcome and imported historical baseline observation.
+- Proposed-rule outcome and whether it changed from the baseline.
+- True positives, false positives, true negatives, false negatives and not-applicable cases.
+- Unexpected outcome count and a release-candidate indicator.
+
+When an old executable predicate is available, it can be compared directly. Otherwise, the baseline is explicitly labelled **historical observations** and uses the finding IDs supplied in the fixture manifest. This is not a full historical replay of the entire validator. The report includes fixture-level evidence and can be exported as self-contained HTML.
+
+### Release controls and profile update
+
+The release path has separate gates:
+
+1. The exact rule draft version receives independent approval in the Rule Change Development Studio.
+2. The exact saved executable definition is run against the fixture manifest.
+3. The latest regression report must contain zero false positives, zero false negatives and zero other unexpected outcomes.
+4. A separate release reviewer records approval and rationale in the local laboratory.
+5. Only then can the user explicitly apply the approved executable definition to an existing matching rule in the selected YAML profile.
+
+The profile update validates the resulting profile before replacement, creates a timestamped backup beside the profile and records the applied path in the local release record. Reapplying the same release is blocked. New-rule insertion is not enabled in this first release; the controlled updater only updates an existing matching profile rule. A proposed rule with no matching rule ID must go through a separately reviewed profile-authoring change.
+
+The laboratory history is stored locally at `~/.open-ectd-validator/regression-lab/laboratory.json`, outside submission packages. Historical submission fixtures remain at their original local locations.
+
+**Evidence limitations:** expected outcomes and historical finding IDs are supplied by the user and are not independently verified ground truth. A clean run proves only that the configured predicate matched the labelled fixtures. It does not prove regulatory applicability, complete submission correctness, authority acceptance or absence of defects in untested scenarios. Reviewers should use representative, version-matched, access-controlled fixtures and retain the original validation reports. The laboratory is not a substitute for the full software test suite or a validated release process.
