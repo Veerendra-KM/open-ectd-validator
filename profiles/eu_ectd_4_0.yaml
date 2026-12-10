@@ -1,0 +1,60 @@
+profile_id: EU-ECTD-4.0
+name: European Union eCTD v4.0 with EU Regional Implementation
+authority: European Commission, European Medicines Agency and EU National Competent Authorities
+ectd_version: "4.0"
+module_1_version: "EU eCTD v4.0 Implementation Guide draft v1.3 (2026-12)"
+description: >
+  Reference catalogue for the EU eCTD v4.0 rollout. The December 2026
+  EU Implementation Guide v1.3 is identified as a draft, while the
+  validation criteria v1.1 is listed as final. The current EU v4.0
+  implementation focus is centrally authorised products and single
+  submissions. This profile does not imply that v4.0 is mandatory for
+  all EU procedures or that any EU v4.0 criteria are implemented.
+
+sources:
+  eu_v4_guide:
+    title: EU eCTD v4.0 Implementation Guide
+    version: "draft v1.3 (December 2026)"
+    url: https://esubmission.ema.europa.eu/eCTD%20NMV/eCTD.html
+  eu_v4_cv:
+    title: EU eCTD v4.0 Controlled Vocabularies
+    version: "Version 4 (December 2026)"
+    url: https://esubmission.ema.europa.eu/eCTD%20NMV/eCTD.html
+  eu_v4_validation:
+    title: EU eCTD v4.0 Validation Criteria
+    version: "1.1 final (March 2026)"
+    url: https://esubmission.ema.europa.eu/eCTD%20NMV/eCTD.html
+  ich_v4:
+    title: ICH eCTD v4.0 Implementation Guide Package
+    version: "1.7 (endorsed June 2026)"
+    url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v4-0/
+
+rules:
+  - rule_id: EU-ECTD4-MSG-001
+    title: ICH v4.0 message and schema validation
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Implement the ICH v4.0 message model and schema validation using
+      the official schema package. Preserve its full schema directory
+      structure. Not implemented.
+    source_ids: [ich_v4, eu_v4_guide]
+  - rule_id: EU-ECTD4-REG-001
+    title: EU regional v4.0 metadata and controlled vocabulary
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Implement EU-specific v4.0 metadata and controlled-vocabulary
+      requirements from the applicable EU guide and CV package. The
+      current guide v1.3 is marked draft; recheck publication status
+      before relying on its requirements.
+    source_ids: [eu_v4_guide, eu_v4_cv]
+  - rule_id: EU-ECTD4-VAL-001
+    title: EU eCTD v4.0 validation criteria
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Map the final EU v4.0 validation criteria v1.1 into individually
+      testable rules, preserving applicability by procedure and submission
+      type. No criterion is currently implemented.
+    source_ids: [eu_v4_validation, eu_v4_guide]
