@@ -198,12 +198,12 @@ def test_eu_dtd_validation_passes_with_local_companion_module(tmp_path: Path) ->
     dtd_dir = tmp_path / "dtd"
     dtd_dir.mkdir()
     (dtd_dir / "eu-envelope.mod").write_text(
-        "<!ELEMENT eu-backbone (m1-eu)>\\n<!ELEMENT m1-eu EMPTY>\\n",
+        "<!ELEMENT eu-backbone (m1-eu)>\n<!ELEMENT m1-eu EMPTY>\n",
         encoding="utf-8",
     )
     dtd = dtd_dir / "eu-regional.dtd"
     dtd.write_text(
-        '<!ENTITY % envelope SYSTEM "eu-envelope.mod">\\n%envelope;\\n',
+        '<!ENTITY % envelope SYSTEM "eu-envelope.mod">\n%envelope;\n',
         encoding="utf-8",
     )
     findings = validate_submission(
@@ -218,7 +218,7 @@ def test_eu_dtd_validation_reports_invalid_regional_xml(tmp_path: Path) -> None:
     (sequence / "eu-regional.xml").write_text("<eu-backbone><wrong/></eu-backbone>", encoding="utf-8")
     dtd = tmp_path / "eu-regional.dtd"
     dtd.write_text(
-        "<!ELEMENT eu-backbone (m1-eu)>\\n<!ELEMENT m1-eu EMPTY>\\n",
+        "<!ELEMENT eu-backbone (m1-eu)>\n<!ELEMENT m1-eu EMPTY>\n",
         encoding="utf-8",
     )
     findings = validate_submission(
