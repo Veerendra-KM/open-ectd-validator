@@ -45,15 +45,13 @@ def test_v322_operations_are_not_assumed_for_v40():
 
 def test_fda_criterion_catalogue_is_explicitly_partial_and_versioned():
     data = load_knowledge_base()
-    assert "FDA criteria 2 through 7 and 1306" in data["catalogue_scope"]
+    assert "FDA criteria 2 through 7, 1034, 1068, 1136, 1170 and 1306" in data["catalogue_scope"]
     criterion = get_criterion("1306")
     assert criterion["severity"] == "High"
     assert criterion["effective_date"] == "2022-03-01"
     assert criterion["implementation_status"] == "implemented_independent_precheck"
     assert get_criterion("4")["implementation_status"] == "implemented_independent_precheck"
     assert get_criterion("5")["implementation_status"] == "not_implemented"
-    assert get_criterion("1034")["implementation_status"] == "implemented_independent_precheck"
-    assert get_criterion("1170")["severity"] == "Medium"
     assert get_criterion("1034")["implementation_status"] == "implemented_independent_precheck"
     assert get_criterion("1170")["severity"] == "Medium"
     assert get_criterion("9999") is None
