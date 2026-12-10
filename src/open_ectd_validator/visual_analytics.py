@@ -282,6 +282,7 @@ class VisualAnalyticsDialog(QDialog):
         self._build_exports()
         if self.portfolio_metrics is not None:
             self._build_lifecycle_workspace()
+            self._build_remediation_workspace()
 
         close = QDialogButtonBox(QDialogButtonBox.Close)
         close.rejected.connect(self.reject)
@@ -547,6 +548,77 @@ class VisualAnalyticsDialog(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setWidget(page)
         self.tabs.addTab(scroll, "Application lifecycle")
+
+    def _build_remediation_workspace(self):
+        """Compare remediation plan progress with later imported validation snapshots."""
+        portfolio = self.portfolio_metrics or {}
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(QLabel(
+            "A plan is compared with reports generated after its creation date. "
+            "Absence from a later report means only 'not reproduced' in that snapshot."
+        ))
+        summary = portfolio.get("remediation_effectiveness", {})
+        layout.addWidget(QLabel(
+            f"Plans: {summary.get('plans', 0)}  |  Approved: {summary.get('approved', 0)}  |  "
+            f"Verified: {summary.get('verified', 0)}  |  Reproduced after action: "
+            f"{summary.get('reproduced_after_action', 0)}  |  Not reproduced: "
+            f"{summary.get('not_reproduced_after_action', 0)}  |  Awaiting snapshot: "
+            f"{summary.get('awaiting_post_action_snapshot', 0)}"
+        ))
+        application_filter = QComboBox()
+        application_filter.addItem("All applications")
+        application_filter.addItems(sorted({
+            row.get("application") or "Unspecified"
+            for row in portfolio.get("remediation_plans", [])
+        }))
+        layout.addWidget(QLabel("Filter remediation plans by application"))
+        layout.addWidget(application_filter)
+        columns = [
+            ("project", "Project"), ("application", "Application"),
+            ("authority", "Authority"), ("rule_id", "Rule"),
+            ("plan_status", "Plan status"), ("owner", "Owner"),
+            ("evidence_count", "Evidence"), ("verification_passed", "Checks passed"),
+            ("verification_total", "Checks total"), ("approved", "Approved"),
+            ("outcome", "Later validation outcome"),
+            ("latest_post_action_snapshot", "Latest post-action snapshot"),
+        ]
+        table = QTableWidget(0, len(columns))
+        table.setHorizontalHeaderLabels([label for _, label in columns])
+        table.setSortingEnabled(True)
+        self.remediation_table = table
+        layout.addWidget(table)
+
+        def refresh():
+            selected = application_filter.currentText()
+            rows = [
+                item for item in portfolio.get("remediation_plans", [])
+                if selected == "All applications"
+                or (item.get("application") or "Unspecified") == selected
+            ]
+            table.setSortingEnabled(False)
+            table.setRowCount(len(rows))
+            for row_index, item in enumerate(rows):
+                for column_index, (key, _label) in enumerate(columns):
+                    value = item.get(key, "")
+                    if key == "approved":
+                        value = "Yes" if value else "No"
+                    elif value is None:
+                        value = "Not available"
+                    table.setItem(row_index, column_index, QTableWidgetItem(str(value)))
+            table.setSortingEnabled(True)
+            table.resizeColumnsToContents()
+
+        application_filter.currentTextChanged.connect(lambda _value: refresh())
+        refresh()
+        layout.addWidget(QLabel(
+            portfolio.get("remediation_interpretation", "")
+            + " This view is operational intelligence, not a regulatory compliance or acceptance score."
+        ))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(page)
+        self.tabs.addTab(scroll, "Remediation effectiveness")
 
     def _show_lifecycle_detail(self, row, _column):
         lifecycle_id_item = self.lifecycle_table.item(row, self.lifecycle_table.columnCount() - 1)
