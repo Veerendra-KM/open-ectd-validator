@@ -1,0 +1,176 @@
+"""Human-readable and machine-readable validation report generation."""
+
+import csv
+import html
+import json
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterable
+
+from .models import Finding
+
+SEVERITY_ORDER = {"ERROR": 0, "WARNING": 1, "INFO": 2}
+REPORT_DISCLAIMER = (
+    "This report describes only the checks implemented and selected for this run. "
+    "It is not confirmation of complete eCTD or regulatory compliance."
+)
+CSV_FIELDS = (
+    "severity", "rule_id", "category", "path", "line", "column",
+    "message", "recommendation", "source", "technical_detail",
+)
+
+
+def build_report(
+    findings: Iterable[Finding],
+    submission_root: str | Path,
+    *,
+    application_version: str = "0.4.0",
+    generated_at: datetime | None = None,
+) -> dict:
+    """Build a stable report document from findings and run metadata."""
+    root = Path(submission_root).expanduser().resolve()
+    items = sorted(
+        findings,
+        key=lambda item: (
+            SEVERITY_ORDER.get(item.severity, 9),
+            item.path or "",
+            item.line or 0,
+            item.rule_id,
+        ),
+    )
+    severity_counts = Counter(item.severity for item in items)
+    rule_counts = Counter(item.rule_id for item in items)
+    timestamp = generated_at or datetime.now(timezone.utc)
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+
+    return {
+        "report_version": "1.0",
+        "application": "Open eCTD Validator",
+        "application_version": application_version,
+        "generated_at": timestamp.astimezone(timezone.utc).isoformat(),
+        "submission_root": str(root),
+        "summary": {
+            "total_findings": len(items),
+            "errors": severity_counts.get("ERROR", 0),
+            "warnings": severity_counts.get("WARNING", 0),
+            "information": severity_counts.get("INFO", 0),
+            "unique_rules_triggered": len(rule_counts),
+            "result": "FINDINGS_REPORTED" if items else "NO_FINDINGS_FROM_SELECTED_CHECKS",
+        },
+        "rule_summary": [
+            {"rule_id": rule_id, "count": count}
+            for rule_id, count in sorted(rule_counts.items())
+        ],
+        "disclaimer": REPORT_DISCLAIMER,
+        "findings": [item.to_dict() for item in items],
+    }
+
+
+def write_json_report(report: dict, destination: str | Path) -> Path:
+    path = Path(destination)
+    path.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def write_csv_report(report: dict, destination: str | Path) -> Path:
+    path = Path(destination)
+    with path.open("w", newline="", encoding="utf-8-sig") as stream:
+        writer = csv.DictWriter(stream, fieldnames=CSV_FIELDS, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(report.get("findings", []))
+    return path
+
+
+def _cell(value: object) -> str:
+    if value is None or value == "":
+        return "Not provided"
+    return html.escape(str(value))
+
+
+def render_html_report(report: dict) -> str:
+    """Render a self-contained HTML report with no external resources."""
+    summary = report["summary"]
+    rows = []
+    for item in report.get("findings", []):
+        severity = _cell(item.get("severity"))
+        rows.append(
+            "<tr>"
+            f'<td><span class="severity severity-{severity.lower()}">{severity}</span></td>'
+            f"<td>{_cell(item.get('rule_id'))}</td>"
+            f"<td>{_cell(item.get('path'))}</td>"
+            f"<td>{_cell(item.get('line'))}</td>"
+            f"<td>{_cell(item.get('column'))}</td>"
+            f"<td>{_cell(item.get('message'))}</td>"
+            f"<td>{_cell(item.get('recommendation'))}</td>"
+            f"<td>{_cell(item.get('technical_detail'))}</td>"
+            "</tr>"
+        )
+    table_rows = "\n".join(rows) or (
+        '<tr><td colspan="8">No findings were produced by the selected checks.</td></tr>'
+    )
+    rules = "".join(
+        f"<li><code>{_cell(item['rule_id'])}</code>: {int(item['count'])}</li>"
+        for item in report.get("rule_summary", [])
+    ) or "<li>No rule findings.</li>"
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open eCTD Validator report</title>
+<style>
+:root {{ color-scheme: light; font-family: Arial, Helvetica, sans-serif; }}
+body {{ margin: 2rem auto; padding: 0 1.25rem; max-width: 1440px; color: #172033; }}
+h1 {{ margin-bottom: .25rem; }}
+.muted {{ color: #526078; }}
+.summary {{ display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0; }}
+.metric {{ border: 1px solid #d8deea; border-radius: 8px; padding: .8rem 1rem; min-width: 120px; }}
+.metric strong {{ display: block; font-size: 1.5rem; }}
+.notice {{ background: #f4f6fa; border-left: 4px solid #718096; padding: .8rem 1rem; }}
+table {{ width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: .9rem; }}
+th, td {{ text-align: left; vertical-align: top; border-bottom: 1px solid #d8deea; padding: .65rem; }}
+th {{ background: #f4f6fa; position: sticky; top: 0; }}
+.severity {{ font-weight: 700; }}
+.severity-error {{ color: #a61b1b; }}
+.severity-warning {{ color: #8a5700; }}
+.severity-info {{ color: #285a91; }}
+code {{ overflow-wrap: anywhere; }}
+@media print {{ body {{ margin: 0; max-width: none; }} th {{ position: static; }} }}
+</style>
+</head>
+<body>
+<h1>Open eCTD Validator</h1>
+<p class="muted">Validation and inspection report</p>
+<p><strong>Submission folder:</strong> <code>{_cell(report.get('submission_root'))}</code></p>
+<p><strong>Generated (UTC):</strong> {_cell(report.get('generated_at'))}</p>
+<p><strong>Application version:</strong> {_cell(report.get('application_version'))}</p>
+<div class="summary">
+<div class="metric"><strong>{int(summary.get('total_findings', 0))}</strong>Total findings</div>
+<div class="metric"><strong>{int(summary.get('errors', 0))}</strong>Errors</div>
+<div class="metric"><strong>{int(summary.get('warnings', 0))}</strong>Warnings</div>
+<div class="metric"><strong>{int(summary.get('information', 0))}</strong>Informational</div>
+<div class="metric"><strong>{int(summary.get('unique_rules_triggered', 0))}</strong>Rules triggered</div>
+</div>
+<p class="notice">{_cell(report.get('disclaimer', REPORT_DISCLAIMER))}</p>
+<h2>Rule summary</h2>
+<ul>{rules}</ul>
+<h2>Detailed findings</h2>
+<table>
+<thead><tr><th>Severity</th><th>Rule ID</th><th>File / path</th><th>Line</th><th>Column</th><th>Finding</th><th>Recommended action</th><th>Technical detail</th></tr></thead>
+<tbody>{table_rows}</tbody>
+</table>
+</body>
+</html>
+"""
+
+
+def write_html_report(report: dict, destination: str | Path) -> Path:
+    path = Path(destination)
+    path.write_text(render_html_report(report), encoding="utf-8")
+    return path
