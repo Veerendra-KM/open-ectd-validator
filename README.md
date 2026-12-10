@@ -398,3 +398,16 @@ A plan records:
 Approval is gated: at least one evidence record and a passing result for every verification step are required. A plan with no verification steps cannot be approved. Plan creation, edits, evidence additions, verification and approval append events to the existing reviewer audit trail. The validator finding remains unchanged and validation results are not overwritten by reviewer decisions.
 
 The plan status **Verified** means the configured internal verification workflow was completed. It does not mean that an authority accepted the correction, that the submission is compliant, or that the original finding was necessarily cleared in a new validation run. Re-run the relevant checks and compare report snapshots to assess whether the finding is reproduced. Evidence references should point to controlled records in the organization's approved document repository; this release does not yet manage evidence-file attachments, electronic signatures, or tamper-proof audit storage.
+
+
+### Remediation effectiveness dashboard
+
+The portfolio workspace includes a **Remediation effectiveness** tab. It compares each imported corrective-action plan with validation report snapshots generated before and after the plan creation timestamp. The view reports plan status, owner, evidence-record count, verification pass/total, internal approval and the latest post-action validation outcome. It can be filtered by application and is available alongside application lifecycle analytics.
+
+Outcome categories are deliberately evidence-based:
+- **Reproduced after action:** the finding ID remains in the latest imported post-action report.
+- **Not reproduced after action:** the finding appeared in a pre-action report and is absent from the latest imported post-action report.
+- **Awaiting post-action snapshot:** no later imported report is available.
+- **No baseline finding:** the finding was not observed in the available pre-action snapshots.
+
+These categories describe snapshot observations only. They do not prove that a corrective action caused the finding to disappear, establish that all related issues are resolved, or indicate regulatory acceptance. Comparisons use stable finding IDs and require snapshots and reviewer sidecars to be imported into the local portfolio registry. The dashboard also appears in the standalone portfolio HTML export.
