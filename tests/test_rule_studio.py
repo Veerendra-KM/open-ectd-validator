@@ -99,7 +99,7 @@ def test_approved_draft_is_locked_and_can_be_forked():
     submit_rule_for_review(store, item["draft_id"], "Author")
     decide_rule_review(store, item["draft_id"], decision="Approved",
                        reviewer="Reviewer", note="Approved")
-    with pytest.raises(ValueError, match="only reviewer-approved"):
+    with pytest.raises(ValueError, match="locked"):
         update_rule_draft(store, item["draft_id"], {"title": "Change"}, "Author")
     fork = fork_rule_draft(store, item["draft_id"], "New Author")
     assert fork["draft_status"] == "Draft"
