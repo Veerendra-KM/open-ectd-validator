@@ -380,6 +380,7 @@ SHA-256: <code>{escape(new_doc['sha256'])}</code></p>
 <div class="metrics">{metric_html}</div>
 <h2>Changed sections and text hunks</h2>{''.join(sections) or '<p>No textual differences detected.</p>'}
 <h2>Candidate identifiers and dates</h2><pre>{escape(json.dumps(report['summary'], indent=2, ensure_ascii=False))}</pre>
+<h2>Exact knowledge-base matches</h2><pre>{escape(json.dumps(report.get('knowledge_base_traceability', []), indent=2, ensure_ascii=False))}</pre>
 <div class="warning"><b>Human review required.</b> Textual changes, candidate identifiers and dates are not a determination of regulatory impact, applicability or compliance.</div>
 <h2>Limitations</h2><ul>{''.join(f'<li>{escape(item)}</li>' for item in report['limitations'])}</ul>
 </body></html>"""
