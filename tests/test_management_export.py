@@ -75,3 +75,12 @@ def test_management_html_writer_creates_standalone_file(tmp_path):
     write_management_html(sample_metrics(), destination)
     assert destination.exists()
     assert "Management Dashboard" in destination.read_text(encoding="utf-8")
+
+
+def test_management_csv_neutralizes_spreadsheet_formulas(tmp_path):
+    metrics = sample_metrics()
+    metrics["reviewer_performance"][0]["reviewer"] = "=HYPERLINK(\"https://example.invalid\")"
+    destination = tmp_path / "safe.csv"
+    write_management_csv(metrics, destination)
+    data = destination.read_text(encoding="utf-8-sig")
+    assert "'=HYPERLINK" in data
