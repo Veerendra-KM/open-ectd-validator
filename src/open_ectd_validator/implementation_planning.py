@@ -59,10 +59,10 @@ def build_implementation_plan(
             if mapping is None:
                 continue
             task_kind, title = mapping
-            linked_rules = [value for value in rule_ids if value in rules_by_id]
-            # Keep an unlinked assessment task when a candidate criterion is not
-            # in the curated impact map. Never invent a profile or rule target.
-            targets = linked_rules or (rule_ids if rule_ids else [""])
+            # Preserve every candidate ID, even when the curated impact map
+            # cannot link it to a profile. Unmatched targets remain explicitly
+            # unlinked and receive no inferred source attribution.
+            targets = rule_ids if rule_ids else [""]
             for rule_id in targets:
                 linked_records = rules_by_id.get(rule_id, [])
                 profiles = sorted({
