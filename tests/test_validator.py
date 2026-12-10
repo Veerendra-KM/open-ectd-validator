@@ -306,9 +306,10 @@ def test_selected_v4_profile_does_not_apply_v3_sequence_and_leaf_checks(tmp_path
     (tmp_path / "0000").mkdir()
     execution_log = []
     findings = validate_submission(
-        tmp_path, profile_path=profile, execution_log=execution_log
+        tmp_path, profile_path=profile, execution_log=execution_log,
+        include_fda_criterion_2=True, include_eu_m1_precheck=True,
     )
-    assert not [item for item in findings if item.rule_id.startswith(("SEQ-", "MD5-", "REF-"))]
+    assert not [item for item in findings if item.rule_id.startswith(("SEQ-", "MD5-", "REF-", "FDA-CRIT-", "EU-M1-"))]
     assert all(
         item["status"] == "skipped_not_implemented"
         for item in execution_log
