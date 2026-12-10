@@ -367,3 +367,18 @@ The desktop application includes an offline **Regulatory Knowledge Explorer**, o
 Select any row to inspect its complete catalogue record. **Open selected source** launches the first linked specification or authority resource in the system browser. Search filters all six views at once. The catalogue is loaded locally from the packaged YAML file; the explorer does not require a network connection to browse it. Opening a source URL requires an internet connection.
 
 The explorer is a reference and navigation aid, not a regulatory decision engine. Its FDA criteria catalogue currently contains only the explicitly curated criterion records described above. Authority terminology is contextual and must not be interpreted as a complete regional glossary or as executable validation requirements.
+
+
+### Finding-to-knowledge drill-down
+
+After a validation run, select an entry in **Finding knowledge drill-down** and choose **Explain selected finding**. The explorer opens a finding-specific context view containing:
+
+- The original finding identity, severity, message, path and recommendation.
+- Curated authority, standard, criterion ID/title and regulatory severity when an explicit mapping exists.
+- Related CTD modules and terminology from the rule relationship catalogue.
+- Evidence description, remediation guidance and source specification metadata.
+- A source selector that opens the linked authority specification in the system browser.
+
+Mappings are intentionally conservative. For example, FDA criterion 1306 resolves to its criterion record, M1–M5 scope, leaf/document terminology and FDA source. A generic `REF-001` finding receives generic classification only; the application does not invent an FDA, EMA or other authority criterion for it. If a rule has no curated relationship, the context view says so.
+
+This is a traceability and explanation feature, not an automated interpretation of the full submission or a regulatory decision. The source specification remains authoritative, and the user must confirm that its version applies to the submission date and regulatory pathway.
