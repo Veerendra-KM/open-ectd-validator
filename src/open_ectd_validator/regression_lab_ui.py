@@ -121,7 +121,7 @@ class RegressionLaboratoryDialog(QDialog):
                 raise ValueError("Select a historical fixture root.")
             report = run_regression_suite(
                 manifest=manifest, fixture_root=self.fixture_root.text().strip(),
-                proposed_rule=rule,
+                proposed_rule=rule, draft_record=self.draft,
             )
             store_regression_run(self.laboratory, report)
             save_laboratory(self.laboratory, self.laboratory_path)
