@@ -485,3 +485,19 @@ The **Manage proposed rule implementation plan** workspace supports:
 - Preserving task history, previous/new status values, reviewer and regression references in the local change register.
 
 **Activation is deliberately not implemented.** This workflow does not edit YAML profiles, alter the executable rule registry, change rule severity, or deploy code. Regression results are manually recorded evidence references; the application does not run a test suite from this workspace. A passing recorded test is not proof of regulatory correctness. Rule changes must still be developed, independently reviewed, tested in the normal software workflow and released through a controlled code change. An empty task plan can occur when no configured semantic category was detected; this is not evidence that the specification has no impact.
+
+## Regulatory Rule Change Development Studio
+
+The desktop **Regulatory Rule Change Development Studio** provides a controlled workspace for authoring proposed rule metadata without editing the active `profiles/*.yaml` files. Drafts are stored locally at `~/.open-ectd-validator/rule-studio/studio.json` (beneath the current user's home directory on Windows).
+
+Capabilities:
+
+- Create a proposed rule against an existing authority/profile/version, including rule ID, description, proposed coverage status, severity, criterion flag, source references and rationale.
+- Validate the draft with safe YAML parsing and profile-aware checks. Source IDs must resolve to the selected profile or to a complete, explicitly supplied proposed source record. No YAML tags are constructed and no draft content is executed as code.
+- Maintain version numbers and a field-change history. Approved and rejected drafts are locked; a new revision must be forked.
+- Compare proposed rule metadata with the current profile entry, showing new-rule versus update intent and field-level differences.
+- Generate a structured regression specification with positive, negative and scope-boundary fixture templates. The workspace records externally executed regression outcomes and references; it does not generate or execute arbitrary Python tests.
+- Require a passing regression record for the exact current draft version before review, and require an independent reviewer (not the author) to approve or reject it with a note.
+- Export an approved YAML profile patch with the rule metadata, source additions, regression specification and approval record.
+
+**Release boundary:** approval does not deploy, activate, or modify a validation profile. Exported patches are review artifacts for a separate controlled release process. Severity, applicability and regulatory interpretation remain subject to source verification and human review. A manually recorded passing run is evidence entered by a user, not an independently verified execution by this application.
