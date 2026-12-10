@@ -57,6 +57,55 @@ rules:
       by criterion before any FDA-specific automated rule is implemented.
     source_ids: [fda_standards, fda_validation_criteria]
 
+  - rule_id: FDA-CRIT-0003
+    title: Single-file submission
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      FDA criterion 3, High severity, US DTD 3.3, effective 2016-05-31.
+      Requires submission-transport context to distinguish a single-file
+      transaction from a valid package selection; not yet executable.
+    source_ids: [fda_validation_criteria]
+
+  - rule_id: FDA-CRIT-0004
+    title: Submission containing no files
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    description: >
+      FDA criterion 4, High severity, US DTD 3.3, effective 2016-05-31.
+      Independently checks whether the selected submission root contains any
+      regular files recursively. This is a local empty-package pre-check only.
+    source_ids: [fda_validation_criteria]
+
+  - rule_id: FDA-CRIT-0005
+    title: Application mismatch
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      FDA criterion 5, High severity, US DTD 3.3, effective 2017-04-02.
+      Requires comparison of application type and number from the FDA form
+      with the us-regional.xml metadata; not yet executable.
+    source_ids: [fda_validation_criteria, fda_standards]
+
+  - rule_id: FDA-CRIT-0006
+    title: Submission is not in eCTD format
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      FDA criterion 6, High severity, US DTD 3.3, effective 2017-05-05.
+      Requires transaction-level and package-format context; not yet executable.
+    source_ids: [fda_validation_criteria, fda_guidance]
+
+  - rule_id: FDA-CRIT-0007
+    title: Fillable form not included
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      FDA criterion 7, High severity, US DTD 3.3, effective 2018-07-27.
+      Applicable form requirements depend on submission type and FDA center;
+      not yet executable.
+    source_ids: [fda_validation_criteria, fda_guidance]
+
   - rule_id: FDA-CRIT-0002
     title: Missing us-regional.xml
     status: implemented_independent_precheck
