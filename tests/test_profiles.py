@@ -67,6 +67,25 @@ def test_profile_rejects_unknown_source_reference(tmp_path: Path) -> None:
         load_profile(invalid)
 
 
+def test_profile_rejects_duplicate_rule_ids(tmp_path: Path) -> None:
+    invalid = tmp_path / "duplicate-rule.yaml"
+    invalid.write_text(
+        "profile_id: test\nname: Test\nauthority: Test\nectd_version: '3'\n"
+        "module_1_version: '1'\ndescription: Test\n"
+        "sources:\n  source: {title: Source, version: '1', url: 'https://example.test'}\n"
+        "rules:\n"
+        "  - rule_id: R1\n    title: First\n    status: planned\n"
+        "    regulatory_criterion: true\n    description: First rule\n"
+        "    source_ids: [source]\n"
+        "  - rule_id: R1\n    title: Duplicate\n    status: planned\n"
+        "    regulatory_criterion: true\n    description: Duplicate rule\n"
+        "    source_ids: [source]\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="unique"):
+        load_profile(invalid)
+
+
 REGIONAL_PROFILES = [
     ROOT / "profiles" / "eu_ectd_3_2_2.yaml",
     ROOT / "profiles" / "eu_ectd_4_0.yaml",
