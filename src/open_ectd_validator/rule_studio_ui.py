@@ -133,6 +133,13 @@ class RuleChangeStudioDialog(QDialog):
         self.criterion.setCurrentText("Yes" if item["regulatory_criterion"] else "No")
         self.source_ids.setText(", ".join(item["source_ids"]))
         self.rationale.setPlainText(item["rationale"])
+        proposed = item.get("proposed_sources", {})
+        source_id = next(iter(proposed), "")
+        source = proposed.get(source_id, {}) if source_id else {}
+        self.proposed_source_id.setText(source_id)
+        self.proposed_source_title.setText(source.get("title", ""))
+        self.proposed_source_version.setText(source.get("version", ""))
+        self.proposed_source_url.setText(source.get("url", ""))
         self.author.setText(item["author"])
         self.details.setPlainText(
             f"Draft: {item['draft_id']} | version {item['version']} | {item['draft_status']}\n"
@@ -160,6 +167,10 @@ class RuleChangeStudioDialog(QDialog):
         self.rationale.clear()
         self.source_ids.clear()
         self.author.clear()
+        self.proposed_source_id.clear()
+        self.proposed_source_title.clear()
+        self.proposed_source_version.clear()
+        self.proposed_source_url.clear()
         self.details.setPlainText("New draft. Select a target profile and complete the required fields.")
 
     def _payload(self):
