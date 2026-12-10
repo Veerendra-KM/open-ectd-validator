@@ -15,9 +15,19 @@ An independent, offline-first desktop application for inspecting eCTD submission
 - Verify `index-md5.txt` against its sequence's `index.xml` when the checksum file contains one recognizable MD5 value.
 - Detect duplicate leaf IDs within an individual sequence index.
 - Report sequence-number gaps as informational findings.
-- Display findings with rule ID, severity, affected path, and remediation guidance.
+- Display findings with rule ID, severity, affected path, parser line/column where available, diagnostic category, source context, technical detail, and remediation guidance.
+- Summarize each run by total findings, errors, warnings, informational findings, and triggered rule IDs.
+- Export a self-contained HTML report for review/printing, UTF-8 CSV findings for spreadsheet triage, and structured JSON for downstream analytics.
 - Optionally run an independent FDA criterion 2 pre-check for `us-regional.xml` in each detected sequence folder (US eCTD v3.2.2 / Regional DTD 3.3).
 - Optionally run an EU M1 v3.1.1 pre-check for `eu-regional.xml` in each detected sequence folder and validate it against a user-selected local EU regional DTD, including relative companion modules.
+
+## Finding details and report exports
+
+Each finding is recorded independently with its rule ID, severity, message, affected relative path, and recommended action. XML parser and local XSD/DTD validation diagnostics also retain line and column coordinates where the parser supplies them, plus category, source, and technical diagnostic context. Not every filesystem or structural check has a meaningful line/column coordinate.
+
+After running checks, use **Export HTML report**, **Export CSV findings**, or **Export JSON report** in the desktop application. Reports include the submission folder, UTC generation time, application version, severity totals, unique triggered rules, and detailed findings. HTML is self-contained and designed for browser review and printing. CSV is UTF-8 with a byte-order mark for spreadsheet compatibility. JSON preserves all finding fields for downstream analysis.
+
+An empty report means only that the selected implemented checks returned no findings. It is deliberately labelled **No findings from selected checks**, never “compliant” or “passed regulatory validation.”
 
 ## Version 0.3 rule IDs
 
@@ -150,7 +160,7 @@ pytest
 - FDA criterion 2 pre-check is limited to file presence. EU M1 support is limited to `eu-regional.xml` presence and optional user-supplied local DTD validation. Individual FDA, EU, Health Canada and other regional criteria remain unimplemented unless explicitly listed above.
 - Broader checksum coverage and authoritative format-specific checksum parsing.
 - PDF readability and metadata checks.
-- HTML, CSV and PDF report export.
+- PDF report export (HTML reports can be printed to PDF from a browser).
 - Windows installer and offline installation tests.
 
 ## Safety and scope
