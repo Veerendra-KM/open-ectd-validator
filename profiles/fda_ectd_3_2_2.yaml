@@ -146,7 +146,7 @@ rules:
       predicate:
         operator: xml_xpath_exists
         path: "**/index.xml"
-        expression: "boolean(//*[local-name()='leaf'][translate(@operation,'NEW','new')='new'][@modified-file])"
+        expression: "boolean(//*[local-name()='leaf'][translate(@operation,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='new'][@modified-file])"
 
   - rule_id: FDA-CRIT-1136
     title: Omitted leaf element path
@@ -188,7 +188,7 @@ rules:
       predicate:
         operator: xml_xpath_exists
         path: "**/index.xml"
-        expression: "boolean(//*[local-name()='leaf'][translate(@operation,'APPENDREPLACEDELETE','appendreplacedelete')='append' or translate(@operation,'APPENDREPLACEDELETE','appendreplacedelete')='replace' or translate(@operation,'APPENDREPLACEDELETE','appendreplacedelete')='delete'][not(@modified-file)])"
+        expression: "boolean(//*[local-name()='leaf'][translate(@operation,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='append' or translate(@operation,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='replace' or translate(@operation,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='delete'][not(@modified-file)])"
 
   - rule_id: FDA-CRIT-0002
     title: Missing us-regional.xml
