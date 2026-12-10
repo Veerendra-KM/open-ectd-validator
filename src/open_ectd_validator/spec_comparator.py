@@ -210,6 +210,41 @@ def _extract_identifiers(lines: list[str]) -> dict[str, list[str]]:
     return {"candidate_criterion_ids": sorted(criteria), "candidate_dates": sorted(dates)}
 
 
+def _trace_candidate_identifiers(candidate_ids: list[str]) -> list[dict[str, Any]]:
+    """Resolve exact identifier matches to curated criteria and rule relationships."""
+    from .knowledge_base import load_knowledge_base
+
+    kb = load_knowledge_base()
+    matches = []
+    for candidate in candidate_ids:
+        normalized = candidate.casefold().replace("_", "-").replace(" ", "-")
+        for criterion in kb.get("criteria", []):
+            full_id = str(criterion.get("id", "")).casefold().replace("_", "-")
+            criterion_id = str(criterion.get("criterion_id", "")).casefold()
+            if normalized == full_id or (candidate.isdigit() and candidate == criterion_id):
+                matches.append({
+                    "candidate_identifier": candidate,
+                    "match_type": "exact_criterion_id",
+                    "criterion_id": criterion.get("id"),
+                    "authority": criterion.get("authority"),
+                    "title": criterion.get("title"),
+                    "implementation_status": criterion.get("implementation_status"),
+                    "source_ids": criterion.get("source_ids", []),
+                })
+        for relationship in kb.get("rule_relationships", []):
+            rule_id = str(relationship.get("rule_id", "")).casefold().replace("_", "-")
+            if normalized == rule_id:
+                matches.append({
+                    "candidate_identifier": candidate,
+                    "match_type": "exact_rule_relationship",
+                    "rule_id": relationship.get("rule_id"),
+                    "title": relationship.get("title", ""),
+                    "authority": relationship.get("authority", ""),
+                    "source_ids": relationship.get("source_ids", []),
+                })
+    return matches
+
+
 def compare_specification_versions(old_path: str | Path, new_path: str | Path,
                                    *, comparison_id: str | None = None) -> dict[str, Any]:
     """Compare two documents and produce traceable, non-interpretive change evidence."""
@@ -241,6 +276,7 @@ def compare_specification_versions(old_path: str | Path, new_path: str | Path,
     new_ids = set(_extract_identifiers(new["lines"])["candidate_criterion_ids"])
     old_dates = set(_extract_identifiers(old["lines"])["candidate_dates"])
     new_dates = set(_extract_identifiers(new["lines"])["candidate_dates"])
+    knowledge_base_matches = _trace_candidate_identifiers(sorted(old_ids | new_ids))
     summary = {
         "identical_content": identical,
         "old_line_count": old["line_count"],
@@ -269,6 +305,7 @@ def compare_specification_versions(old_path: str | Path, new_path: str | Path,
             "old": _extract_identifiers(old["lines"]),
             "new": _extract_identifiers(new["lines"]),
         },
+        "knowledge_base_traceability": knowledge_base_matches,
         "review_status": "Pending human regulatory review",
         "interpretation": {
             "regulatory_impact_confirmed": False,
