@@ -106,6 +106,90 @@ rules:
       not yet executable.
     source_ids: [fda_validation_criteria, fda_guidance]
 
+  - rule_id: FDA-CRIT-1034
+    title: Invalid leaf element operation
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    regulatory_severity: Medium
+    effective_date: "2008-03-10"
+    description: >
+      Detects leaf elements with no operation attribute, as described by FDA
+      criterion 1034. FDA notes that the receiving system substitutes New.
+      This XPath pre-check does not validate all operation values or exceptions.
+    source_ids: [fda_validation_criteria, ich_ectd]
+    executable_rule:
+      rule_id: FDA-CRIT-1034
+      severity: WARNING
+      message: "FDA criterion 1034 candidate: leaf element is missing its operation attribute."
+      recommendation: "Review the leaf lifecycle operation against the applicable ICH v3.2.2 and FDA specifications."
+      predicate:
+        operator: xml_xpath_exists
+        path: "**/index.xml"
+        expression: "boolean(//*[local-name()='leaf'][not(@operation)])"
+
+  - rule_id: FDA-CRIT-1068
+    title: Extraneous modified-file path
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    regulatory_severity: Medium
+    effective_date: "2008-03-10"
+    description: >
+      Detects New leaf elements carrying a modified-file attribute, a scoped
+      XPath pre-check for FDA criterion 1068. It does not interpret sequence
+      history or every authority exception.
+    source_ids: [fda_validation_criteria, ich_ectd]
+    executable_rule:
+      rule_id: FDA-CRIT-1068
+      severity: WARNING
+      message: "FDA criterion 1068 candidate: New leaf contains an extraneous modified-file attribute."
+      recommendation: "Confirm the operation and modified-file relationship against the current sequence history."
+      predicate:
+        operator: xml_xpath_exists
+        path: "**/index.xml"
+        expression: "boolean(//*[local-name()='leaf'][translate(@operation,'NEW','new')='new'][@modified-file])"
+
+  - rule_id: FDA-CRIT-1136
+    title: Omitted leaf element path
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    regulatory_severity: Medium
+    effective_date: "2008-03-10"
+    description: >
+      Detects leaf elements without an href attribute using a namespace-
+      independent XPath pre-check. The rule does not assess whether a special
+      leaf class or regional construct is exempt.
+    source_ids: [fda_validation_criteria, ich_ectd]
+    executable_rule:
+      rule_id: FDA-CRIT-1136
+      severity: WARNING
+      message: "FDA criterion 1136 candidate: leaf element has no file path."
+      recommendation: "Verify the leaf href and applicable backbone specification."
+      predicate:
+        operator: xml_xpath_exists
+        path: "**/index.xml"
+        expression: "boolean(//*[local-name()='leaf'][not(@*[local-name()='href'])])"
+
+  - rule_id: FDA-CRIT-1170
+    title: Omitted leaf element modified-file path
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    regulatory_severity: Medium
+    effective_date: "2008-03-10"
+    description: >
+      Detects Append, Replace or Delete leaf operations without a modified-file
+      attribute. This is a narrow metadata pre-check and does not prove the
+      referenced prior leaf exists or is current.
+    source_ids: [fda_validation_criteria, ich_ectd]
+    executable_rule:
+      rule_id: FDA-CRIT-1170
+      severity: WARNING
+      message: "FDA criterion 1170 candidate: lifecycle operation has no modified-file path."
+      recommendation: "Check the operation and prior-leaf reference in the sequence history."
+      predicate:
+        operator: xml_xpath_exists
+        path: "**/index.xml"
+        expression: "boolean(//*[local-name()='leaf'][translate(@operation,'APPENDREPLACEDELETE','appendreplacedelete')='append' or translate(@operation,'APPENDREPLACEDELETE','appendreplacedelete')='replace' or translate(@operation,'APPENDREPLACEDELETE','appendreplacedelete')='delete'][not(@modified-file)])"
+
   - rule_id: FDA-CRIT-0002
     title: Missing us-regional.xml
     status: implemented_independent_precheck
