@@ -2,8 +2,8 @@ knowledge_base_version: "1.0.0"
 catalogue_status: "initial_curated_release"
 catalogue_scope: >
   This is a curated terminology and traceability catalogue, not a complete
-  regulatory rulebook. FDA criteria 2 through 7 and 1306 are populated as criterion
-  records in this release; other FDA criteria remain outside this curated subset. Other authority terminology is contextual and must
+  regulatory rulebook. FDA criteria 2 through 7, 1034, 1068, 1136, 1170 and 1306 are populated
+  as criterion records in this curated subset; other FDA criteria remain outside it. Other authority terminology is contextual and must
   not be interpreted as executable validation criteria.
 sources:
   ICH_M4_R4:
@@ -354,6 +354,54 @@ criteria:
     implementation_status: "not_implemented"
     implementation_scope: "Form applicability and content checks by submission type and center are not yet implemented."
     source_ids: [FDA_CRITERIA_47, FDA_ECTD_322]
+  - id: FDA-CRIT-1034
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "1034"
+    title: "Invalid leaf element operation"
+    description: "A leaf lacks the operation attribute; FDA describes the receiving system substituting New."
+    validation_group: "File checks"
+    severity: "Medium"
+    effective_date: "2008-03-10"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "XPath detects a missing operation attribute; all operation values and exceptions are not validated."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - id: FDA-CRIT-1068
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "1068"
+    title: "Extraneous modified leaf element path"
+    description: "A modified-file path is supplied for an operation that does not require one, such as New."
+    validation_group: "File checks"
+    severity: "Medium"
+    effective_date: "2008-03-10"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "XPath detects New leaf elements with modified-file; no complete sequence-history semantics."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - id: FDA-CRIT-1136
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "1136"
+    title: "Omitted leaf element path"
+    description: "A leaf element has no path to the referenced content file."
+    validation_group: "File checks"
+    severity: "Medium"
+    effective_date: "2008-03-10"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "XPath detects leaf elements without href; special leaf exceptions are not assessed."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - id: FDA-CRIT-1170
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "1170"
+    title: "Omitted leaf element modified-file path"
+    description: "A lifecycle operation that requires a prior-leaf reference has no modified-file path."
+    validation_group: "File checks"
+    severity: "Medium"
+    effective_date: "2008-03-10"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "XPath detects Append, Replace or Delete leaf elements without modified-file; prior-target existence is not verified."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
   - id: FDA-CRIT-1306
     authority: FDA
     standard: "eCTD v3.2.2 / US DTD 3.3"
