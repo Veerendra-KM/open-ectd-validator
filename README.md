@@ -63,6 +63,18 @@ The initial score is deliberately simple and configurable through `calculate_qua
 
 Default severity weights: ERROR 5.0, WARNING 2.0, INFO 0.25. Default status multipliers: Open 1.0, In Review 0.75, Resolved 0.25, Accepted 0.5. The dashboard shows the formula and uses these weights only as an operational prioritization signal. Adjusting weights or multipliers changes the score without changing validation findings. The score is **not** a regulatory compliance score, validation pass/fail, authority acceptance prediction, or certification. A score of 100 means only that this configured arithmetic produced no penalty for the findings in the selected checks.
 
+## Multi-submission portfolio intelligence
+
+The portfolio engine in `open_ectd_validator.portfolio` aggregates locally imported validation snapshots and reviewer sidecars across projects. Each project record accepts metadata for project, product, application and regulatory authority, a list of report snapshots, and optional resolution-store data. It compares project-level finding totals, authority/product/application coverage, recurring rule IDs, open-review age, overdue reviews, bottlenecks and quality trends across saved runs.
+
+The desktop workflow accepts multiple JSON validation reports and exports a self-contained HTML portfolio dashboard. Imported reports can be enriched with product, application and authority labels before comparison. A single snapshot per project is a baseline only; meaningful trend analysis requires multiple dated snapshots. Overdue review detection uses recorded reviewer timestamps and a configurable age threshold (default 72 hours); records without usable timestamps are not silently classified as overdue.
+
+### Reviewer audit trail
+
+Every change to a finding's status, reviewer, comment or resolution note now appends an audit event to the separate reviewer sidecar. Each event records a unique event ID, finding ID, UTC timestamp, actor, event type and field-level previous/new values. Existing events are retained when later decisions are saved. The audit trail is operational history, not a cryptographically signed or tamper-proof audit log; protect and back up the sidecar using the organization's normal records controls.
+
+Portfolio metrics aggregate only imported report snapshots and reviewer metadata. They do not read, copy or upload original submission documents. Recurring rule counts are diagnostic frequencies, not evidence that one underlying root cause explains multiple findings. Overdue and bottleneck indicators depend on the quality of review timestamps and assignment metadata.
+
 ## Finding details and report exports
 
 Each finding is recorded independently with its rule ID, severity, message, affected relative path, and recommended action. XML parser and local XSD/DTD validation diagnostics also retain line and column coordinates where the parser supplies them, plus category, source, and technical diagnostic context. Not every filesystem or structural check has a meaningful line/column coordinate.
