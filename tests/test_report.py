@@ -46,14 +46,12 @@ def sample_findings():
 def test_report_summary_sorting_and_deterministic_timestamp(tmp_path):
     stamp = datetime(2026, 12, 10, tzinfo=timezone.utc)
     report = build_report(sample_findings(), tmp_path, generated_at=stamp)
-    assert report["summary"] == {
-        "total_findings": 3,
-        "errors": 1,
-        "warnings": 1,
-        "information": 1,
-        "unique_rules_triggered": 3,
-        "result": "FINDINGS_REPORTED",
-    }
+    assert report["summary"]["total_findings"] == 3
+    assert report["summary"]["errors"] == 1
+    assert report["summary"]["warnings"] == 1
+    assert report["summary"]["information"] == 1
+    assert report["summary"]["unique_rules_triggered"] == 3
+    assert report["summary"]["result"] == "FINDINGS_REPORTED"
     assert report["findings"][0]["rule_id"] == "XSD-002"
     assert report["findings"][0]["line"] == 12
     assert report["generated_at"] == "2026-12-10T00:00:00+00:00"
@@ -118,3 +116,31 @@ def test_csv_export_neutralizes_spreadsheet_formulas(tmp_path):
     assert row["rule_id"].startswith("'=")
     assert row["message"].startswith("'+")
     assert row["path"].startswith("'@")
+
+
+
+def test_category_inference_and_explicit_category():
+    from open_ectd_validator.diagnostics import classify_finding
+    assert classify_finding(Finding("REF-001", "ERROR", "missing")) == "File references"
+    explicit = Finding("REF-001", "ERROR", "missing", category="Custom category")
+    assert classify_finding(explicit) == "Custom category"
+
+
+def test_duplicate_analysis_preserves_all_occurrences(tmp_path):
+    first = Finding("REF-001", "ERROR", "missing file", path="0000/index.xml")
+    second = Finding("REF-001", "ERROR", "missing file", path="0000\\index.xml")
+    report = build_report([first, second], tmp_path)
+    assert len(report["findings"]) == 2
+    assert report["summary"]["duplicate_groups"] == 1
+    assert report["summary"]["duplicate_occurrences"] == 1
+    assert report["duplicate_groups"][0]["occurrence_count"] == 2
+    assert report["findings"][0]["finding_id"] == report["findings"][1]["finding_id"]
+
+
+def test_different_locations_are_not_grouped_as_duplicates():
+    from open_ectd_validator.diagnostics import analyze_findings
+    first = Finding("XSD-002", "ERROR", "invalid value", path="0000/a.xml", line=2)
+    second = Finding("XSD-002", "ERROR", "invalid value", path="0000/a.xml", line=3)
+    analysis = analyze_findings([first, second])
+    assert len(analysis["findings"]) == 2
+    assert analysis["duplicate_groups"] == []
