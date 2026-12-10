@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
+from .analytics import build_quality_analytics
 from .diagnostics import analyze_findings
 from .models import Finding
 
@@ -69,6 +70,7 @@ def build_report(
             for rule_id, count in sorted(rule_counts.items())
         ],
         "category_summary": analysis["category_summary"],
+        "quality_analytics": build_quality_analytics(enriched),
         "duplicate_groups": analysis["duplicate_groups"],
         "disclaimer": REPORT_DISCLAIMER,
         "findings": enriched,
@@ -149,6 +151,16 @@ def render_html_report(report: dict) -> str:
         for item in report.get("duplicate_groups", [])
     ) or "<li>No exact duplicate diagnostics detected.</li>"
 
+    analytics = report.get("quality_analytics", {})
+    module_summary = "".join(
+        "<li>" + _cell(item["module"]) + ": " + str(int(item["count"])) + "</li>"
+        for item in analytics.get("by_module", [])
+    ) or "<li>No module assignments.</li>"
+    sequence_summary = "".join(
+        "<li>" + _cell(item["sequence"]) + ": " + str(int(item["count"])) + "</li>"
+        for item in analytics.get("by_sequence", [])
+    ) or "<li>No sequence assignments.</li>"
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -191,6 +203,11 @@ code {{ overflow-wrap: anywhere; }}
 <div class="metric"><strong>{int(summary.get('duplicate_occurrences', 0))}</strong>Additional repeated occurrences</div>
 </div>
 <p class="notice">{_cell(report.get('disclaimer', REPORT_DISCLAIMER))}</p>
+<h2>Quality analytics</h2>
+<h3>By CTD module</h3>
+<ul>{module_summary}</ul>
+<h3>By sequence</h3>
+<ul>{sequence_summary}</ul>
 <h2>Category summary</h2>
 <ul>{categories}</ul>
 <h2>Rule summary</h2>
