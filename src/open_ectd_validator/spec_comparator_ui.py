@@ -5,11 +5,18 @@ import json
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-    QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem,
-    QVBoxLayout,
+    QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
+    QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
+    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
+from .change_impact import (
+    CHANGE_TYPES, add_change_event, assess_and_store_change,
+    create_change_event, default_change_register_path, load_change_register,
+    save_change_register,
+)
+from .knowledge_base import load_knowledge_base
+from .portfolio_registry import load_registry, materialize_projects
 from .spec_comparator import (
     compare_specification_versions, write_comparison_csv,
     write_comparison_html, write_comparison_json,
@@ -22,6 +29,7 @@ class SpecificationComparatorDialog(QDialog):
         self.setWindowTitle("Regulatory Specification Version Comparator")
         self.resize(1050, 780)
         self.report = None
+        self.knowledge_base = load_knowledge_base()
 
         root = QVBoxLayout(self)
         root.addWidget(QLabel(
@@ -76,7 +84,10 @@ class SpecificationComparatorDialog(QDialog):
             button = QPushButton(label)
             button.clicked.connect(lambda _checked=False, selected=kind: self.export(selected))
             exports.addWidget(button)
+        record_button = QPushButton("Record confirmed change in Regulatory Change Register")
+        record_button.clicked.connect(self.record_as_change)
         root.addLayout(exports)
+        root.addWidget(record_button)
 
     def _browse(self, target: QLineEdit):
         path, _ = QFileDialog.getOpenFileName(
@@ -151,6 +162,102 @@ class SpecificationComparatorDialog(QDialog):
                 + "\n".join(hunk["new_text"])
             )
         self.details.setPlainText("\n\n".join(blocks))
+
+    def record_as_change(self):
+        if not self.report:
+            QMessageBox.information(self, "No comparison", "Run a comparison first.")
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Record specification change")
+        dialog.resize(650, 520)
+        layout = QVBoxLayout(dialog)
+        form = QFormLayout()
+        authority = QComboBox()
+        authority.addItems(["FDA", "EMA / EU", "Health Canada", "TGA", "PMDA", "ICH", "Other"])
+        source = QComboBox()
+        for source_id, record in sorted(self.knowledge_base["sources"].items()):
+            source.addItem(f"{source_id} | {record.get('title', '')}", source_id)
+        title = QLineEdit(
+            f"Specification update: {self.report['old_document']['filename']} "
+            f"to {self.report['new_document']['filename']}"
+        )
+        change_type = QComboBox()
+        change_type.addItems(sorted(CHANGE_TYPES))
+        published = QLineEdit()
+        published.setPlaceholderText("YYYY-MM-DD, optional")
+        effective = QLineEdit()
+        effective.setPlaceholderText("YYYY-MM-DD, optional")
+        previous_version = QLineEdit()
+        new_version = QLineEdit()
+        summary = QPlainTextEdit()
+        summary.setPlainText(
+            "Automated text comparison summary (reviewer confirmation required):\n"
+            + json.dumps(self.report["summary"], indent=2, ensure_ascii=False)
+        )
+        summary.setMinimumHeight(150)
+        form.addRow("Authority / region", authority)
+        form.addRow("Linked knowledge-base source", source)
+        form.addRow("Change title", title)
+        form.addRow("Change type", change_type)
+        form.addRow("Publication date", published)
+        form.addRow("Effective date", effective)
+        form.addRow("Previous version", previous_version)
+        form.addRow("New version", new_version)
+        form.addRow("Comparison summary", summary)
+        layout.addLayout(form)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        source_id = source.currentData()
+        source_record = self.knowledge_base["sources"].get(source_id, {})
+        try:
+            event = create_change_event(
+                authority=authority.currentText(),
+                source_id=source_id,
+                title=title.text(),
+                change_type=change_type.currentText(),
+                summary=summary.toPlainText(),
+                source_url=source_record.get("url", ""),
+                published_date=published.text(),
+                effective_date=effective.text(),
+                previous_version=previous_version.text(),
+                new_version=new_version.text(),
+                affected_versions=[
+                    value for value in (previous_version.text(), new_version.text())
+                    if value.strip()
+                ],
+            )
+            event["comparison_reference"] = {
+                "comparison_id": self.report["comparison_id"],
+                "old_document": self.report["old_document"],
+                "new_document": self.report["new_document"],
+                "summary": self.report["summary"],
+            }
+            register_path = default_change_register_path()
+            register = load_change_register(register_path)
+            add_change_event(register, event)
+            try:
+                projects = materialize_projects(load_registry())
+            except (OSError, ValueError, KeyError):
+                projects = []
+            profile_directory = Path(__file__).resolve().parents[2] / "profiles"
+            assessment = assess_and_store_change(
+                register, event["event_id"], self.knowledge_base,
+                profile_directory, projects,
+            )
+            save_change_register(register, register_path)
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.warning(self, "Change not recorded", str(exc))
+            return
+        QMessageBox.information(
+            self, "Change recorded",
+            "The comparison reference and source-linked candidate impact have been "
+            "saved to the local Regulatory Change Register. A reviewer must verify "
+            "the publication, applicability and required actions.",
+        )
 
     def export(self, kind: str):
         if not self.report:
