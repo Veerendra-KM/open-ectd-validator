@@ -17,6 +17,7 @@ An independent, offline-first desktop application for inspecting eCTD submission
 - Report sequence-number gaps as informational findings.
 - Display findings with rule ID, severity, affected path, and remediation guidance.
 - Optionally run an independent FDA criterion 2 pre-check for `us-regional.xml` in each detected sequence folder (US eCTD v3.2.2 / Regional DTD 3.3).
+- Optionally run an EU M1 v3.1.1 pre-check for `eu-regional.xml` in each detected sequence folder and validate it against a user-selected local EU regional DTD, including relative companion modules.
 
 ## Version 0.3 rule IDs
 
@@ -39,6 +40,10 @@ An independent, offline-first desktop application for inspecting eCTD submission
 | LIFE-001 | Duplicate leaf ID within a sequence index |
 | PKG-001 | Selected folder contains no files |
 | FDA-CRIT-0002 | FDA criterion 2 pre-check: missing us-regional.xml in a detected sequence (opt-in) |
+
+## EU Module 1 pre-check scope and setup
+
+The EU v3.2.2 option checks for `eu-regional.xml` at the root of each detected four-digit sequence folder. If a local DTD is selected, the application validates that file against the DTD. Select the EU M1 v3.1 DTD from the official EMA package (the EMA states the DTD from v3.1 remains valid for M1 v3.1.1). Keep `eu-envelope.mod`, `eu-leaf.mod`, and any other package dependencies in their original relative locations beside the DTD. The application does not download schemas, and the user is responsible for choosing the applicable official package. A missing DTD selection means only the regional backbone presence check is performed. This pre-check does not validate all EU M1 metadata, controlled vocabularies, file formats, placement rules, or EU Validation Criteria v8.2.
 
 ## Checksum scope and limitations
 
@@ -65,7 +70,7 @@ The YAML profile catalogue keeps specification versions and implementation statu
 - `profiles/australia_ectd_3_2_2.yaml` and `profiles/australia_ectd_4_0.yaml`: TGA regional profiles for ICH v3.2.2 and v4.0.
 - `profiles/japan_ectd_4_0.yaml`: PMDA domestic v4.0 reference profile.
 
-These regional manifests are currently reference catalogues, not executable country validators. Their regulatory rules are explicitly marked `not_implemented` or `planned`.
+The regional manifests distinguish reference-only coverage from executable checks. The EU v3.2.2 profile now includes a limited independent pre-check for the presence of `eu-regional.xml` and optional validation against a user-selected local EU regional DTD. This is not full EU M1 validation and does not implement the individual EU Validation Criteria v8.2, controlled vocabularies, accepted file formats, or all placement and metadata requirements. Other regional profiles remain reference catalogues.
 
 Rule statuses are explicit:
 
@@ -130,7 +135,7 @@ pytest
 - Full eCTD v3.2.2 structural and lifecycle validation.
 - Executable eCTD v4.0 message, schema, controlled-vocabulary, and lifecycle validation.
 - FDA v4.0 Regional Module 1 rules and criterion-by-criterion validation checks.
-- FDA criterion 2 pre-check is limited to file presence; XML/DTD validation and the remaining FDA, EU, Health Canada and other regional rules are not implemented.
+- FDA criterion 2 pre-check is limited to file presence. EU M1 support is limited to `eu-regional.xml` presence and optional user-supplied local DTD validation. Individual FDA, EU, Health Canada and other regional criteria remain unimplemented unless explicitly listed above.
 - Broader checksum coverage and authoritative format-specific checksum parsing.
 - PDF readability and metadata checks.
 - HTML, CSV and PDF report export.
