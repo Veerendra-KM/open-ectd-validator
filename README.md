@@ -272,7 +272,7 @@ The validation pipeline now supports selecting a versioned YAML authority profil
 - **Local configuration:** EU DTD checks require the user to select the relevant local DTD package. No official schemas are downloaded automatically or redistributed.
 - **Generic coverage:** profile entries explicitly marked `implemented_generic` are recorded as covered only when their rule IDs are connected to the generic pipeline.
 
-The desktop application includes a regulatory profile selector. Choosing a profile runs its supported checks and records the execution ledger in JSON report snapshots and HTML exports. The FDA v3.2.2 profile currently executes the independent criterion 2 presence pre-check, a scoped criterion 1306 pre-check for unreferenced files beneath immediate M1-M5 directories, and selected generic structural checks. Criterion 1306 is not a complete FDA file-inventory implementation: sequence-level and UTIL resources and exceptional file classes are outside its scope. The EU v3.2.2 profile executes the regional backbone presence check and, when a local DTD is selected, its DTD load/conformance pre-checks. Other profile criteria remain visibly unimplemented until an independently tested handler is added.
+The desktop application includes a regulatory profile selector. Choosing a profile runs its supported checks and records the execution ledger in JSON report snapshots and HTML exports. The FDA v3.2.2 profile currently executes independent criterion 2 and criterion 4 pre-checks, plus a scoped criterion 1306 pre-check for unreferenced files beneath immediate M1-M5 directories, and selected generic structural checks. Criterion 1306 is not a complete FDA file-inventory implementation: sequence-level and UTIL resources and exceptional file classes are outside its scope. The EU v3.2.2 profile executes the regional backbone presence check and, when a local DTD is selected, its DTD load/conformance pre-checks. Other profile criteria remain visibly unimplemented until an independently tested handler is added.
 
 When an eCTD v4.0 profile is selected, the v3.2.2-specific sequence, index.xml, MD5, FDA criterion 2, and EU M1 pre-checks are not inherited. Only generic XML well-formedness and explicitly registered v4.0 handlers may run. No v4.0 regulatory handlers are currently claimed as implemented.
 
@@ -295,12 +295,12 @@ The validator now attaches a structured vocabulary record to each finding. This 
 
 ### FDA v3.2.2 vocabulary records
 
-The first authority-specific mappings are criterion 2 and criterion 1306 from FDA *Specifications for eCTD Validation Criteria* version 4.7, effective 2026-10-16.
+The first authority-specific mappings include criteria 2 through 7 and criterion 1306 from FDA *Specifications for eCTD Validation Criteria* version 4.7, effective 2026-10-16.
 
 | Criterion | FDA group | FDA severity | Vocabulary domain | Current implementation |
 |---|---|---|---|---|
 | 2: Missing us-regional.xml | File checks | High | Regional metadata | Independent sequence-root file-presence pre-check |
-| 1306: No leaf element for file | File checks | High | File inventory and placement | Scoped M1-M5 unreferenced-file pre-check |
+| 4: Submission containing no files | File Check | High | Submission inventory | Recursive empty-package pre-check |\n| 1306: No leaf element for file | File checks | High | File inventory and placement | Scoped M1-M5 unreferenced-file pre-check |
 
 FDA's High severity is distinct from the application's generic ERROR/WARNING/INFO severity. Both are retained in the finding record; the report must not conflate them. Criterion 1306's implementation scope is deliberately limited to files under immediate M1-M5 directories and does not claim complete FDA inventory semantics.
 
@@ -319,7 +319,7 @@ A curated, versioned knowledge base is packaged at `open_ectd_validator/data/reg
 
 The first release contains:
 
-- **FDA criterion catalogue:** sourced records for criteria 2 and 1306, including criterion ID, title, validation group, regulatory severity, effective date, source version, implementation status and the exact limits of the current independent pre-checks. This is explicitly a partial catalogue, not the full FDA criteria set.
+- **FDA criterion catalogue:** sourced records for criteria 2 through 7 and 1306, including criterion ID, title, validation group, regulatory severity, effective date, source version, implementation status and the exact limits of the current independent pre-checks. This is explicitly a partial catalogue, not the full FDA criteria set.
 - **ICH terminology:** eCTD, CTD, sequence, leaf element, modified-file, dossier, submission, application, regional Module 1, XML backbone, STF, controlled vocabulary, DTD, XSD and Context of Use.
 - **CTD hierarchy:** Modules 1–5 and core section headings, with Module 1 explicitly marked regional and Modules 2–5 marked harmonised.
 - **Version-specific lifecycle vocabulary:** New, Append, Replace and Delete semantics for eCTD v3.2.2, including whether a target, modified-file reference and content file are expected. The v4.0 record is deliberately separate and does not reuse v3.2.2 operation semantics.
@@ -619,4 +619,4 @@ A production authority rule pack still needs a criterion-by-criterion evidence p
 5. Run regression tests and record execution coverage.
 6. Release only the approved versioned profile patch.
 
-The current FDA catalogue remains partial (including the explicitly documented criteria 2 and 1306). EU checks remain limited to the implemented regional backbone/DTD and selected pre-checks; the provisional accepted-format matrix must be verified against the official annex before being treated as definitive. ICH terminology and v4.0 infrastructure are not a complete executable ICH validation pack. No FDA/EMA/ICH certification or authority acceptance is claimed.
+The current FDA catalogue remains partial (including the explicitly documented criteria 2 through 7 and 1306). EU checks remain limited to the implemented regional backbone/DTD and selected pre-checks; the provisional accepted-format matrix must be verified against the official annex before being treated as definitive. ICH terminology and v4.0 infrastructure are not a complete executable ICH validation pack. No FDA/EMA/ICH certification or authority acceptance is claimed.
