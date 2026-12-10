@@ -18,6 +18,7 @@ class ProfileRule:
     regulatory_criterion: bool
     description: str
     source_ids: tuple[str, ...]
+    executable_rule: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +94,14 @@ def load_profile(path: str | Path) -> ValidationProfile:
         if not isinstance(item["title"], str) or not isinstance(item["description"], str):
             raise ValueError(f"Rule {rule_id} title and description must be text.")
         seen_ids.add(rule_id)
+        executable_rule = item.get("executable_rule")
+        if executable_rule is not None:
+            from .regression_lab import validate_executable_rule
+            executable_errors = validate_executable_rule(executable_rule)
+            if executable_errors:
+                raise ValueError(f"Executable rule {rule_id} is invalid: {'; '.join(executable_errors)}")
+            if executable_rule.get("rule_id", rule_id) != rule_id:
+                raise ValueError(f"Executable rule ID does not match profile rule {rule_id}.")
         rules.append(ProfileRule(
             rule_id=rule_id,
             title=item["title"],
@@ -100,6 +109,7 @@ def load_profile(path: str | Path) -> ValidationProfile:
             regulatory_criterion=item["regulatory_criterion"],
             description=item["description"],
             source_ids=tuple(source_ids),
+            executable_rule=executable_rule,
         ))
 
     for field in ("profile_id", "name", "authority", "ectd_version",
