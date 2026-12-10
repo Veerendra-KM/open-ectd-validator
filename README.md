@@ -446,3 +446,6 @@ Candidate criterion IDs and dates are text-pattern matches only. Section detecti
 
 
 The XML text extractor rejects DTD and entity declarations rather than resolving them. CSV exports neutralize spreadsheet-formula prefixes in untrusted extracted text. The comparator uses line-based matching and should be reviewed visually against the original source, especially for long documents with repeated boilerplate.
+
+
+Where a text-extracted identifier exactly matches a curated knowledge-base criterion or rule relationship, the comparison report records that explicit match and its authority/source references. The match is surfaced as traceability evidence only. The **Record confirmed change** action carries the comparison ID, document fingerprints, summary and exact knowledge-base matches into the local Regulatory Change Register, where a reviewer selects the governing source and assesses potential portfolio impact.
