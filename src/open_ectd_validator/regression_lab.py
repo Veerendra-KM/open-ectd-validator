@@ -178,6 +178,7 @@ def _file_fingerprint(root: Path) -> str:
 
 def run_regression_suite(*, manifest: dict[str, Any], fixture_root: str | Path,
                          proposed_rule: dict[str, Any], old_rule: dict[str, Any] | None = None,
+                         draft_record: dict[str, Any] | None = None,
                          run_id: str | None = None, executed_at: str | None = None) -> dict[str, Any]:
     """Run baseline and proposed declarative rules against local fixture folders.
 
@@ -187,6 +188,8 @@ def run_regression_suite(*, manifest: dict[str, Any], fixture_root: str | Path,
     errors = validate_executable_rule(proposed_rule)
     if errors:
         raise ValueError("Invalid proposed rule: " + "; ".join(errors))
+    if draft_record is not None and draft_record.get("executable_rule") != proposed_rule:
+        raise ValueError("Proposed executable rule does not match the saved rule draft.")
     if old_rule is not None:
         errors = validate_executable_rule(old_rule)
         if errors:
@@ -237,6 +240,10 @@ def run_regression_suite(*, manifest: dict[str, Any], fixture_root: str | Path,
         "rule_id": proposed_rule.get("rule_id", manifest.get("rule_id")),
         "manifest_rule_id": manifest.get("rule_id"),
         "proposed_rule": deepcopy(proposed_rule),
+        "draft_id": (draft_record or {}).get("draft_id"),
+        "draft_version": (draft_record or {}).get("version"),
+        "draft_status": (draft_record or {}).get("draft_status"),
+        "draft_approval": deepcopy((draft_record or {}).get("approval")),
         "baseline_mode": "declarative_rule" if old_rule else "historical_observations",
         "fixture_count": len(results), "counts": counts,
         "false_positive_count": counts["FALSE_POSITIVE"],
@@ -296,6 +303,11 @@ def approve_release(laboratory: dict[str, Any], run_id: str, *, reviewer: str,
         raise KeyError(f"Unknown regression run: {run_id}.")
     if not report.get("release_candidate") or report.get("unexpected_finding_count") != 0:
         raise ValueError("Release approval requires a clean regression report with no false positives or false negatives.")
+    approval = report.get("draft_approval") or {}
+    if report.get("draft_status") != "Approved" or approval.get("decision") != "Approved":
+        raise ValueError("The linked rule draft must already have independent Rule Studio approval.")
+    if approval.get("draft_version") != report.get("draft_version"):
+        raise ValueError("Rule Studio approval does not match the tested draft version.")
     if not reviewer.strip() or not note.strip():
         raise ValueError("Independent reviewer and approval note are required.")
     release = {
