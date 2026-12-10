@@ -68,3 +68,20 @@ def test_plan_status_update_and_audit_event():
     assert plan["status"] == "In Progress"
     assert plan["owner"] == "Reviewer B"
     assert store["audit_events"][-1]["event_type"] == "remediation_plan_updated"
+
+def test_verified_status_cannot_be_set_manually_and_failed_recheck_revokes_it():
+    store = _plan()
+    with pytest.raises(ValueError, match="only after"):
+        update_remediation_plan(store, "finding-1", status="Verified")
+    steps = list(store["remediation_plans"]["finding-1"]["verification_steps"])
+    for step in steps:
+        store = record_verification(
+            store, "finding-1", step["step_id"], status="Pass",
+            result_note="Passed.", verified_by="QA",
+        )
+    assert store["remediation_plans"]["finding-1"]["status"] == "Verified"
+    store = record_verification(
+        store, "finding-1", steps[0]["step_id"], status="Fail",
+        result_note="Regression detected.", verified_by="QA",
+    )
+    assert store["remediation_plans"]["finding-1"]["status"] == "Implemented"
