@@ -97,7 +97,8 @@ def test_release_requires_clean_report_and_independent_approval(tmp_path):
     manifest = generate_fixture_manifest(spec, {"GOOD": "compliant", "BAD": "noncompliant"})
     report = run_regression_suite(manifest=manifest, fixture_root=root, proposed_rule=_rule(),
                                   draft_record={"draft_id": "RULE-TEST", "version": 1,
-                                                "draft_status": "Approved",
+                                                "draft_status": "Approved", "profile_path": "profile.yaml",
+                                                "profile_id": "TEST",
                                                 "executable_rule": _rule(),
                                                 "approval": {"decision": "Approved", "draft_version": 1}})
     assert report["release_candidate"] is True
