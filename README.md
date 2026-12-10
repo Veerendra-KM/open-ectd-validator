@@ -258,3 +258,20 @@ Always confirm the applicable current regional specifications before building or
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+## Profile-driven regulatory rule engine
+
+The validation pipeline now supports selecting a versioned YAML authority profile. The rule engine executes only Python handlers explicitly registered by the application and returns a rule-coverage ledger alongside validation findings.
+
+- **Profile isolation:** each profile is evaluated independently; FDA checks are not inherited by EU, Health Canada, Australia, or Japan profiles.
+- **Explicit execution states:** executed, skipped because not implemented, skipped because no handler is registered, skipped because required local configuration is missing, and failed.
+- **No silent passes:** planned, reference-only, and not-implemented rules are never executed or treated as passed.
+- **Provenance:** findings emitted by profile handlers retain the first linked profile source (title, version, and URL) unless the validator provides a more specific source.
+- **Failure handling:** a handler failure creates an `ENGINE-001` warning and a failed execution record rather than crashing the full validation run.
+- **Local configuration:** EU DTD checks require the user to select the relevant local DTD package. No official schemas are downloaded automatically or redistributed.
+- **Generic coverage:** profile entries explicitly marked `implemented_generic` are recorded as covered only when their rule IDs are connected to the generic pipeline.
+
+The desktop application includes a regulatory profile selector. Choosing a profile runs its supported checks and records the execution ledger in the JSON report snapshot. The FDA v3.2.2 profile currently executes the independent criterion 2 presence pre-check and selected generic structural checks. The EU v3.2.2 profile executes the regional backbone presence check and, when a local DTD is selected, its DTD load/conformance pre-checks. Other profile criteria remain visibly unimplemented until an independently tested handler is added.
+
+This is the first rule-engine foundation, not full authority validation. Rule-by-rule regulatory implementation still requires exact current source criteria, version-specific fixtures, boundary tests, and independent review. A profile being selectable does not mean its listed criteria are all supported.
