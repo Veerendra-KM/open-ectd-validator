@@ -12,6 +12,7 @@ from urllib.parse import unquote, urlsplit
 from lxml import etree
 
 from .models import Finding
+from .profiles import load_profile
 from .rule_engine import execute_profile
 from .scanner import scan_submission
 
@@ -530,6 +531,7 @@ def validate_submission(
     and can populate execution_log with a rule-coverage ledger.
     """
     inventory = scan_submission(root)
+    selected_profile = load_profile(profile_path) if profile_path is not None else None
     findings: list[Finding] = []
 
     if not inventory.files:
@@ -548,11 +550,16 @@ def validate_submission(
     for xml_file in inventory.xml_files:
         findings.extend(validate_xml_file(xml_file, inventory.root))
 
-    for index_file in inventory.files:
-        if index_file.name.lower() == "index.xml":
-            findings.extend(_check_leaf_references(index_file, inventory.root))
-
-    findings.extend(_check_sequence_structure(inventory.root, inventory.directories))
+    # The four-digit sequence/index.xml checks below are specific to the
+    # v3.2.2 package model. Do not apply them to a selected v4.0 profile.
+    use_v3_package_checks = (
+        selected_profile is None or selected_profile.ectd_version == "3.2.2"
+    )
+    if use_v3_package_checks:
+        for index_file in inventory.files:
+            if index_file.name.lower() == "index.xml":
+                findings.extend(_check_leaf_references(index_file, inventory.root))
+        findings.extend(_check_sequence_structure(inventory.root, inventory.directories))
 
     if include_fda_criterion_2:
         findings.extend(validate_fda_criterion_2(inventory.root))
@@ -560,7 +567,7 @@ def validate_submission(
     if include_eu_m1_precheck:
         findings.extend(validate_eu_module_1(inventory.root, eu_dtd_path))
 
-    if profile_path is not None:
+    if selected_profile is not None:
         def _eu_presence(context):
             return [
                 item for item in validate_eu_module_1(context.submission_root)
@@ -609,7 +616,7 @@ def validate_submission(
             return []
 
         engine_result = execute_profile(
-            profile_path,
+            selected_profile,
             inventory.root,
             handlers={
                 "FDA-CRIT-0002": lambda context: validate_fda_criterion_2(
@@ -619,7 +626,11 @@ def validate_submission(
                 "DTD-001": _load_dtd,
                 "DTD-002": lambda context: _eu_dtd(context, "DTD-002"),
             },
-            generic_rule_ids=frozenset({"SEQ-001", "MD5-003"}),
+            generic_rule_ids=(
+                frozenset({"SEQ-001", "MD5-003"})
+                if selected_profile.ectd_version == "3.2.2"
+                else frozenset()
+            ),
             options={"eu_dtd_path": eu_dtd_path},
         )
         findings.extend(engine_result.findings)
