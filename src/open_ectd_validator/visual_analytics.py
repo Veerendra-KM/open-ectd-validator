@@ -18,14 +18,20 @@ from .dashboard import build_dashboard_metrics
 from .management_export import write_management_csv, write_management_html
 
 
+class _InteractiveChartView(QChartView):
+    def mouseDoubleClickEvent(self, event):
+        self.chart().zoomReset()
+        super().mouseDoubleClickEvent(event)
+
+
 def _chart_view(chart):
     chart.legend().setVisible(True)
     chart.legend().setAlignment(Qt.AlignBottom)
-    view = QChartView(chart)
+    view = _InteractiveChartView(chart)
     view.setRenderHint(QPainter.Antialiasing)
     view.setRubberBand(QChartView.RectangleRubberBand)
     view.setMinimumHeight(300)
-    view.setToolTip("Drag to zoom into a region. Hover over points or bars for details. Double-click to reset.")
+    view.setToolTip("Drag to zoom into a region. Double-click to reset the chart view.")
     return view
 
 
