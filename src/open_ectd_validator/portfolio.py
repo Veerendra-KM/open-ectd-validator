@@ -44,7 +44,7 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
         reports = sorted(project.get("reports") or [], key=lambda r: r.get("generated_at") or "")
         latest = reports[-1] if reports else {"findings": [], "summary": {}}
         lifecycle = build_lifecycle_metrics(reports, project=project_id)
-        lifecycle_findings.extend(lifecycle["findings"])
+        lifecycle_findings.extend(dict(item, product=product, application=application, authority=authority) for item in lifecycle["findings"])
         lifecycle_timelines.extend(dict(row, project=project_id, product=product, application=application, authority=authority) for row in lifecycle["timeline"])
         decisions = (project.get("resolutions") or {}).get("resolutions", {})
         findings = []
