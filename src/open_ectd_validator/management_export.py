@@ -153,12 +153,17 @@ def write_management_html(metrics, destination):
     return path
 
 
+def _safe_writerow(writer, row):
+    safe = ["'" + value if isinstance(value, str) and value.startswith(("=", "+", "-", "@", chr(9), chr(13))) else value for value in row]
+    writer.writerow(safe)
+
+
 def write_management_csv(metrics, destination):
     """Write a single long-form CSV containing all management dashboard series."""
     path = Path(destination)
     with path.open("w", newline="", encoding="utf-8-sig") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["section", "dimension_1", "dimension_2", "value", "detail"])
+        _safe_writerow(writer, ["section", "dimension_1", "dimension_2", "value", "detail"])
         for key, value in metrics.get("latest", {}).items():
             writer.writerow(["latest_summary", key, "", value, "Latest validation run"])
         for status, count in metrics.get("review_status", {}).items():
