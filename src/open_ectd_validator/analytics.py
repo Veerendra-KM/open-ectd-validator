@@ -22,9 +22,8 @@ def locate_finding(path: str | None) -> dict:
             break
     if module is None:
         for part in parts:
-            match = re.match(r"^(1\\.[0-9]+|[2-5])(?:$|[._-])", part)
-            if match:
-                module = f"M{match.group(1)}"
+            if part and part[0] in "12345" and (len(part) == 1 or part[1] in "._-"):
+                module = f"M{part[0]}"
                 break
     return {"sequence": sequence or "Unassigned", "module": module or "Unassigned"}
 
