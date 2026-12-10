@@ -96,7 +96,7 @@ def test_release_requires_clean_report_and_independent_approval(tmp_path):
     ]}
     manifest = generate_fixture_manifest(spec, {"GOOD": "compliant", "BAD": "noncompliant"})
     report = run_regression_suite(manifest=manifest, fixture_root=root, proposed_rule=_rule(),
-                                  draft_record={"draft_id": "RULE-TEST", "version": 1,
+                                  draft_record={"draft_id": "RULE-TEST", "version": 1, "author": "Rule Author",
                                                 "draft_status": "Approved", "profile_path": "profile.yaml",
                                                 "profile_id": "TEST", "title": "Updated title",
                                                 "status": "implemented_independent_precheck",
@@ -108,6 +108,8 @@ def test_release_requires_clean_report_and_independent_approval(tmp_path):
     assert report["release_candidate"] is True
     lab = empty_laboratory()
     store_regression_run(lab, report)
+    with pytest.raises(ValueError, match="cannot approve the release"):
+        approve_release(lab, report["run_id"], reviewer="Rule Author", note="Self release")
     release = approve_release(lab, report["run_id"], reviewer="Independent",
                               note="Regression evidence reviewed")
     assert release["profile_updated"] is False
