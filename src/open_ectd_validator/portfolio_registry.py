@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import shutil
 from pathlib import Path
 from uuid import uuid4
 
@@ -57,7 +56,7 @@ def register_project(registry, *, project_id, product, application, authority):
     return project
 
 
-def add_snapshot(registry, project_id, report_path, *, resolution_path=None):
+def add_snapshot(registry, project_id, report_path, *, registry_path=None, resolution_path=None):
     """Copy a report snapshot into the registry, deduplicating identical report bytes."""
     source = Path(report_path)
     raw = source.read_bytes()
@@ -71,8 +70,8 @@ def add_snapshot(registry, project_id, report_path, *, resolution_path=None):
     existing = next((item for item in project["snapshots"] if item["sha256"] == digest), None)
     if existing:
         return existing, False
-    registry_path = default_registry_path()
-    snapshot_dir = registry_path.parent / "snapshots" / project["project_key"]
+    registry_file = Path(registry_path or default_registry_path())
+    snapshot_dir = registry_file.parent / "snapshots" / project["project_key"]
     snapshot_dir.mkdir(parents=True, exist_ok=True)
     destination = snapshot_dir / f"{digest[:16]}.json"
     if not destination.exists():
