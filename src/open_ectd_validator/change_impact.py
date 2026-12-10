@@ -310,14 +310,126 @@ def assess_change_impact(event: dict[str, Any], knowledge_base: dict[str, Any] |
     }
 
 
+def assess_portfolio_impact(event: dict[str, Any], projects: list[dict[str, Any]],
+                           candidate_rule_impacts: list[dict[str, Any]]) -> dict[str, Any]:
+    """Find potential authority-matched applications and historical snapshot evidence.
+
+    Existing project metadata does not always carry eCTD/profile versions, so this
+    reports version scope as unverified unless a version was explicitly registered.
+    """
+    authority = str(event.get("authority", "")).casefold()
+    source_id = str(event.get("source_id", ""))
+    cross_authority = authority == "ich" or source_id.startswith("ICH_")
+    rule_ids = {
+        str(item.get("rule_id")) for item in candidate_rule_impacts
+        if item.get("rule_id")
+    }
+
+    def authority_matches(project_authority: str) -> bool:
+        value = project_authority.casefold()
+        if cross_authority:
+            return bool(value and value != "unspecified")
+        aliases = {
+            "fda": ("fda", "united states", "us "),
+            "ema": ("ema", "european union", "eu"),
+            "health canada": ("health canada", "canada"),
+            "tga": ("tga", "australia"),
+            "pmda": ("pmda", "japan"),
+        }
+        for key, terms in aliases.items():
+            if key in authority:
+                return any(term in value for term in terms)
+        return bool(authority and (authority in value or value in authority))
+
+    application_rows = []
+    historical_rows = []
+    for project in projects:
+        metadata = project.get("metadata") or {}
+        project_authority = str(metadata.get("authority") or "")
+        if not authority_matches(project_authority):
+            continue
+        reports = sorted(project.get("reports") or [],
+                         key=lambda item: item.get("generated_at") or "")
+        project_name = str(metadata.get("project") or metadata.get("project_id") or "")
+        application = str(metadata.get("application") or "Unspecified")
+        product = str(metadata.get("product") or "Unspecified")
+        registered_version = str(
+            metadata.get("ectd_version") or metadata.get("profile_version") or ""
+        )
+        affected_versions = event.get("affected_versions") or []
+        version_match = (
+            "Not constrained by entered version"
+            if not affected_versions else
+            ("Potential version match" if registered_version and any(
+                registered_version.casefold() in item.casefold()
+                or item.casefold() in registered_version.casefold()
+                for item in affected_versions
+            ) else "Unverified, project version not recorded" if not registered_version
+                 else "Version not in reviewer-entered scope")
+        )
+        project_rule_hits = set()
+        project_snapshot_hits = 0
+        for report in reports:
+            findings = report.get("findings", [])
+            observed = sorted({
+                str(item.get("rule_id")) for item in findings
+                if item.get("rule_id") and str(item.get("rule_id")) in rule_ids
+            })
+            if observed:
+                project_rule_hits.update(observed)
+                project_snapshot_hits += 1
+                historical_rows.append({
+                    "project": project_name, "product": product,
+                    "application": application, "authority": project_authority,
+                    "generated_at": report.get("generated_at"),
+                    "snapshot_path": report.get("_portfolio_snapshot_path", ""),
+                    "snapshot_id": report.get("_portfolio_snapshot_id", ""),
+                    "impacted_rule_ids_observed": observed,
+                    "matching_finding_count": sum(
+                        str(item.get("rule_id")) in set(observed) for item in findings
+                    ),
+                })
+        application_rows.append({
+            "project": project_name, "product": product,
+            "application": application, "authority": project_authority,
+            "snapshot_count": len(reports),
+            "latest_snapshot": reports[-1].get("generated_at") if reports else None,
+            "historical_snapshots_with_candidate_rules": project_snapshot_hits,
+            "candidate_rule_ids_observed": sorted(project_rule_hits),
+            "version_scope": version_match,
+            "assessment": "Potential application impact, requires reviewer confirmation",
+        })
+    return {
+        "candidate_applications": sorted(application_rows, key=lambda item: (
+            item["authority"], item["application"], item["project"]
+        )),
+        "historical_submission_evidence": sorted(historical_rows, key=lambda item: (
+            item.get("generated_at") or "", item["application"], item["project"]
+        )),
+        "matched_application_count": len(application_rows),
+        "historical_snapshot_match_count": len(historical_rows),
+        "scope_note": (
+            "Applications are shortlisted by authority metadata. Historical evidence "
+            "lists imported snapshots containing rule IDs linked to the changed source. "
+            "Absence of a matching rule does not mean the application is unaffected. "
+            "Project version must be recorded to confirm version applicability."
+        ),
+    }
+
+
 def assess_and_store_change(register: dict[str, Any], event_id: str,
                             knowledge_base: dict[str, Any] | None = None,
-                            profile_directory: str | Path | None = None) -> dict[str, Any]:
+                            profile_directory: str | Path | None = None,
+                            projects: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     event = next((item for item in register.get("events", [])
                   if item.get("event_id") == event_id), None)
     if event is None:
         raise KeyError(f"Unknown change event: {event_id}.")
     assessment = assess_change_impact(event, knowledge_base, profile_directory)
+    if projects is not None:
+        assessment["portfolio_impact"] = assess_portfolio_impact(
+            event, projects, assessment["candidate_rule_impacts"]
+        )
     event["impact_assessment"] = assessment
     if event["status"] == "New":
         event["status"] = "Impact Assessed"
