@@ -98,7 +98,11 @@ def test_release_requires_clean_report_and_independent_approval(tmp_path):
     report = run_regression_suite(manifest=manifest, fixture_root=root, proposed_rule=_rule(),
                                   draft_record={"draft_id": "RULE-TEST", "version": 1,
                                                 "draft_status": "Approved", "profile_path": "profile.yaml",
-                                                "profile_id": "TEST",
+                                                "profile_id": "TEST", "title": "Updated title",
+                                                "status": "implemented_independent_precheck",
+                                                "regulatory_criterion": True,
+                                                "description": "Updated description",
+                                                "source_ids": ["SRC"], "proposed_sources": {},
                                                 "executable_rule": _rule(),
                                                 "approval": {"decision": "Approved", "draft_version": 1}})
     assert report["release_candidate"] is True
@@ -123,6 +127,8 @@ def test_release_requires_clean_report_and_independent_approval(tmp_path):
     applied = apply_approved_profile_patch(lab, release["release_id"], path)
     updated = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert updated["rules"][0]["executable_rule"] == _rule()
+    assert updated["rules"][0]["title"] == "Updated title"
+    assert updated["rules"][0]["description"] == "Updated description"
     assert Path(applied["backup_path"]).exists()
     assert applied["profile_updated"] is True
     with pytest.raises(ValueError, match="already been applied"):
