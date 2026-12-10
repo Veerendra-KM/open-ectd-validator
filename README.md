@@ -23,7 +23,7 @@ An independent, offline-first desktop application for inspecting eCTD submission
 
 ## Error identification and triage
 
-Each report finding receives a deterministic diagnostic fingerprint derived from its rule ID, normalized path, parser coordinates, message, and technical detail. Existing validator categories are retained; other findings receive a broad category inferred from the rule family. Reports include category distribution and exact-duplicate summaries. Duplicate grouping is conservative and requires matching diagnostic signatures. Every occurrence remains in the detailed findings and CSV/JSON exports. A duplicate group is not a root-cause assertion. The current engine does not yet infer causal relationships between separate findings or manage reviewer dispositions, comments, and resolution states.
+Each report finding receives a deterministic diagnostic fingerprint derived from its rule ID, normalized path, parser coordinates, message, and technical detail. Existing validator categories are retained; other findings receive a broad category inferred from the rule family. Reports include category distribution and exact-duplicate summaries. Duplicate grouping is conservative and requires matching diagnostic signatures. Every occurrence remains in the detailed findings and CSV/JSON exports. A duplicate group is not a root-cause assertion. The current engine does not infer causal relationships between separate findings. Reviewer dispositions, comments, and resolution states are managed separately in the reviewer workflow below.
 
 ## Reviewer decisions and quality management
 
@@ -32,6 +32,26 @@ Reviewer decisions are stored in a versioned JSON sidecar under the submission f
 The desktop application provides **Manage reviewer decisions** and **Compare with previous JSON report**. The comparison classifies findings as new, persistent, or absent from the later run. An absent finding is described as *not reproduced*, not automatically confirmed as corrected or regulatorily accepted. Finding fingerprints depend on diagnostic details, so materially changed messages or coordinates can produce a new fingerprint.
 
 JSON reports include quality analytics by CTD top-level module and four-digit sequence, including a sequence/module matrix and severity counts. Module and sequence assignments are inferred only from recognizable path segments; ambiguous paths are grouped as **Unassigned** rather than guessed. The analytics are diagnostic workload summaries, not measures of submission compliance.
+
+## Validation intelligence dashboard
+
+The desktop dashboard aggregates the latest validation run and locally retained report snapshots. It provides:
+
+- **Sequence trends:** finding counts by four-digit sequence across saved runs. A trend begins only after multiple snapshots exist.
+- **Module distribution:** finding counts by inferred CTD top-level module; uncertain paths remain Unassigned.
+- **Review status:** Open, In Review, Resolved, and Accepted counts, based on the latest run and the external reviewer sidecar.
+- **Frequently triggered rules:** the ten most common rule IDs in the latest run.
+- **Reviewer workload and turnaround:** assignments and completed review counts by reviewer, with average elapsed time from first recorded review entry to resolution/acceptance where timestamps exist.
+
+Each validation run is saved as an immutable JSON snapshot under the per-submission `.open-ectd-validator` history directory beside the submission folder. Snapshots and reviewer decisions remain outside the eCTD package. Older runs created before snapshot history was introduced are not reconstructed automatically; they can be loaded into the dashboard only by running validation again or importing a report in a future enhancement.
+
+### Transparent operational score
+
+The initial score is deliberately simple and configurable through `calculate_quality_score(findings, config)` in `dashboard.py`:
+
+`score = clamp(100 - Σ(severity weight × review-status multiplier), 0, 100)`
+
+Default severity weights: ERROR 5.0, WARNING 2.0, INFO 0.25. Default status multipliers: Open 1.0, In Review 0.75, Resolved 0.25, Accepted 0.5. The dashboard shows the formula and uses these weights only as an operational prioritization signal. Adjusting weights or multipliers changes the score without changing validation findings. The score is **not** a regulatory compliance score, validation pass/fail, authority acceptance prediction, or certification. A score of 100 means only that this configured arithmetic produced no penalty for the findings in the selected checks.
 
 ## Finding details and report exports
 
