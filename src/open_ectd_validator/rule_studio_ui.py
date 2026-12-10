@@ -72,6 +72,9 @@ class RuleChangeStudioDialog(QDialog):
         self.proposed_source_url = QLineEdit()
         self.rationale = QPlainTextEdit()
         self.rationale.setMaximumHeight(75)
+        self.executable_rule = QPlainTextEdit()
+        self.executable_rule.setMaximumHeight(115)
+        self.executable_rule.setPlaceholderText("Optional JSON declarative rule. Only allow-listed predicates are supported.")
         self.author = QLineEdit()
         form.addRow("Target profile", self.profile)
         form.addRow("Rule ID", self.rule_id)
@@ -86,6 +89,7 @@ class RuleChangeStudioDialog(QDialog):
         form.addRow("New source version", self.proposed_source_version)
         form.addRow("New source URL", self.proposed_source_url)
         form.addRow("Rationale", self.rationale)
+        form.addRow("Executable rule JSON", self.executable_rule)
         form.addRow("Author", self.author)
         root.addLayout(form)
 
@@ -97,6 +101,7 @@ class RuleChangeStudioDialog(QDialog):
             ("Submit for review", self.submit_review),
             ("Approve / reject", self.review),
             ("Export approved patch", self.export_patch),
+            ("Open regression laboratory", self.open_regression_lab),
         ):
             button = QPushButton(label)
             button.clicked.connect(callback)
@@ -133,6 +138,7 @@ class RuleChangeStudioDialog(QDialog):
         self.criterion.setCurrentText("Yes" if item["regulatory_criterion"] else "No")
         self.source_ids.setText(", ".join(item["source_ids"]))
         self.rationale.setPlainText(item["rationale"])
+        self.executable_rule.setPlainText(json.dumps(item.get("executable_rule") or {}, indent=2) if item.get("executable_rule") else "")
         proposed = item.get("proposed_sources", {})
         source_id = next(iter(proposed), "")
         source = proposed.get(source_id, {}) if source_id else {}
@@ -165,6 +171,7 @@ class RuleChangeStudioDialog(QDialog):
         self.title.clear()
         self.description.clear()
         self.rationale.clear()
+        self.executable_rule.clear()
         self.source_ids.clear()
         self.author.clear()
         self.proposed_source_id.clear()
@@ -188,6 +195,8 @@ class RuleChangeStudioDialog(QDialog):
             }
             if new_id not in source_ids:
                 source_ids.append(new_id)
+        executable_text = self.executable_rule.toPlainText().strip()
+        executable_rule = json.loads(executable_text) if executable_text else None
         return {
             **meta, "rule_id": self.rule_id.text().strip(),
             "title": self.title.text().strip(),
@@ -197,6 +206,7 @@ class RuleChangeStudioDialog(QDialog):
             "regulatory_criterion": self.criterion.currentText() == "Yes",
             "source_ids": source_ids, "proposed_sources": proposed,
             "rationale": self.rationale.toPlainText().strip(),
+            "executable_rule": executable_rule,
             "author": self.author.text().strip(),
         }
 
@@ -280,6 +290,19 @@ class RuleChangeStudioDialog(QDialog):
             self._persist()
         except ValueError as exc:
             QMessageBox.warning(self, "Review decision blocked", str(exc))
+
+    def open_regression_lab(self):
+        if not self.current_id:
+            QMessageBox.information(self, "Save draft first", "Save a rule draft before opening the regression laboratory.")
+            return
+        item = next(x for x in self.studio["drafts"] if x["draft_id"] == self.current_id)
+        if not item.get("executable_rule"):
+            QMessageBox.warning(self, "Executable rule required",
+                                "Add and save a valid declarative executable rule before running fixtures.")
+            return
+        from .regression_lab_ui import RegressionLaboratoryDialog
+        dialog = RegressionLaboratoryDialog(item, self, profile_directory=self.profile_dir)
+        dialog.exec()
 
     def export_patch(self):
         if not self.current_id:
