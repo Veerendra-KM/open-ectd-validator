@@ -34,13 +34,39 @@ sources:
 rules:
   - rule_id: EU-M1-001
     title: EU Module 1 XML and DTD validation
-    status: not_implemented
+    status: implemented_independent_precheck
     regulatory_criterion: true
     description: >
-      Validate the EU regional Module 1 backbone against the applicable
-      EU regional DTD and implementation guide. The current generic XML
-      parser does not implement EU-specific DTD or metadata rules.
+      Checks eu-regional.xml presence at each detected sequence root and,
+      when the user selects the official local EU regional DTD, validates
+      the XML against that DTD. This does not validate the complete EU M1
+      metadata model or all EU validation criteria.
     source_ids: [eu_module_1, ema_ectd]
+  - rule_id: DTD-001
+    title: Local EU regional DTD load
+    status: implemented_generic
+    regulatory_criterion: false
+    description: >
+      Loads a user-selected local DTD and its relative local modules.
+      Official schema packages are not redistributed by this project.
+    source_ids: [eu_module_1]
+  - rule_id: DTD-002
+    title: EU regional XML DTD conformance
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    description: >
+      Validates eu-regional.xml against the user-selected local EU regional
+      DTD. The user must select the correct current package and preserve
+      companion module paths. This is not complete EU M1 validation.
+    source_ids: [eu_module_1]
+  - rule_id: EU-VAL-001
+    title: EU validation criteria catalogue
+    status: implemented_independent_precheck
+    regulatory_criterion: true
+    description: >
+      The DTD-based regional XML syntax check is implemented as a limited
+      pre-check. Individual EU Validation Criteria v8.2 remain to be mapped.
+    source_ids: [eu_validation, eu_module_1]
   - rule_id: EU-VAL-001
     title: EU validation criteria catalogue
     status: not_implemented
@@ -48,7 +74,7 @@ rules:
     description: >
       EU validation criteria version 8.2 must be mapped individually to
       executable checks and tested with representative EU submission fixtures.
-      No EU criterion is currently claimed as implemented.
+      No individual EU Validation Criteria v8.2 rule is currently claimed as implemented.
     source_ids: [eu_validation, eu_module_1]
   - rule_id: EU-FMT-001
     title: EU accepted file formats and document placement
