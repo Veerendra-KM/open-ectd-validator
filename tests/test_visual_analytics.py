@@ -109,6 +109,9 @@ def test_portfolio_lifecycle_tab_filters_by_application_and_state():
     assert dialog.tabs.count() == 6
     assert dialog.tabs.tabText(5) == "Application lifecycle"
     assert dialog.lifecycle_table.rowCount() == 3
+    assert dialog.lifecycle_table.columnCount() == 11
+    assert dialog.lifecycle_table.isColumnHidden(10)
+    assert dialog.lifecycle_table.item(0, 10) is not None
 
     dialog.lifecycle_application_filter.setCurrentText("NDA 100")
     assert dialog.lifecycle_table.rowCount() == 2
