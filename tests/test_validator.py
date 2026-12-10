@@ -170,3 +170,64 @@ def test_fda_criterion_2_checks_each_sequence(tmp_path: Path) -> None:
     findings = validate_submission(tmp_path, include_fda_criterion_2=True)
     criterion = [item for item in findings if item.rule_id == "FDA-CRIT-0002"]
     assert [item.path for item in criterion] == ["0001/us-regional.xml"]
+
+
+def test_eu_precheck_reports_missing_regional_backbone(tmp_path: Path) -> None:
+    (tmp_path / "0000").mkdir()
+    findings = validate_submission(tmp_path, include_eu_m1_precheck=True)
+    rule = [item for item in findings if item.rule_id == "EU-M1-001"]
+    assert len(rule) == 1
+    assert rule[0].severity == "ERROR"
+    assert rule[0].path == "0000/eu-regional.xml"
+
+
+def test_eu_precheck_checks_each_sequence(tmp_path: Path) -> None:
+    for name in ("0000", "0001"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "0000" / "eu-regional.xml").write_text("<eu-backbone/>", encoding="utf-8")
+    findings = validate_submission(tmp_path, include_eu_m1_precheck=True)
+    rule = [item for item in findings if item.rule_id == "EU-M1-001"]
+    assert [item.path for item in rule] == ["0001/eu-regional.xml"]
+
+
+def test_eu_dtd_validation_passes_with_local_companion_module(tmp_path: Path) -> None:
+    sequence = tmp_path / "0000"
+    sequence.mkdir()
+    xml = sequence / "eu-regional.xml"
+    xml.write_text("<eu-backbone><m1-eu/></eu-backbone>", encoding="utf-8")
+    dtd_dir = tmp_path / "dtd"
+    dtd_dir.mkdir()
+    (dtd_dir / "eu-envelope.mod").write_text(
+        "<!ELEMENT eu-backbone (m1-eu)>\\n<!ELEMENT m1-eu EMPTY>\\n",
+        encoding="utf-8",
+    )
+    dtd = dtd_dir / "eu-regional.dtd"
+    dtd.write_text(
+        '<!ENTITY % envelope SYSTEM "eu-envelope.mod">\\n%envelope;\\n',
+        encoding="utf-8",
+    )
+    findings = validate_submission(
+        tmp_path, include_eu_m1_precheck=True, eu_dtd_path=dtd
+    )
+    assert not [item for item in findings if item.rule_id in {"DTD-001", "DTD-002"}]
+
+
+def test_eu_dtd_validation_reports_invalid_regional_xml(tmp_path: Path) -> None:
+    sequence = tmp_path / "0000"
+    sequence.mkdir()
+    (sequence / "eu-regional.xml").write_text("<eu-backbone><wrong/></eu-backbone>", encoding="utf-8")
+    dtd = tmp_path / "eu-regional.dtd"
+    dtd.write_text(
+        "<!ELEMENT eu-backbone (m1-eu)>\\n<!ELEMENT m1-eu EMPTY>\\n",
+        encoding="utf-8",
+    )
+    findings = validate_submission(
+        tmp_path, include_eu_m1_precheck=True, eu_dtd_path=dtd
+    )
+    assert any(item.rule_id == "DTD-002" for item in findings)
+
+
+def test_eu_precheck_is_opt_in_for_generic_validation(tmp_path: Path) -> None:
+    (tmp_path / "0000").mkdir()
+    findings = validate_submission(tmp_path)
+    assert not [item for item in findings if item.rule_id.startswith("EU-M1-")]
