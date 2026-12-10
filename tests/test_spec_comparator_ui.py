@@ -24,6 +24,8 @@ def test_comparator_dialog_compares_and_populates_sections(tmp_path):
     assert dialog.sections.rowCount() == 1
     assert "changed sections" in dialog.summary.text()
     assert "FDA-CRIT-0002" in dialog.summary.text()
+    assert dialog.classifications.rowCount() == 1
+    assert "modified_validation_criterion" in dialog.classifications.item(0, 0).text()
     assert "Criterion FDA-CRIT-0002 is High." in dialog.details.toPlainText()
     dialog.close()
 
