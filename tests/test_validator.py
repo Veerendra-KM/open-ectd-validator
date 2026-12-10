@@ -231,3 +231,34 @@ def test_eu_precheck_is_opt_in_for_generic_validation(tmp_path: Path) -> None:
     (tmp_path / "0000").mkdir()
     findings = validate_submission(tmp_path)
     assert not [item for item in findings if item.rule_id.startswith("EU-M1-")]
+
+
+
+def test_profile_engine_executes_fda_precheck_and_records_unsupported_rules(tmp_path: Path) -> None:
+    profile = Path(__file__).resolve().parents[1] / "profiles" / "fda_ectd_3_2_2.yaml"
+    (tmp_path / "0000").mkdir()
+    execution_log = []
+    findings = validate_submission(
+        tmp_path, profile_path=profile, execution_log=execution_log
+    )
+    assert any(item.rule_id == "FDA-CRIT-0002" for item in findings)
+    assert any(item["rule_id"] == "FDA-CRIT-0002" and item["status"] == "executed"
+               for item in execution_log)
+    assert any(item["rule_id"] == "FDA-VAL-001" and item["status"] == "skipped_not_implemented"
+               for item in execution_log)
+
+
+def test_profile_engine_uses_selected_eu_dtd_and_reports_missing_configuration(tmp_path: Path) -> None:
+    profile = Path(__file__).resolve().parents[1] / "profiles" / "eu_ectd_3_2_2.yaml"
+    sequence = tmp_path / "0000"
+    sequence.mkdir()
+    (sequence / "eu-regional.xml").write_text("<eu-backbone/>", encoding="utf-8")
+    execution_log = []
+    findings = validate_submission(
+        tmp_path, profile_path=profile, execution_log=execution_log
+    )
+    assert not [item for item in findings if item.rule_id == "EU-M1-001"]
+    assert any(item["rule_id"] == "EU-M1-001" and item["status"] == "executed"
+               for item in execution_log)
+    assert any(item["rule_id"] == "DTD-002" and item["status"] == "skipped_missing_configuration"
+               for item in execution_log)
