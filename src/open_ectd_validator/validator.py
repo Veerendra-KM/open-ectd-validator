@@ -560,6 +560,59 @@ def validate_submission(
     if include_eu_m1_precheck:
         findings.extend(validate_eu_module_1(inventory.root, eu_dtd_path))
 
+    if profile_path is not None:
+        def _eu_presence(context):
+            return [
+                item for item in validate_eu_module_1(context.submission_root)
+                if item.rule_id == "EU-M1-001"
+            ]
+
+        def _eu_dtd(context, rule_id):
+            selected_dtd = context.options.get("eu_dtd_path")
+            if selected_dtd is None:
+                return None
+            return [
+                item for item in validate_eu_module_1(
+                    context.submission_root, selected_dtd
+                )
+                if item.rule_id == rule_id
+            ]
+
+        def _load_dtd(context):
+            selected_dtd = context.options.get("eu_dtd_path")
+            if selected_dtd is None:
+                return None
+            try:
+                etree.DTD(str(selected_dtd))
+            except (etree.DTDParseError, OSError) as exc:
+                return [Finding(
+                    rule_id="DTD-001", severity="ERROR",
+                    message=f"The selected local EU DTD could not be loaded: {exc}",
+                    path=str(selected_dtd),
+                    recommendation="Check the DTD syntax and retain all companion modules at their relative paths.",
+                    category="DTD package",
+                    source="Selected local EU DTD",
+                    technical_detail=str(exc),
+                )]
+            return []
+
+        engine_result = execute_profile(
+            profile_path,
+            inventory.root,
+            handlers={
+                "FDA-CRIT-0002": lambda context: validate_fda_criterion_2(
+                    context.submission_root
+                ),
+                "EU-M1-001": _eu_presence,
+                "DTD-001": _load_dtd,
+                "DTD-002": lambda context: _eu_dtd(context, "DTD-002"),
+            },
+            generic_rule_ids=frozenset({"SEQ-001", "MD5-003"}),
+            options={"eu_dtd_path": eu_dtd_path},
+        )
+        findings.extend(engine_result.findings)
+        if execution_log is not None:
+            execution_log.extend(item.to_dict() for item in engine_result.executions)
     if xsd_path is not None and xsd_target is None:
         findings.append(
             Finding(
