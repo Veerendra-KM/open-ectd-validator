@@ -71,12 +71,14 @@ rules:
 
   - rule_id: FDA-CRIT-1306
     title: Unreferenced file in submission
-    status: planned
+    status: implemented_independent_precheck
     regulatory_criterion: true
     description: >
-      FDA validation criterion 1306 addresses submitted files without a
-      corresponding backbone reference. Cross-checking the complete submission
-      inventory against all applicable backbone references is not yet implemented.
+      Scoped independent pre-check for unreferenced files beneath immediate
+      M1-M5 directories. It compares candidate files with local leaf href
+      references in index.xml. Sequence-level and UTIL resources, exceptional
+      file classes, and the complete FDA file-inventory semantics are outside
+      this implementation. It is not an FDA-certified criterion implementation.
     source_ids: [fda_validation_criteria]
 
   - rule_id: FDA-M1-001
