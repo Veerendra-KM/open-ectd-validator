@@ -112,6 +112,12 @@ class SpecificationComparatorDialog(QDialog):
             QMessageBox.warning(self, "Comparison unavailable", str(exc))
             return
         summary = self.report["summary"]
+        matches = self.report.get("knowledge_base_traceability", [])
+        match_labels = [
+            f"{item.get('criterion_id') or item.get('rule_id')}: {item.get('title', '')}"
+            for item in matches
+        ]
+        match_text = "; ".join(match_labels) if match_labels else "No exact catalogue matches"
         self.summary.setText(
             f"Comparison {self.report['comparison_id']} | "
             f"{summary['changed_sections']} changed sections | "
@@ -119,6 +125,7 @@ class SpecificationComparatorDialog(QDialog):
             f"{summary['removed_hunks']} removals | "
             f"{summary['modified_hunks']} modifications | "
             f"Candidate criteria added: {len(summary['candidate_criteria_added'])}. "
+            f"Exact knowledge-base matches: {match_text}. "
             "Regulatory impact is not confirmed."
         )
         rows = self.report["section_changes"]
