@@ -570,7 +570,7 @@ def validate_fda_criterion_1306(submission_root: str | Path) -> list[Finding]:
                     category="File checks",
                     source="FDA Specifications for eCTD Validation Criteria 4.7 (criterion 1306)",
                     technical_detail=(
-                        "Scope: files beneath immediate m1-m5 directories only. "
+                        "Scope: files beneath immediate M1-M5 directories only. "
                         "Sequence-level and UTIL resources are not assessed by this pre-check."
                     ),
                 ))
