@@ -107,3 +107,25 @@ def test_scanned_pdf_reports_missing_optional_extraction_dependency(tmp_path: Pa
     pdf.write_bytes(b"%PDF-1.4")
     with pytest.raises(ValueError, match="optional 'documents'"):
         extract_document(pdf)
+
+
+
+def test_xml_dtd_and_entity_declarations_are_rejected(tmp_path: Path):
+    xml = tmp_path / "with-dtd.xml"
+    xml.write_text(
+        '<!DOCTYPE root [<!ENTITY x "expanded">]><root>&x;</root>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="does not process DTD"):
+        extract_document(xml)
+
+
+def test_csv_export_neutralizes_spreadsheet_formulas(tmp_path: Path):
+    old = tmp_path / "old.txt"
+    new = tmp_path / "new.txt"
+    old.write_text("1 Scope\nOld text\n", encoding="utf-8")
+    new.write_text("1 Scope\n=HYPERLINK(\"https://example.com\",\"click\")\n", encoding="utf-8")
+    report = compare_specification_versions(old, new)
+    output = write_comparison_csv(report, tmp_path / "safe.csv")
+    exported = output.read_text(encoding="utf-8-sig")
+    assert "'=HYPERLINK" in exported
