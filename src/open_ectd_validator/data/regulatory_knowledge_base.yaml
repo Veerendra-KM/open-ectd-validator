@@ -2,8 +2,8 @@ knowledge_base_version: "1.0.0"
 catalogue_status: "initial_curated_release"
 catalogue_scope: >
   This is a curated terminology and traceability catalogue, not a complete
-  regulatory rulebook. Only FDA criteria 2 and 1306 are populated as criterion
-  records in this release. Other authority terminology is contextual and must
+  regulatory rulebook. FDA criteria 2 through 7 and 1306 are populated as criterion
+  records in this release; other FDA criteria remain outside this curated subset. Other authority terminology is contextual and must
   not be interpreted as executable validation criteria.
 sources:
   ICH_M4_R4:
@@ -293,6 +293,66 @@ criteria:
     effective_date: "2017-04-02"
     implementation_status: "implemented_independent_precheck"
     implementation_scope: "Checks file presence at detected sequence root only; no XML or DTD conformance claim."
+    source_ids: [FDA_CRITERIA_47, FDA_ECTD_322]
+  - id: FDA-CRIT-0003
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "3"
+    title: "Single-file submission"
+    description: "FDA identifies a single-file submission as a high-severity file-check criterion."
+    validation_group: "File Check"
+    severity: "High"
+    effective_date: "2016-05-31"
+    implementation_status: "not_implemented"
+    implementation_scope: "Requires transaction and transport context; no local rule is claimed."
+    source_ids: [FDA_CRITERIA_47]
+  - id: FDA-CRIT-0004
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "4"
+    title: "Submission containing no files"
+    description: "The selected submission package contains no files."
+    validation_group: "File Check"
+    severity: "High"
+    effective_date: "2016-05-31"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "Checks for at least one regular file recursively under the selected package root; does not assess transaction envelope semantics."
+    source_ids: [FDA_CRITERIA_47]
+  - id: FDA-CRIT-0005
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "5"
+    title: "Application mismatch"
+    description: "Application type and number in the FDA form do not match the corresponding us-regional.xml metadata."
+    validation_group: "M1"
+    severity: "High"
+    effective_date: "2017-04-02"
+    implementation_status: "not_implemented"
+    implementation_scope: "Requires reliable FDA form field extraction and regional metadata comparison."
+    source_ids: [FDA_CRITERIA_47, FDA_ECTD_322]
+  - id: FDA-CRIT-0006
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "6"
+    title: "Submission is not in eCTD format"
+    description: "FDA requires applicable submissions to use the eCTD format."
+    validation_group: "General"
+    severity: "High"
+    effective_date: "2017-05-05"
+    implementation_status: "not_implemented"
+    implementation_scope: "Applicability and transaction-level format checks are not yet implemented."
+    source_ids: [FDA_CRITERIA_47, FDA_ECTD_322]
+  - id: FDA-CRIT-0007
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "7"
+    title: "Fillable form not included"
+    description: "An applicable fillable FDA form is missing; expected form depends on submission type and center."
+    validation_group: "General"
+    severity: "High"
+    effective_date: "2018-07-27"
+    implementation_status: "not_implemented"
+    implementation_scope: "Form applicability and content checks by submission type and center are not yet implemented."
     source_ids: [FDA_CRITERIA_47, FDA_ECTD_322]
   - id: FDA-CRIT-1306
     authority: FDA
