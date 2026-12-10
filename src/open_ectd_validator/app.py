@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
     QLineEdit,
+    QInputDialog,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -30,6 +31,7 @@ from .report import build_report, write_csv_report, write_html_report, write_jso
 from .dashboard import build_dashboard_metrics, DEFAULT_SCORE_CONFIG
 from .history import load_report_history, save_report_snapshot
 from .portfolio import build_portfolio_metrics, write_portfolio_html
+from .portfolio_registry import (add_snapshot, load_registry, materialize_projects, register_project, save_registry)
 from .resolution import (
     attach_resolutions, compare_reports, default_store_path,
     load_resolutions, save_resolutions, update_resolution,
@@ -334,24 +336,95 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def show_portfolio_dashboard(self) -> None:
-        sources, _ = QFileDialog.getOpenFileNames(self, "Select validation JSON reports", "", "JSON reports (*.json)")
-        if not sources:
+        registry_path = None
+        try:
+            registry = load_registry()
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            QMessageBox.critical(self, "Portfolio registry unavailable", str(exc))
             return
-        projects = []
-        for source in sources:
+
+        sources, _ = QFileDialog.getOpenFileNames(
+            self, "Import validation JSON snapshots", "",
+            "JSON reports (*.json);;All files (*)",
+        )
+        if sources:
+            existing_ids = [item["metadata"]["project_id"] for item in registry["projects"]]
+            choices = ["Create a new project"] + existing_ids
+            choice, accepted = QInputDialog.getItem(
+                self, "Assign imported snapshots", "Add all selected reports to:",
+                choices, 0, False,
+            )
+            if not accepted:
+                return
+            if choice == "Create a new project":
+                project_id, accepted = QInputDialog.getText(
+                    self, "Register portfolio project", "Unique project identifier:",
+                )
+                if not accepted or not project_id.strip():
+                    return
+                product, accepted = QInputDialog.getText(self, "Project metadata", "Product name:")
+                if not accepted:
+                    return
+                application, accepted = QInputDialog.getText(self, "Project metadata", "Application / submission ID:")
+                if not accepted:
+                    return
+                authority, accepted = QInputDialog.getText(self, "Project metadata", "Regulatory authority (e.g. FDA, EMA):")
+                if not accepted:
+                    return
+            else:
+                project_id = choice
+                current = next(item for item in registry["projects"]
+                               if item["metadata"]["project_id"] == project_id)
+                metadata = current["metadata"]
+                product, application, authority = (
+                    metadata.get("product", ""), metadata.get("application", ""),
+                    metadata.get("authority", ""),
+                )
+
+            register_project(
+                registry, project_id=project_id, product=product,
+                application=application, authority=authority,
+            )
+            imported, skipped = 0, 0
+            for source in sources:
+                try:
+                    report = json.loads(Path(source).read_text(encoding="utf-8"))
+                    if not isinstance(report, dict) or not isinstance(report.get("findings"), list):
+                        skipped += 1
+                        continue
+                    root = Path(report.get("submission_root") or source).expanduser()
+                    sidecar = default_store_path(root)
+                    _, added = add_snapshot(
+                        registry, project_id, source,
+                        resolution_path=sidecar if sidecar.exists() else None,
+                    )
+                    imported += int(added)
+                    skipped += int(not added)
+                except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+                    skipped += 1
+                    QMessageBox.warning(self, "Snapshot skipped", f"{source}\\n{exc}")
             try:
-                report = json.loads(Path(source).read_text(encoding="utf-8"))
-                if not isinstance(report, dict) or not isinstance(report.get("findings"), list):
-                    continue
-            except (OSError, ValueError, json.JSONDecodeError):
-                continue
-            root = Path(report.get("submission_root") or source).expanduser()
-            projects.append({"metadata": {"project": root.name, "product": "Unspecified", "application": "Unspecified", "authority": "Unspecified"}, "reports": [report], "resolutions": {"resolutions": {}}})
-        if not projects:
-            QMessageBox.information(self, "No reports", "No readable validation reports were selected.")
+                save_registry(registry)
+            except OSError as exc:
+                QMessageBox.critical(self, "Registry save failed", str(exc))
+                return
+            QMessageBox.information(
+                self, "Portfolio registry updated",
+                f"New snapshots added: {imported}\\nDuplicates or unreadable reports skipped: {skipped}",
+            )
+
+        projects = materialize_projects(registry)
+        if not any(project["reports"] for project in projects):
+            QMessageBox.information(
+                self, "Portfolio is empty",
+                "Import validation JSON reports to begin building project history.",
+            )
             return
         metrics = build_portfolio_metrics(projects)
-        destination, _ = QFileDialog.getSaveFileName(self, "Export portfolio dashboard", "ectd-portfolio-intelligence.html", "HTML dashboard (*.html)")
+        destination, _ = QFileDialog.getSaveFileName(
+            self, "Export portfolio dashboard", "ectd-portfolio-intelligence.html",
+            "HTML dashboard (*.html)",
+        )
         if not destination:
             return
         try:
@@ -359,7 +432,11 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.critical(self, "Export failed", str(exc))
             return
-        QMessageBox.information(self, "Portfolio exported", "Saved portfolio dashboard to:\n" + destination)
+        QMessageBox.information(
+            self, "Portfolio exported",
+            "Saved persistent portfolio dashboard to:\\n" + destination,
+        )
+
     def export_report(self, report_format: str) -> None:
         if self.last_report is None:
             QMessageBox.information(
