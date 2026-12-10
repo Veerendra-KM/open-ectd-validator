@@ -454,6 +454,34 @@ rule_relationships:
     evidence: "Sequence-root inspection for the required us-regional.xml file."
     remediation: "Restore or generate the correct regional backbone using the applicable FDA M1 specification."
     source_ids: [FDA_CRITERIA_47, FDA_ECTD_322]
+  - rule_id: FDA-CRIT-1034
+    criterion_id: FDA-CRIT-1034
+    term_ids: [ECTD, SEQUENCE, LEAF, LIFECYCLE]
+    module_ids: [M1, M2, M3, M4, M5]
+    evidence: "Inspect leaf operation attributes in each sequence index.xml."
+    remediation: "Confirm the intended lifecycle operation and add the correct operation attribute under the applicable specification."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - rule_id: FDA-CRIT-1068
+    criterion_id: FDA-CRIT-1068
+    term_ids: [ECTD, SEQUENCE, LEAF, MODIFIED_FILE, LIFECYCLE]
+    module_ids: [M1, M2, M3, M4, M5]
+    evidence: "Identify New leaf elements that also carry modified-file."
+    remediation: "Review whether the leaf should be New or whether it should reference a prior current leaf using an appropriate lifecycle operation."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - rule_id: FDA-CRIT-1136
+    criterion_id: FDA-CRIT-1136
+    term_ids: [ECTD, SEQUENCE, LEAF, BACKBONE]
+    module_ids: [M1, M2, M3, M4, M5]
+    evidence: "Inspect leaf elements for a missing href attribute."
+    remediation: "Provide the correct relative path to the content file where required by the governing backbone specification."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
+  - rule_id: FDA-CRIT-1170
+    criterion_id: FDA-CRIT-1170
+    term_ids: [ECTD, SEQUENCE, LEAF, MODIFIED_FILE, LIFECYCLE]
+    module_ids: [M1, M2, M3, M4, M5]
+    evidence: "Inspect Append, Replace and Delete leaf operations for a missing modified-file attribute."
+    remediation: "Resolve the intended prior leaf and provide the appropriate modified-file reference after checking sequence history."
+    source_ids: [FDA_CRITERIA_47, ICH_ECTD_322]
   - rule_id: FDA-CRIT-1306
     criterion_id: FDA-CRIT-1306
     term_ids: [ECTD, SEQUENCE, LEAF, DOCUMENT, BACKBONE]
