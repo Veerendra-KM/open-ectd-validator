@@ -32,9 +32,16 @@ def test_create_plan_preserves_finding_and_captures_traceability():
 
 def test_evidence_and_verification_required_before_approval():
     store = _plan()
-    with pytest.raises(ValueError, match="evidence"):
+    with pytest.raises(ValueError, match="verification"):
         approve_remediation_plan(store, "finding-1", reviewer="QA", note="Approved")
     steps = list(store["remediation_plans"]["finding-1"]["verification_steps"])
+    for step in steps:
+        store = record_verification(
+            store, "finding-1", step["step_id"], status="Pass",
+            result_note="Check completed and evidence retained.", verified_by="QA",
+        )
+    with pytest.raises(ValueError, match="evidence"):
+        approve_remediation_plan(store, "finding-1", reviewer="QA", note="Evidence missing")
     store = add_remediation_evidence(
         store, "finding-1", description="Updated index.xml reviewed",
         evidence_type="Document review", reference="review-record-42", added_by="Publisher",
