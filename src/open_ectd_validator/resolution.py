@@ -58,6 +58,7 @@ def update_resolution(
         "resolution_note": "",
         "created_at": None,
         "updated_at": None,
+        "resolved_at": None,
     })
     timestamp = updated_at or datetime.now(timezone.utc)
     if timestamp.tzinfo is None:
@@ -73,6 +74,10 @@ def update_resolution(
             item[key] = value
     item["created_at"] = item["created_at"] or stamp
     item["updated_at"] = stamp
+    if status in {"Resolved", "Accepted"}:
+        item["resolved_at"] = stamp
+    elif status in {"Open", "In Review"}:
+        item["resolved_at"] = None
     result["resolutions"][finding_id] = item
     result["store_version"] = STORE_VERSION
     return result
@@ -112,6 +117,7 @@ def attach_resolutions(findings: Iterable[dict], store: dict) -> list[dict]:
             "resolution_note": "",
             "created_at": None,
             "updated_at": None,
+            "resolved_at": None,
         }))
         enriched.append(item)
     return enriched
