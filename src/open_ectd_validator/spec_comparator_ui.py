@@ -16,6 +16,8 @@ from .change_impact import (
     save_change_register,
 )
 from .knowledge_base import load_knowledge_base
+from .implementation_planning import build_implementation_plan
+from .implementation_planning_ui import ImplementationPlanDialog
 from .portfolio_registry import load_registry, materialize_projects
 from .spec_comparator import (
     compare_specification_versions, write_comparison_csv,
@@ -29,6 +31,7 @@ class SpecificationComparatorDialog(QDialog):
         self.setWindowTitle("Regulatory Specification Version Comparator")
         self.resize(1050, 780)
         self.report = None
+        self.current_event_id = None
         self.knowledge_base = load_knowledge_base()
 
         root = QVBoxLayout(self)
@@ -97,6 +100,10 @@ class SpecificationComparatorDialog(QDialog):
         record_button.clicked.connect(self.record_as_change)
         root.addLayout(exports)
         root.addWidget(record_button)
+        self.plan_button = QPushButton("Manage proposed rule implementation plan")
+        self.plan_button.setEnabled(False)
+        self.plan_button.clicked.connect(self.manage_implementation_plan)
+        root.addWidget(self.plan_button)
 
     def _browse(self, target: QLineEdit):
         path, _ = QFileDialog.getOpenFileName(
@@ -107,6 +114,8 @@ class SpecificationComparatorDialog(QDialog):
             target.setText(path)
 
     def compare(self):
+        self.current_event_id = None
+        self.plan_button.setEnabled(False)
         if not self.old_path.text().strip() or not self.new_path.text().strip():
             QMessageBox.information(
                 self, "Select two documents",
@@ -285,16 +294,36 @@ class SpecificationComparatorDialog(QDialog):
                 register, event["event_id"], self.knowledge_base,
                 profile_directory, projects,
             )
+            event["implementation_plan"] = build_implementation_plan(
+                event["comparison_reference"], assessment
+            )
             save_change_register(register, register_path)
         except (OSError, ValueError, KeyError) as exc:
             QMessageBox.warning(self, "Change not recorded", str(exc))
             return
+        self.current_event_id = event["event_id"]
+        self.plan_button.setEnabled(True)
         QMessageBox.information(
             self, "Change recorded",
-            "The comparison reference and source-linked candidate impact have been "
-            "saved to the local Regulatory Change Register. A reviewer must verify "
-            "the publication, applicability and required actions.",
+            f"The comparison, source-linked candidate impact and {len(event['implementation_plan']['tasks'])} "
+            "proposed implementation tasks have been saved to the local Regulatory Change Register. "
+            "Reviewers must confirm applicability, assign owners and record regression evidence.",
         )
+
+    def manage_implementation_plan(self):
+        if not self.current_event_id:
+            QMessageBox.information(
+                self, "No recorded change",
+                "Record the current comparison in the Regulatory Change Register first.",
+            )
+            return
+        try:
+            dialog = ImplementationPlanDialog(
+                self.current_event_id, default_change_register_path(), self
+            )
+            dialog.exec()
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.warning(self, "Implementation plan unavailable", str(exc))
 
     def export(self, kind: str):
         if not self.report:
