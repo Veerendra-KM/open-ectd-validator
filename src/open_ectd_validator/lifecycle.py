@@ -11,24 +11,24 @@ from collections import defaultdict
 
 
 def _sequence_and_canonical_path(path):
-    normalized = str(path or "").replace("\\\\", "/")
+    normalized = str(path or "").replace("\\", "/")
     parts = [part for part in normalized.split("/") if part and part != "."]
-    sequence = next((part for part in parts if re.fullmatch(r"\\d{4}", part)), "Unassigned")
-    canonical = "/".join(part for part in parts if not re.fullmatch(r"\\d{4}", part))
+    sequence = next((part for part in parts if re.fullmatch(r"\d{4}", part)), "Unassigned")
+    canonical = "/".join(part for part in parts if not re.fullmatch(r"\d{4}", part))
     return sequence, canonical
 
 
 def _identity(finding):
-    sequence, canonical_path = _sequence_and_canonical_path(finding.get("path"))
+    _, canonical_path = _sequence_and_canonical_path(finding.get("path"))
     payload = {
         "rule_id": str(finding.get("rule_id") or "Unknown"),
         "path": canonical_path,
-        "message": re.sub(r"\\s+", " ", str(finding.get("message") or "")).strip(),
+        "message": re.sub(r"\s+", " ", str(finding.get("message") or "")).strip(),
     }
     digest = hashlib.sha256(
         json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ).hexdigest()[:20]
-    return digest, sequence, canonical_path
+    return digest
 
 
 def build_lifecycle_metrics(reports, *, project=""):
@@ -50,7 +50,8 @@ def build_lifecycle_metrics(reports, *, project=""):
         sequence_counts = defaultdict(int)
         present_this_run = set()
         for finding in report.get("findings", []):
-            key, sequence, canonical_path = _identity(finding)
+            key = _identity(finding)
+            sequence, canonical_path = _sequence_and_canonical_path(finding.get("path"))
             present_this_run.add(key)
             item = tracked[key]
             item["rule_id"] = str(finding.get("rule_id") or "Unknown")
