@@ -19,7 +19,7 @@ import yaml
 from lxml import etree
 
 LAB_SCHEMA_VERSION = 1
-_ALLOWED_OPERATORS = {"path_exists", "path_missing", "file_count_gt", "file_count_eq"}
+_ALLOWED_OPERATORS = {"path_exists", "path_missing", "file_count_gt", "file_count_eq", "xml_xpath_exists", "xml_xpath_count_eq", "xml_xpath_text_equals", "pdf_text_contains", "pdf_page_count_gt", "lifecycle_operation_count_eq"}
 _ALLOWED_SEVERITIES = {"ERROR", "WARNING", "INFO"}
 
 
@@ -50,9 +50,24 @@ def validate_executable_rule(rule: dict[str, Any]) -> list[str]:
         _safe_relative(str(predicate.get("path", "")))
     except ValueError as exc:
         errors.append(str(exc))
-    if operator in {"file_count_gt", "file_count_eq"}:
+    if operator in {"file_count_gt", "file_count_eq", "xml_xpath_count_eq", "pdf_page_count_gt", "lifecycle_operation_count_eq"}:
         if not isinstance(predicate.get("value"), int) or predicate["value"] < 0:
-            errors.append("File-count predicates require a non-negative integer value.")
+            errors.append("Count predicates require a non-negative integer value.")
+    if operator.startswith("xml_xpath_") and (
+        not isinstance(predicate.get("expression"), str) or not predicate["expression"].strip()
+    ):
+        errors.append("XML XPath predicates require a non-empty expression.")
+    if operator == "xml_xpath_text_equals" and not isinstance(predicate.get("expected"), str):
+        errors.append("xml_xpath_text_equals requires an expected text value.")
+    if operator == "pdf_text_contains" and not isinstance(predicate.get("text"), str):
+        errors.append("pdf_text_contains requires a text value.")
+    if operator == "lifecycle_operation_count_eq" and predicate.get("operation") not in {"new", "replace", "append", "delete"}:
+        errors.append("Lifecycle operation must be new, replace, append or delete.")
+    if "namespaces" in predicate and (
+        not isinstance(predicate["namespaces"], dict)
+        or any(not isinstance(k, str) or not isinstance(v, str) for k, v in predicate["namespaces"].items())
+    ):
+        errors.append("XPath namespaces must be a string-to-string mapping.")
     if rule.get("severity", "ERROR") not in _ALLOWED_SEVERITIES:
         errors.append("Executable rule severity must be ERROR, WARNING or INFO.")
     if not isinstance(rule.get("message", "Proposed rule finding"), str):
@@ -87,6 +102,27 @@ def _evaluate_predicate(submission: Path, predicate: dict[str, Any]) -> bool:
         else:
             count = 0
         return count > predicate["value"] if operator == "file_count_gt" else count == predicate["value"]
+
+    from .content_analysis import evaluate_xpath, inspect_pdf, interpret_lifecycle_operations
+    if operator.startswith("xml_xpath_"):
+        result = evaluate_xpath(submission, str(rel), predicate["expression"], predicate.get("namespaces"))
+        if operator == "xml_xpath_exists":
+            return bool(result)
+        if operator == "xml_xpath_count_eq":
+            return len(result) == predicate["value"]
+        if operator == "xml_xpath_text_equals":
+            return bool(result) and str(result[0]).strip() == predicate["expected"]
+    if operator in {"pdf_text_contains", "pdf_page_count_gt"}:
+        analysis = inspect_pdf(submission, str(rel), include_page_text=True)
+        if operator == "pdf_page_count_gt":
+            return analysis["page_count"] > predicate["value"]
+        text_value = "\\n".join(page["text"] or "" for page in analysis["pages"])
+        if not predicate.get("case_sensitive", False):
+            return predicate["text"].casefold() in text_value.casefold()
+        return predicate["text"] in text_value
+    if operator == "lifecycle_operation_count_eq":
+        lifecycle = interpret_lifecycle_operations(target, ectd_version=predicate.get("ectd_version", "3.2.2"))
+        return lifecycle["operation_counts"].get(predicate["operation"], 0) == predicate["value"]
     raise ValueError(f"Unsupported predicate operator: {operator}.")
 
 
