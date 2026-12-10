@@ -91,7 +91,10 @@ def test_html_report_escapes_untrusted_finding_text(tmp_path):
     assert "<bad>" not in rendered
     output = write_html_report(report, tmp_path / "report.html")
     assert output.exists()
-    assert "Detailed findings" in output.read_text(encoding="utf-8")
+    html_text = output.read_text(encoding="utf-8")
+    assert "Detailed findings" in html_text
+    assert "XSD validation" in html_text
+    assert "Local XSD" in html_text
 
 
 def test_report_retains_technical_source_context(tmp_path):
