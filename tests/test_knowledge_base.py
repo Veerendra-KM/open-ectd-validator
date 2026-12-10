@@ -54,6 +54,8 @@ def test_fda_criterion_catalogue_is_explicitly_partial_and_versioned():
     assert get_criterion("5")["implementation_status"] == "not_implemented"
     assert get_criterion("1034")["implementation_status"] == "implemented_independent_precheck"
     assert get_criterion("1170")["severity"] == "Medium"
+    assert get_criterion("1034")["implementation_status"] == "implemented_independent_precheck"
+    assert get_criterion("1170")["severity"] == "Medium"
     assert get_criterion("9999") is None
 
 
