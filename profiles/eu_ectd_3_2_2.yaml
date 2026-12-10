@@ -40,7 +40,7 @@ rules:
       Validate the EU regional Module 1 backbone against the applicable
       EU regional DTD and implementation guide. The current generic XML
       parser does not implement EU-specific DTD or metadata rules.
-    source_ids: [eu_module_1, eu_ectd]
+    source_ids: [eu_module_1, ema_ectd]
   - rule_id: EU-VAL-001
     title: EU validation criteria catalogue
     status: not_implemented
