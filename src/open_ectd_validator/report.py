@@ -139,6 +139,16 @@ def render_html_report(report: dict) -> str:
         for item in report.get("rule_summary", [])
     ) or "<li>No rule findings.</li>"
 
+    categories = "".join(
+        f"<li>{_cell(item['category'])}: {int(item['count'])}</li>"
+        for item in report.get("category_summary", [])
+    ) or "<li>No categorized findings.</li>"
+    duplicates = "".join(
+        f"<li><code>{_cell(item['finding_id'])}</code> "
+        f"{_cell(item['rule_id'])}: {int(item['occurrence_count'])} occurrences</li>"
+        for item in report.get("duplicate_groups", [])
+    ) or "<li>No exact duplicate diagnostics detected.</li>"
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -177,10 +187,17 @@ code {{ overflow-wrap: anywhere; }}
 <div class="metric"><strong>{int(summary.get('warnings', 0))}</strong>Warnings</div>
 <div class="metric"><strong>{int(summary.get('information', 0))}</strong>Informational</div>
 <div class="metric"><strong>{int(summary.get('unique_rules_triggered', 0))}</strong>Rules triggered</div>
+<div class="metric"><strong>{int(summary.get('duplicate_groups', 0))}</strong>Duplicate groups</div>
+<div class="metric"><strong>{int(summary.get('duplicate_occurrences', 0))}</strong>Additional repeated occurrences</div>
 </div>
 <p class="notice">{_cell(report.get('disclaimer', REPORT_DISCLAIMER))}</p>
+<h2>Category summary</h2>
+<ul>{categories}</ul>
 <h2>Rule summary</h2>
 <ul>{rules}</ul>
+<h2>Exact duplicate diagnostics</h2>
+<p>Only matching diagnostic signatures are grouped. Every occurrence remains in the detailed findings below.</p>
+<ul>{duplicates}</ul>
 <h2>Detailed findings</h2>
 <table>
 <thead><tr><th>Severity</th><th>Finding ID</th><th>Rule ID</th><th>Category</th><th>Source</th><th>File / path</th><th>Line</th><th>Column</th><th>Finding</th><th>Recommended action</th><th>Technical detail</th></tr></thead>
