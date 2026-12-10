@@ -411,3 +411,19 @@ Outcome categories are deliberately evidence-based:
 - **No baseline finding:** the finding was not observed in the available pre-action snapshots.
 
 These categories describe snapshot observations only. They do not prove that a corrective action caused the finding to disappear, establish that all related issues are resolved, or indicate regulatory acceptance. Comparisons use stable finding IDs and require snapshots and reviewer sidecars to be imported into the local portfolio registry. The dashboard also appears in the standalone portfolio HTML export.
+
+
+## Regulatory change impact intelligence
+
+The desktop application includes a **Regulatory Change Impact Intelligence** workspace backed by `open_ectd_validator.change_impact`. It provides a local change register for manually recording publications and revisions from official authority sources. Each record can capture authority, source ID, publication and effective dates, previous/new versions, reviewer-entered affected versions, source URL, change summary and review status.
+
+The impact engine matches the selected source ID against explicit source references in the curated knowledge base and YAML validation profiles. It surfaces candidate impacts across:
+- Profile rules and their implementation status.
+- Curated regulatory criteria.
+- Controlled terminology and CTD modules.
+- Version-specific lifecycle operations.
+- Affected profile identifiers.
+
+Change records and impact assessments are stored locally at `~/.open-ectd-validator/regulatory-changes/changes.json`, outside submission packages. Reviewers can move records through New, Under Review, Impact Assessed, Action Required, Implemented, Closed and Not Applicable. Status changes require a reviewer and note and preserve the previous/new status in a review history.
+
+**Important scope boundary:** this is a manually curated source watchlist, not an automatic regulator-site crawler, RSS monitor or legal interpretation service. It does not fetch publications, compare document contents, infer a legal severity, determine whether a change applies to a specific application, or decide implementation deadlines. A source match means only that the local knowledge base or profile explicitly references that source. Reviewers must inspect the current official publication, transition dates, applicability and affected submissions before assigning actions. An incomplete or outdated local catalogue can miss impacts.
