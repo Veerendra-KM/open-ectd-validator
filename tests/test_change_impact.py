@@ -79,8 +79,9 @@ def test_fda_source_assessment_links_criteria_and_profile_rules():
     assert {item["id"] for item in impact["affected_criteria"]} == {
         "FDA-CRIT-0002", "FDA-CRIT-0003", "FDA-CRIT-0004",
         "FDA-CRIT-0005", "FDA-CRIT-0006", "FDA-CRIT-0007",
-        "FDA-CRIT-1034", "FDA-CRIT-1068", "FDA-CRIT-1136",
-        "FDA-CRIT-1170", "FDA-CRIT-1306",
+        "FDA-CRIT-1034", "FDA-CRIT-1051", "FDA-CRIT-1068",
+        "FDA-CRIT-1085", "FDA-CRIT-1102", "FDA-CRIT-1136",
+        "FDA-CRIT-1170", "FDA-CRIT-1289", "FDA-CRIT-1306",
     }
     assert "FDA-ECTD-3.2.2" in impact["affected_profiles"]
     assert impact["human_review_required"] is True
