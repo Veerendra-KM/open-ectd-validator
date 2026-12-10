@@ -53,3 +53,22 @@ def test_registry_invalid_schema_is_rejected(tmp_path):
         assert "Unsupported" in str(exc)
     else:
         raise AssertionError("Expected invalid registry schema to fail")
+
+
+def test_registry_materializes_remediation_plans_from_sidecar(tmp_path):
+    registry_path = tmp_path / "portfolio" / "registry.json"
+    registry = load_registry(registry_path)
+    register_project(registry, project_id="PRJ-REMED", product="Drug",
+                     application="NDA", authority="FDA")
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"generated_at": "2026-12-10T00:00:00Z",
+                                  "findings": [{"finding_id": "f1"}]}), encoding="utf-8")
+    sidecar = tmp_path / "review.json"
+    sidecar.write_text(json.dumps({
+        "resolutions": {}, "audit_events": [],
+        "remediation_plans": {"f1": {"finding_id": "f1", "status": "Verified"}},
+    }), encoding="utf-8")
+    add_snapshot(registry, "PRJ-REMED", report, registry_path=registry_path,
+                 resolution_path=sidecar)
+    projects = materialize_projects(registry)
+    assert projects[0]["resolutions"]["remediation_plans"]["f1"]["status"] == "Verified"
