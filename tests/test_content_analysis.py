@@ -28,7 +28,7 @@ def test_xpath_supports_namespaces_node_sets_and_text_values(tmp_path):
                                   "expression": "boolean(//t:leaf)"})
     assert evaluate_executable_rule(exists, tmp_path)["triggered"] is True
     text_rule = dict(rule, predicate={"operator": "xml_xpath_text_equals", "path": "index.xml",
-                                      "expression": "string(//t:leaf[1]/@id)", "expected": "A"})
+                                      "expression": "string(//t:leaf[1]/@id)", "namespaces": {"t": "urn:test"}, "expected": "A"})
     assert evaluate_executable_rule(text_rule, tmp_path)["triggered"] is True
 
 
@@ -43,11 +43,20 @@ def test_xpath_rejects_external_document_functions_and_path_escape(tmp_path):
 def test_pdf_analysis_extracts_metadata_pages_and_text_layer(tmp_path):
     pypdf = pytest.importorskip("pypdf")
     from pypdf import PdfWriter
-    from pypdf.generic import DecodedStreamObject, NameObject
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
     writer = PdfWriter()
     page = writer.add_blank_page(width=300, height=300)
     writer.add_metadata({"/Title": "Clinical Study Report"})
+    font = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"),
+        NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"),
+    })
+    resources = DictionaryObject({
+        NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})
+    })
+    page[NameObject("/Resources")] = writer._add_object(resources)
     stream = DecodedStreamObject()
     stream.set_data(b"BT /F1 12 Tf 20 200 Td (Clinical Study Report) Tj ET")
     page[NameObject("/Contents")] = writer._add_object(stream)
