@@ -255,6 +255,10 @@ class MainWindow(QMainWindow):
             except OSError as exc:
                 QMessageBox.critical(dialog, "Save failed", str(exc))
                 return
+            if self.last_report is not None:
+                self.last_report["findings"] = attach_resolutions(
+                    self.last_report.get("findings", []), store
+                )
             QMessageBox.information(dialog, "Saved", "Reviewer decision saved outside the submission folder.")
             dialog.accept()
 
