@@ -149,6 +149,7 @@ def test_fda_lifecycle_xpath_prechecks_run_across_all_sequence_indexes(tmp_path)
     statuses = {item.rule_id: item.status for item in result.executions}
     findings = {item.rule_id for item in result.findings}
     for rule_id in ("FDA-CRIT-1034", "FDA-CRIT-1068",
-                    "FDA-CRIT-1136", "FDA-CRIT-1170", "FDA-CRIT-1051",\n                    "FDA-CRIT-1085", "FDA-CRIT-1102", "FDA-CRIT-1289"):
+                    "FDA-CRIT-1136", "FDA-CRIT-1170", "FDA-CRIT-1051",
+                    "FDA-CRIT-1085", "FDA-CRIT-1102", "FDA-CRIT-1289"):
         assert statuses[rule_id] == "executed"
         assert rule_id in findings
