@@ -15,7 +15,7 @@ import re
 from lxml import etree
 
 _XLINK = "http://www.w3.org/1999/xlink"
-_SEQUENCE = re.compile(r"^\\d{4}$")
+_SEQUENCE = re.compile(r"^\d{4}$")
 _ALLOWED = {"new", "replace", "append", "delete"}
 
 
