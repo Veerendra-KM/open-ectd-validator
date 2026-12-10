@@ -151,6 +151,19 @@ def render_html_report(report: dict) -> str:
         for item in report.get("duplicate_groups", [])
     ) or "<li>No exact duplicate diagnostics detected.</li>"
 
+    profile_execution = report.get("profile_execution", {})
+    profile_rules = "".join(
+        "<tr>"
+        f"<td>{_cell(item.get('rule_id'))}</td>"
+        f"<td>{_cell(item.get('title'))}</td>"
+        f"<td>{_cell(item.get('status'))}</td>"
+        f"<td>{_cell(item.get('execution_mode'))}</td>"
+        f"<td>{_cell(item.get('finding_count'))}</td>"
+        f"<td>{_cell(item.get('detail'))}</td>"
+        "</tr>"
+        for item in profile_execution.get("rules", [])
+    ) or '<tr><td colspan="6">No regulatory profile was selected.</td></tr>'
+
     analytics = report.get("quality_analytics", {})
     module_summary = "".join(
         "<li>" + _cell(item["module"]) + ": " + str(int(item["count"])) + "</li>"
@@ -203,6 +216,12 @@ code {{ overflow-wrap: anywhere; }}
 <div class="metric"><strong>{int(summary.get('duplicate_occurrences', 0))}</strong>Additional repeated occurrences</div>
 </div>
 <p class="notice">{_cell(report.get('disclaimer', REPORT_DISCLAIMER))}</p>
+<h2>Regulatory profile execution</h2>
+<p><strong>Profile:</strong> {_cell(profile_execution.get('profile_path'))}</p>
+<table>
+<thead><tr><th>Rule ID</th><th>Rule</th><th>Execution status</th><th>Mode</th><th>Findings</th><th>Execution detail</th></tr></thead>
+<tbody>{profile_rules}</tbody>
+</table>
 <h2>Quality analytics</h2>
 <h3>By CTD module</h3>
 <ul>{module_summary}</ul>
