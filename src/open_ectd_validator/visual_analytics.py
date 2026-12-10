@@ -1,13 +1,14 @@
 """Interactive Qt Charts workspace for validation and publishing quality analytics."""
 
 from collections import defaultdict
+import json
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QPainter
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
-    QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+    QPlainTextEdit, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 from PySide6.QtCharts import (
     QBarCategoryAxis, QBarSet, QBarSeries, QChart, QChartView,
@@ -495,6 +496,8 @@ class VisualAnalyticsDialog(QDialog):
         table = QTableWidget(0, len(columns))
         self.lifecycle_table = table
         table.setHorizontalHeaderLabels([label for _, label in columns])
+        table.setColumnHidden(len(columns) - 1, True)
+        table.cellDoubleClicked.connect(self._show_lifecycle_detail)
         table.setSortingEnabled(True)
         layout.addWidget(table)
 
@@ -516,6 +519,7 @@ class VisualAnalyticsDialog(QDialog):
                     **item,
                     "application": item.get("application") or "Unspecified",
                     "observed_sequences": ", ".join(item.get("observed_sequences", [])),
+                    "lifecycle_id": item.get("lifecycle_id", ""),
                 }
                 for column_index, (key, _) in enumerate(columns):
                     table.setItem(row_index, column_index, QTableWidgetItem(str(values.get(key, ""))))
@@ -542,6 +546,57 @@ class VisualAnalyticsDialog(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setWidget(page)
         self.tabs.addTab(scroll, "Application lifecycle")
+
+    def _show_lifecycle_detail(self, row, _column):
+        lifecycle_id_item = self.lifecycle_table.item(row, self.lifecycle_table.columnCount() - 1)
+        if lifecycle_id_item is None:
+            return
+        lifecycle_id = lifecycle_id_item.text()
+        selected = next(
+            (item for item in (self.portfolio_metrics or {}).get("finding_lifecycle", [])
+             if item.get("lifecycle_id") == lifecycle_id),
+            None,
+        )
+        if selected is None:
+            return
+
+        details = {
+            "finding_identity": {
+                "lifecycle_id": selected.get("lifecycle_id"),
+                "rule_id": selected.get("rule_id"),
+                "message": selected.get("message"),
+                "canonical_path": selected.get("canonical_path"),
+                "lifecycle_state": selected.get("state"),
+                "observed_sequences": selected.get("observed_sequences", []),
+                "first_seen": selected.get("first_seen"),
+                "last_seen": selected.get("last_seen"),
+                "snapshot_count": selected.get("snapshot_count"),
+                "occurrence_count": selected.get("occurrence_count"),
+            },
+            "source_validation_report_evidence": selected.get("evidence", []),
+            "reviewer_audit_history": selected.get("reviewer_history", []),
+            "interpretation": (
+                "Validation evidence is preserved separately from reviewer decisions. "
+                "A finding absent from a later snapshot is not proof of remediation or authority acceptance. "
+                "Audit events are locally stored reviewer history and are not cryptographically tamper-proof."
+            ),
+        }
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Finding drill-down | {selected.get('rule_id', 'Finding')}")
+        dialog.resize(900, 650)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel(
+            "Source snapshots, original diagnostic details, reviewer disposition and audit events. "
+            "Report snapshot paths refer to the local portfolio snapshot store."
+        ))
+        viewer = QPlainTextEdit()
+        viewer.setReadOnly(True)
+        viewer.setPlainText(json.dumps(details, indent=2, ensure_ascii=False))
+        layout.addWidget(viewer)
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.exec()
 
     def _export_portfolio_html(self):
         destination, _ = QFileDialog.getSaveFileName(
