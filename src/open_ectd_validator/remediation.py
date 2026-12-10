@@ -145,11 +145,11 @@ def approve_remediation_plan(store: dict[str, Any], finding_id: str, *,
         raise ValueError("No remediation plan exists for this finding.")
     if not reviewer.strip() or not note.strip():
         raise ValueError("Approving reviewer and note are required.")
-    if not plan.get("evidence"):
-        raise ValueError("At least one evidence record is required before approval.")
     checks = plan.get("verification_steps", [])
     if not checks or any(item.get("status") != "Pass" for item in checks):
         raise ValueError("Every verification step must pass before approval.")
+    if not plan.get("evidence"):
+        raise ValueError("At least one evidence record is required before approval.")
     timestamp = _stamp(approved_at)
     approval = {"approved": True, "reviewer": reviewer.strip(),
                 "approved_at": timestamp, "note": note.strip()}
