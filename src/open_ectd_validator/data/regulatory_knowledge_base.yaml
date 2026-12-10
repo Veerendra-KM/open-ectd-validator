@@ -1,0 +1,355 @@
+knowledge_base_version: "1.0.0"
+catalogue_status: "initial_curated_release"
+catalogue_scope: >
+  This is a curated terminology and traceability catalogue, not a complete
+  regulatory rulebook. Only FDA criteria 2 and 1306 are populated as criterion
+  records in this release. Other authority terminology is contextual and must
+  not be interpreted as executable validation criteria.
+sources:
+  ICH_M4_R4:
+    title: "ICH M4(R4): Organisation of the Common Technical Document"
+    version: "Step 5, 2016-06-15"
+    url: "https://ich.org/guidelines/m4/"
+  ICH_ECTD_322:
+    title: "ICH eCTD Specification v3.2.2"
+    version: "3.2.2, 2008-07-16"
+    url: "https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/"
+  FDA_ECTD_322:
+    title: "FDA eCTD Submission Standards v3.2.2 and Regional M1"
+    version: "Current standards page, accessed 2026-12-10"
+    url: "https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1"
+  FDA_CRITERIA_47:
+    title: "Specifications for eCTD Validation Criteria"
+    version: "4.7, support begins 2026-10-16"
+    url: "https://www.fda.gov/media/87056/download?attachment="
+  EMA_ECTD:
+    title: "EMA eCTD submission guidance and EU Module 1"
+    version: "EU eCTD resources, accessed 2026-12-10"
+    url: "https://esubmission.ema.europa.eu/ectd/index.html"
+  HC_VALIDATION:
+    title: "Health Canada Notice: Validation Rules for eCTD Transactions"
+    version: "5.3, effective 2025-05-31"
+    url: "https://www.canada.ca/en/health-canada/services/drugs-health-products/drug-products/applications-submissions/guidance-documents/ectd/notice-validation-rules-regulatory-transactions-submitted-health-canada-electronic-common-technical-document-format-2016-12-1.html"
+  TGA_M1:
+    title: "TGA eCTD AU Module 1 and Regional Information"
+    version: "3.2, mandatory 2025-11-01"
+    url: "https://www.tga.gov.au/resources/resources/user-guide/ectd-au-module-1-and-regional-information-v32"
+  PMDA_ECTD:
+    title: "PMDA eCTD implementation information"
+    version: "Domestic implementation page, accessed 2026-12-10"
+    url: "https://www.pmda.go.jp/int-activities/int-harmony/ich/0009.html"
+  ICH_ECTD_40:
+    title: "ICH eCTD v4.0 implementation information"
+    version: "Implementation Guide package 1.7, endorsed 2026-06"
+    url: "https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v4-0/"
+terms:
+  - id: ECTD
+    preferred_term: "Electronic Common Technical Document"
+    aliases: ["eCTD", "electronic CTD"]
+    definition: "An electronic submission structure and message format used to transmit CTD-organised regulatory information from an applicant to a regulatory authority."
+    scope: "harmonised_concept"
+    versions: ["3.2.2", "4.0"]
+    source_ids: [ICH_M4_R4, ICH_ECTD_322, ICH_ECTD_40]
+  - id: CTD
+    preferred_term: "Common Technical Document"
+    aliases: ["CTD", "Common Technical Dossier"]
+    definition: "The harmonised organisation of quality, nonclinical and clinical information for regulatory applications. The harmonised CTD comprises Modules 2 through 5; Module 1 is regional."
+    scope: "harmonised_concept"
+    versions: ["CTD"]
+    source_ids: [ICH_M4_R4]
+  - id: SEQUENCE
+    preferred_term: "Sequence"
+    aliases: ["submission sequence", "sequence number"]
+    definition: "A numbered eCTD submission unit in the v3.2.2 lifecycle. A sequence contributes new information and/or lifecycle operations to an application dossier; sequence numbering and transaction semantics are subject to regional implementation."
+    scope: "versioned_concept"
+    versions: ["3.2.2"]
+    source_ids: [ICH_ECTD_322]
+  - id: LEAF
+    preferred_term: "Leaf element"
+    aliases: ["leaf", "document reference"]
+    definition: "An XML backbone element that identifies and provides metadata and a reference to a content file. In v3.2.2, the leaf operation attribute and modified-file relationship support document-level lifecycle management."
+    scope: "versioned_concept"
+    versions: ["3.2.2"]
+    source_ids: [ICH_ECTD_322]
+  - id: MODIFIED_FILE
+    preferred_term: "modified-file"
+    aliases: ["modified file reference"]
+    definition: "The v3.2.2 leaf attribute that identifies the previously submitted leaf being appended, replaced or deleted. It points to the earlier index.xml and a leaf ID; the target must be a valid current leaf."
+    scope: "versioned_concept"
+    versions: ["3.2.2"]
+    source_ids: [ICH_ECTD_322]
+  - id: LIFECYCLE
+    preferred_term: "Document lifecycle management"
+    aliases: ["lifecycle", "document lifecycle"]
+    definition: "The management of submitted document versions and their current or historical relevance across subsequent submissions. It is distinct from reviewer workflow status such as Open or Resolved."
+    scope: "harmonised_concept"
+    versions: ["3.2.2", "4.0"]
+    source_ids: [ICH_ECTD_322, ICH_ECTD_40]
+  - id: SUBMISSION
+    preferred_term: "Submission"
+    aliases: ["regulatory submission", "eCTD submission"]
+    definition: "A package or transmission of regulatory information to an authority. The precise unit called a submission, transaction, sequence, application or dossier can differ by authority and technical version."
+    scope: "harmonised_concept"
+    versions: ["3.2.2", "4.0"]
+    source_ids: [ICH_ECTD_322, FDA_ECTD_322, HC_VALIDATION]
+  - id: APPLICATION
+    preferred_term: "Regulatory application"
+    aliases: ["application", "marketing application"]
+    definition: "The regulatory authorisation or investigational framework to which one or more submissions or transactions relate. Identifiers and lifecycle boundaries are authority-specific."
+    scope: "authority_dependent"
+    versions: ["FDA", "EMA", "Health Canada", "TGA", "PMDA"]
+    source_ids: [FDA_ECTD_322, EMA_ECTD, HC_VALIDATION, TGA_M1, PMDA_ECTD]
+  - id: DOSSIER
+    preferred_term: "Dossier"
+    aliases: ["regulatory dossier", "application dossier"]
+    definition: "The accumulated body of regulatory information associated with a product or application, including initial and subsequent lifecycle submissions."
+    scope: "harmonised_concept"
+    versions: ["3.2.2", "4.0"]
+    source_ids: [ICH_ECTD_322]
+  - id: REGIONAL_M1
+    preferred_term: "Regional Module 1"
+    aliases: ["M1", "regional backbone", "regional administrative information"]
+    definition: "The authority-specific administrative and prescribing-information portion of an eCTD. Unlike Modules 2 through 5, its content, technical implementation and controlled values are defined regionally."
+    scope: "authority_dependent"
+    versions: ["FDA M1 3.3", "EU M1 3.1.1", "AU M1 3.2", "Canada M1", "Japan M1"]
+    source_ids: [ICH_M4_R4, FDA_ECTD_322, EMA_ECTD, HC_VALIDATION, TGA_M1, PMDA_ECTD]
+  - id: BACKBONE
+    preferred_term: "XML backbone"
+    aliases: ["index.xml", "submission backbone"]
+    definition: "The structured XML instance that organises the submission hierarchy, metadata and references to content files. Regional XML backbones may supplement the harmonised backbone."
+    scope: "versioned_concept"
+    versions: ["3.2.2"]
+    source_ids: [ICH_ECTD_322]
+  - id: STF
+    preferred_term: "Study Tagging File"
+    aliases: ["STF"]
+    definition: "A supplemental eCTD v3.2.2 XML structure used to organise and tag study-related content, particularly study reports and associated documents."
+    scope: "versioned_concept"
+    versions: ["3.2.2"]
+    source_ids: [ICH_ECTD_322, FDA_ECTD_322]
+  - id: CONTROLLED_VOCABULARY
+    preferred_term: "Controlled vocabulary"
+    aliases: ["CV", "controlled terms", "valid values"]
+    definition: "A governed list of permitted codes or values for a defined data element. A value set is versioned and may be authority-, region- or technical-version-specific."
+    scope: "versioned_concept"
+    versions: ["3.2.2", "4.0"]
+    source_ids: [FDA_ECTD_322, ICH_ECTD_40]
+  - id: TRANSACTION
+    preferred_term: "Regulatory transaction"
+    aliases: ["transaction", "regulatory activity"]
+    definition: "An authority-defined unit used to receive, identify or process regulatory information. It must not be assumed to be synonymous with an ICH sequence across all authorities."
+    scope: "authority_dependent"
+    versions: ["Health Canada", "TGA", "FDA", "EMA", "PMDA"]
+    source_ids: [HC_VALIDATION, TGA_M1, FDA_ECTD_322, EMA_ECTD, PMDA_ECTD]
+  - id: CONTEXT_OF_USE
+    preferred_term: "Context of Use"
+    aliases: ["CoU", "context-of-use"]
+    definition: "An eCTD v4.0 concept that associates a document with its intended location and regulatory context in the submission. Do not map it directly to a v3.2.2 leaf without applying the v4.0 model."
+    scope: "versioned_concept"
+    versions: ["4.0"]
+    source_ids: [ICH_ECTD_40]
+  - id: DOCUMENT
+    preferred_term: "Document"
+    aliases: ["content document", "file"]
+    definition: "The actual submitted content object, distinct from the backbone element or metadata that references or contextualises it."
+    scope: "harmonised_concept"
+    versions: ["3.2.2", "4.0"]
+    source_ids: [ICH_ECTD_322, ICH_ECTD_40]
+  - id: DTD
+    preferred_term: "Document Type Definition"
+    aliases: ["DTD"]
+    definition: "A grammar that defines permitted XML document structure and content models. eCTD v3.2.2 uses DTD-based specifications for its backbone and relevant regional implementations."
+    scope: "technical_concept"
+    versions: ["3.2.2"]
+    source_ids: [ICH_ECTD_322]
+  - id: XSD
+    preferred_term: "XML Schema Definition"
+    aliases: ["XSD", "XML Schema"]
+    definition: "An XML schema language used to define and validate XML structure and data types. Regional implementations may publish XSDs; do not assume every eCTD version or authority uses the same schema technology."
+    scope: "technical_concept"
+    versions: ["3.2.2", "4.0"]
+    source_ids: [TGA_M1, ICH_ECTD_40]
+  - id: GATEWAY
+    preferred_term: "Electronic submission gateway"
+    aliases: ["gateway", "portal", "submission portal"]
+    definition: "An authority-operated or authority-designated service for electronic transmission and receipt. Transport requirements are separate from content and lifecycle validation."
+    scope: "authority_dependent"
+    versions: ["FDA", "EMA", "Health Canada", "TGA", "PMDA"]
+    source_ids: [FDA_ECTD_322, EMA_ECTD, HC_VALIDATION, TGA_M1, PMDA_ECTD]
+ctd_modules:
+  - id: M1
+    number: "1"
+    title: "Regional Administrative Information and Prescribing Information"
+    harmonised: false
+    description: "Region-specific administrative, legal and prescribing information. Not part of the harmonised CTD core."
+    source_ids: [ICH_M4_R4]
+    sections:
+      - {number: "1.1", title: "Table of Contents of the Submission Including Module 1"}
+      - {number: "1.2", title: "Documents Specific to Each Region"}
+  - id: M2
+    number: "2"
+    title: "Common Technical Document Summaries"
+    harmonised: true
+    description: "Summaries and overviews of quality, nonclinical and clinical information."
+    source_ids: [ICH_M4_R4]
+    sections:
+      - {number: "2.1", title: "CTD Table of Contents (Modules 2-5)"}
+      - {number: "2.2", title: "CTD Introduction"}
+      - {number: "2.3", title: "Quality Overall Summary"}
+      - {number: "2.4", title: "Nonclinical Overview"}
+      - {number: "2.5", title: "Clinical Overview"}
+      - {number: "2.6", title: "Nonclinical Written and Tabulated Summaries"}
+      - {number: "2.7", title: "Clinical Summary"}
+  - id: M3
+    number: "3"
+    title: "Quality"
+    harmonised: true
+    description: "Quality information for drug substance and drug product, including manufacture, controls and stability."
+    source_ids: [ICH_M4_R4]
+    sections:
+      - {number: "3.1", title: "Table of Contents of Module 3"}
+      - {number: "3.2", title: "Body of Data"}
+      - {number: "3.2.S", title: "Drug Substance"}
+      - {number: "3.2.P", title: "Drug Product"}
+      - {number: "3.2.A", title: "Appendices"}
+      - {number: "3.2.R", title: "Regional Information"}
+      - {number: "3.3", title: "Literature References"}
+  - id: M4
+    number: "4"
+    title: "Nonclinical Study Reports"
+    harmonised: true
+    description: "Nonclinical pharmacology, pharmacokinetics and toxicology study reports."
+    source_ids: [ICH_M4_R4]
+    sections:
+      - {number: "4.1", title: "Table of Contents of Module 4"}
+      - {number: "4.2", title: "Study Reports"}
+      - {number: "4.3", title: "Literature References"}
+  - id: M5
+    number: "5"
+    title: "Clinical Study Reports"
+    harmonised: true
+    description: "Clinical study listings, reports and related literature references."
+    source_ids: [ICH_M4_R4]
+    sections:
+      - {number: "5.1", title: "Table of Contents of Module 5"}
+      - {number: "5.2", title: "Tabular Listing of All Clinical Studies"}
+      - {number: "5.3", title: "Clinical Study Reports"}
+      - {number: "5.4", title: "Literature References"}
+lifecycle_operations:
+  - id: V322_NEW
+    version: "3.2.2"
+    operation: "new"
+    definition: "The leaf has no relationship to previously submitted leaf elements."
+    target_required: false
+    modified_file_required: false
+    content_file_expected: true
+    semantic_note: "Multiple new leaves may occur in one CTD element or across the application lifecycle."
+    source_ids: [ICH_ECTD_322]
+  - id: V322_APPEND
+    version: "3.2.2"
+    operation: "append"
+    definition: "A new leaf is associated with an existing leaf so that both the prior and appended information remain relevant to review."
+    target_required: true
+    modified_file_required: true
+    content_file_expected: true
+    semantic_note: "The specification discourages using append merely to associate two leaves in one submission, but allows appropriate cases and recommends consulting the authority for same-sequence use."
+    source_ids: [ICH_ECTD_322]
+  - id: V322_REPLACE
+    version: "3.2.2"
+    operation: "replace"
+    definition: "A new leaf replaces an existing leaf; the earlier leaf remains in historical sequence content but is no longer current for review."
+    target_required: true
+    modified_file_required: true
+    content_file_expected: true
+    semantic_note: "The target must be a current leaf. A replaced leaf cannot be targeted again by later modified-file relationships."
+    source_ids: [ICH_ECTD_322]
+  - id: V322_DELETE
+    version: "3.2.2"
+    operation: "delete"
+    definition: "A leaf operation marks a previously submitted leaf as no longer relevant to review; no new content file is submitted for the delete operation."
+    target_required: true
+    modified_file_required: true
+    content_file_expected: false
+    semantic_note: "The checksum attribute is empty for the delete leaf. The target must be a current leaf and cannot be targeted again after deletion."
+    source_ids: [ICH_ECTD_322]
+  - id: V40_CONTEXT_OF_USE
+    version: "4.0"
+    operation: "context-of-use lifecycle model"
+    definition: "eCTD v4.0 represents document placement and lifecycle relationships using its v4.0 message, document and Context of Use model."
+    target_required: null
+    modified_file_required: null
+    content_file_expected: null
+    semantic_note: "This catalogue intentionally does not map v3.2.2 New/Append/Replace/Delete semantics or XML attributes onto v4.0. A version-specific parser and rule model are required."
+    source_ids: [ICH_ECTD_40]
+criteria:
+  - id: FDA-CRIT-0002
+    authority: FDA
+    standard: "eCTD v3.2.2 / US Regional M1 v3.3"
+    criterion_id: "2"
+    title: "Missing us-regional.xml"
+    description: "The required US regional backbone file is missing from the sequence."
+    validation_group: "File checks"
+    severity: "High"
+    effective_date: "2017-04-02"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "Checks file presence at detected sequence root only; no XML or DTD conformance claim."
+    source_ids: [FDA_CRITERIA_47, FDA_ECTD_322]
+  - id: FDA-CRIT-1306
+    authority: FDA
+    standard: "eCTD v3.2.2 / US DTD 3.3"
+    criterion_id: "1306"
+    title: "No leaf element for file"
+    description: "A file in the submission inventory is not represented by a corresponding leaf reference."
+    validation_group: "File checks"
+    severity: "High"
+    effective_date: "2022-03-01"
+    implementation_status: "implemented_independent_precheck"
+    implementation_scope: "Scoped M1-M5 file inventory comparison only; exceptional file classes and full FDA inventory semantics are not assessed."
+    source_ids: [FDA_CRITERIA_47]
+authority_terminology:
+  - authority: FDA
+    jurisdiction: "United States"
+    terms:
+      - {term: "Application", definition: "The regulatory application context, commonly identified by an FDA application type and number; exact lifecycle scope depends on the submission program.", source_ids: [FDA_ECTD_322]}
+      - {term: "Submission", definition: "An eCTD package transmitted to CDER or CBER as an initial application, amendment, supplement or report, as applicable.", source_ids: [FDA_ECTD_322]}
+      - {term: "US Regional Module 1", definition: "FDA-specific administrative information implemented through the applicable US regional specification and controlled values.", source_ids: [FDA_ECTD_322]}
+      - {term: "Valid Values", definition: "FDA-published controlled-value resources used by applicable regional M1 data elements; use the version effective for the submission context.", source_ids: [FDA_ECTD_322]}
+  - authority: EMA
+    jurisdiction: "European Union"
+    terms:
+      - {term: "EU Module 1", definition: "The EU regional administrative module and its technical implementation, separate from the harmonised Modules 2-5.", source_ids: [EMA_ECTD]}
+      - {term: "CAP", definition: "Centrally authorised product; EMA-specific procedural and submission context.", source_ids: [EMA_ECTD]}
+      - {term: "NAP", definition: "Nationally authorised product; EU regulatory context involving national competent authorities.", source_ids: [EMA_ECTD]}
+      - {term: "eSubmission Gateway", definition: "EMA/European regulatory electronic submission channel; gateway packaging and delivery rules are distinct from eCTD content rules.", source_ids: [EMA_ECTD]}
+  - authority: Health Canada
+    jurisdiction: "Canada"
+    terms:
+      - {term: "Regulatory Transaction", definition: "Health Canada terminology for an electronic regulatory submission event assessed against the applicable transaction validation rules.", source_ids: [HC_VALIDATION]}
+      - {term: "REP", definition: "Regulatory Enrolment Process; structured product and regulatory activity information used in applicable Health Canada submission workflows.", source_ids: [HC_VALIDATION]}
+      - {term: "Canadian Module 1", definition: "Health Canada-specific regional information and backbone content.", source_ids: [HC_VALIDATION]}
+  - authority: TGA
+    jurisdiction: "Australia"
+    terms:
+      - {term: "Regulatory Activity", definition: "TGA-specific regulatory activity context associated with an application or submission; use the current AU regional specification.", source_ids: [TGA_M1]}
+      - {term: "AU Module 1", definition: "Australian regional administrative information and regional backbone defined by the applicable TGA M1 specification.", source_ids: [TGA_M1]}
+      - {term: "Sequence Matrix", definition: "A TGA regional support resource used to describe or constrain applicable sequence types and relationships; not a universal ICH vocabulary.", source_ids: [TGA_M1]}
+  - authority: PMDA
+    jurisdiction: "Japan"
+    terms:
+      - {term: "Domestic eCTD implementation", definition: "Japan-specific implementation requirements and supporting materials published by PMDA; do not infer that all domestic terms are harmonised globally.", source_ids: [PMDA_ECTD]}
+      - {term: "Japanese Regional Module 1", definition: "Japan-specific administrative and regulatory content defined by PMDA's applicable regional technical package.", source_ids: [PMDA_ECTD]}
+rule_relationships:
+  - rule_id: FDA-CRIT-0002
+    criterion_id: FDA-CRIT-0002
+    term_ids: [ECTD, SEQUENCE, REGIONAL_M1, BACKBONE]
+    module_ids: [M1]
+    evidence: "Sequence-root inspection for the required us-regional.xml file."
+    remediation: "Restore or generate the correct regional backbone using the applicable FDA M1 specification."
+    source_ids: [FDA_CRITERIA_47, FDA_ECTD_322]
+  - rule_id: FDA-CRIT-1306
+    criterion_id: FDA-CRIT-1306
+    term_ids: [ECTD, SEQUENCE, LEAF, DOCUMENT, BACKBONE]
+    module_ids: [M1, M2, M3, M4, M5]
+    evidence: "Compare discovered content files beneath M1-M5 with leaf href references."
+    remediation: "Determine whether the file should be referenced, relocated or excluded under the applicable FDA rules."
+    source_ids: [FDA_CRITERIA_47]
