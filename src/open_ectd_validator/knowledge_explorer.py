@@ -222,8 +222,10 @@ class RegulatoryKnowledgeExplorer(QDialog):
                 table.setItem(row, col, item)
         if records:
             table.selectRow(0)
+            self._show_selected(tab)
         else:
             self._details[tab].setPlainText("No catalogue entries match this search.")
+            self.open_source.setEnabled(False)
 
     def _apply_filter(self, query: str) -> None:
         needle = query.casefold().strip()
