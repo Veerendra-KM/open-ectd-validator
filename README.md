@@ -629,3 +629,16 @@ A production authority rule pack still needs a criterion-by-criterion evidence p
 6. Release only the approved versioned profile patch.
 
 The current FDA catalogue remains partial (including the explicitly documented criteria 2 through 7, 1034, 1051, 1068, 1085, 1102, 1136, 1170, 1289 and 1306). EU checks remain limited to the implemented regional backbone/DTD and selected pre-checks; the provisional accepted-format matrix must be verified against the official annex before being treated as definitive. ICH terminology and v4.0 infrastructure are not a complete executable ICH validation pack. No FDA/EMA/ICH certification or authority acceptance is claimed.
+
+
+## ICH sequence history intelligence
+
+The **ICH Sequence History Intelligence Engine** reconstructs document lifecycle state across ordered four-digit eCTD sequence folders using each sequence's `index.xml`. The first adapter is limited to **eCTD v3.2.2**:
+
+- Applies New, Replace, Append and Delete operations to an in-memory active-document register.
+- Preserves a logical document identifier and event history across append and replacement chains.
+- Resolves `modified-file` references using exact or sequence-normalized paths; ambiguous and unresolved targets are reported rather than guessed.
+- Flags missing or unreadable indexes, unsafe references, unsupported operations, missing document files and duplicate active paths.
+- Exports a deterministic JSON lifecycle report with sequence summaries, operation counts, event-level evidence, active documents and limitations.
+
+The engine reads the selected submission and writes reports only to the caller-selected destination. It does not modify eCTD content. Missing operation attributes are treated as New for this v3.2.2 adapter. The implementation does not claim complete ICH conformance, authority-specific exception handling, or v4.0 support. eCTD v4.0 requires a separate Context of Use model and is intentionally rejected by this adapter.
