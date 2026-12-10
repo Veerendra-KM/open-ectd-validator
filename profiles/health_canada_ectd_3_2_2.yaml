@@ -1,0 +1,64 @@
+profile_id: HC-ECTD-3.2.2
+name: Health Canada eCTD v3.2.2 with Canadian Module 1
+authority: Health Canada
+ectd_version: "3.2.2"
+module_1_version: "Canadian Module 1 Backbone guidance (current edition to be pinned)"
+description: >
+  Reference catalogue for Health Canada eCTD submissions. It records the
+  current published Health Canada validation-rule baseline and its dependency
+  on ICH v3.2.2 and Canadian Module 1/REP requirements. Rule implementation
+  is not claimed by this profile.
+
+sources:
+  hc_validation:
+    title: Health Canada Validation Rules for eCTD Regulatory Transactions
+    version: "5.3 (effective 2025-05-31)"
+    url: https://www.canada.ca/en/health-canada/services/drugs-health-products/drug-products/applications-submissions/guidance-documents/ectd/notice-validation-rules-regulatory-transactions-submitted-health-canada-electronic-common-technical-document-format-2016-12-1.html
+  hc_preparation:
+    title: Preparation of Drug Regulatory Activities in eCTD Format
+    version: "current Health Canada guidance page; verify revision before rule coding"
+    url: https://www.canada.ca/en/health-canada/services/drugs-health-products/drug-products/applications-submissions/guidance-documents/ectd.html
+  hc_module_1:
+    title: Creation of the Canadian Module 1 Backbone
+    version: "current guidance; revision to be pinned from controlled document"
+    url: https://www.canada.ca/en/health-canada/services/drugs-health-products/drug-products/applications-submissions/guidance-documents/ectd.html
+  ich_ectd:
+    title: ICH eCTD Specification
+    version: "3.2.2"
+    url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/
+
+rules:
+  - rule_id: HC-VAL-001
+    title: Health Canada validation rules catalogue
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Health Canada validation rules version 5.3 must be transcribed and
+      implemented individually. Rule identifiers, severity, exceptions,
+      and REP-related conditions must be preserved from the source.
+    source_ids: [hc_validation, hc_preparation]
+  - rule_id: HC-M1-001
+    title: Canadian Module 1 backbone validation
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Canadian regional XML, metadata, file placement, and Module 1
+      requirements are not implemented. The current generic parser is not
+      a Canadian backbone validator.
+    source_ids: [hc_module_1, hc_preparation]
+  - rule_id: HC-REP-001
+    title: Regulatory Enrolment Process metadata checks
+    status: not_implemented
+    regulatory_criterion: true
+    description: >
+      Validate applicable REP identifiers and metadata against the current
+      Health Canada guidance and controlled values. Not implemented.
+    source_ids: [hc_validation, hc_preparation]
+  - rule_id: ICH-SEQ-001
+    title: ICH v3.2.2 sequence and lifecycle validation
+    status: planned
+    regulatory_criterion: true
+    description: >
+      Full sequence lifecycle and cross-sequence document relationships
+      are planned separately from Canadian regional checks.
+    source_ids: [ich_ectd]
