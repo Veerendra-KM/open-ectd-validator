@@ -33,6 +33,14 @@ def test_compare_reports_added_removed_modified_text_and_section(tmp_path: Path)
     assert report["summary"]["changed_sections"] == 2
     assert report["summary"]["candidate_criteria_added"] == ["FDA-CRIT-1306"]
     assert report["summary"]["candidate_dates_added"] == ["2026-04-01"]
+    assert any(
+        item.get("criterion_id") == "FDA-CRIT-0002"
+        for item in report["knowledge_base_traceability"]
+    )
+    assert any(
+        item.get("criterion_id") == "FDA-CRIT-1306"
+        for item in report["knowledge_base_traceability"]
+    )
     assert any(item["change_type"] == "modified" for item in report["change_hunks"])
     assert report["review_status"] == "Pending human regulatory review"
     assert report["interpretation"]["regulatory_impact_confirmed"] is False
