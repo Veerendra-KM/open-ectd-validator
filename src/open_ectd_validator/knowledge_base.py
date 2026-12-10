@@ -15,11 +15,14 @@ import yaml
 
 def load_knowledge_base(path: str | Path | None = None) -> dict[str, Any]:
     """Load and structurally validate the packaged YAML knowledge base."""
-    source = Path(path) if path is not None else (
-        Path(str(files("open_ectd_validator").joinpath("data", "regulatory_knowledge_base.yaml")))
-    )
     try:
-        data = yaml.safe_load(source.read_text(encoding="utf-8"))
+        if path is None:
+            text = files("open_ectd_validator").joinpath(
+                "data", "regulatory_knowledge_base.yaml"
+            ).read_text(encoding="utf-8")
+        else:
+            text = Path(path).read_text(encoding="utf-8")
+        data = yaml.safe_load(text)
     except (OSError, UnicodeError, yaml.YAMLError) as exc:
         raise ValueError(f"Could not load regulatory knowledge base: {exc}") from exc
     if not isinstance(data, dict):
@@ -40,14 +43,24 @@ def load_knowledge_base(path: str | Path | None = None) -> dict[str, Any]:
             raise ValueError(f"Knowledge base section {section!r} must be a list.")
 
     source_ids = set(data["sources"])
+    def validate_source_references(value: Any, location: str) -> None:
+        if isinstance(value, dict):
+            unknown = set(value.get("source_ids", [])) - source_ids
+            if unknown:
+                raise ValueError(
+                    f"Unknown source IDs in {location}: {', '.join(sorted(unknown))}"
+                )
+            for key, child in value.items():
+                validate_source_references(child, f"{location}.{key}")
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                validate_source_references(child, f"{location}[{index}]")
+
     for section in ("terms", "ctd_modules", "lifecycle_operations", "criteria",
                     "authority_terminology", "rule_relationships"):
-        for item in data[section]:
-            if not isinstance(item, dict):
-                raise ValueError(f"Every entry in {section!r} must be a mapping.")
-            unknown = set(item.get("source_ids", [])) - source_ids
-            if unknown:
-                raise ValueError(f"Unknown source IDs in {section}: {', '.join(sorted(unknown))}")
+        if any(not isinstance(item, dict) for item in data[section]):
+            raise ValueError(f"Every entry in {section!r} must be a mapping.")
+        validate_source_references(data[section], section)
 
     _require_unique(data["terms"], "id", "terms")
     _require_unique(data["ctd_modules"], "id", "ctd_modules")
