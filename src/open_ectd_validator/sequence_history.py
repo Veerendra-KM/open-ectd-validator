@@ -165,6 +165,14 @@ def build_sequence_history(submission_root: str | Path, *,
                               if key == target or key == canonical_target
                               or item["canonical_path"] == canonical_target]
                 candidates = sorted(set(candidates))
+                # A basename collision is evidence of ambiguity, never a safe
+                # basis for selecting one document.
+                basename_matches = [
+                    key for key, item in active.items()
+                    if item["canonical_path"].endswith("/" + canonical_target)
+                ]
+                if len(basename_matches) > 1:
+                    candidates = sorted(set(basename_matches))
                 if len(candidates) != 1:
                     event["status"] = (
                         "ambiguous_modified_file" if candidates
