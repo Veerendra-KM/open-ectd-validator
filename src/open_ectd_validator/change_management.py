@@ -18,6 +18,7 @@ from .change_impact import (
     update_change_status,
 )
 from .knowledge_base import load_knowledge_base
+from .portfolio_registry import load_registry, materialize_projects
 
 
 class RegulatoryChangeDialog(QDialog):
@@ -34,6 +35,10 @@ class RegulatoryChangeDialog(QDialog):
         )
         self.knowledge_base = load_knowledge_base()
         self.register = load_change_register(self.register_path)
+        try:
+            self.portfolio_projects = materialize_projects(load_registry())
+        except (OSError, ValueError, KeyError):
+            self.portfolio_projects = []
 
         root = QVBoxLayout(self)
         root.addWidget(QLabel(
@@ -155,7 +160,8 @@ class RegulatoryChangeDialog(QDialog):
             event["source_title"] = source_record.get("title", "")
             add_change_event(self.register, event)
             assessment = assess_and_store_change(
-                self.register, event["event_id"], self.knowledge_base, self.profile_directory
+                self.register, event["event_id"], self.knowledge_base,
+                self.profile_directory, self.portfolio_projects
             )
             save_change_register(self.register, self.register_path)
         except (OSError, ValueError) as exc:
