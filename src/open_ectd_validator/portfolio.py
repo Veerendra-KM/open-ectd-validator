@@ -43,10 +43,31 @@ def build_portfolio_metrics(projects, *, as_of=None, overdue_after_hours=72):
         authority_counts[authority] += 1
         reports = sorted(project.get("reports") or [], key=lambda r: r.get("generated_at") or "")
         latest = reports[-1] if reports else {"findings": [], "summary": {}}
+        resolution_store = project.get("resolutions") or {}
+        decisions = resolution_store.get("resolutions", {})
+        audit_events = resolution_store.get("audit_events", [])
         lifecycle = build_lifecycle_metrics(reports, project=project_id)
+        for lifecycle_item in lifecycle["findings"]:
+            evidence_ids = {
+                entry.get("finding_id") for entry in lifecycle_item.get("evidence", [])
+                if entry.get("finding_id")
+            }
+            for entry in lifecycle_item.get("evidence", []):
+                finding_id = entry.get("finding_id")
+                entry["review_decision"] = dict(decisions.get(finding_id, {
+                    "status": "Open", "reviewer": "", "comment": "",
+                    "resolution_note": "", "created_at": None,
+                    "updated_at": None, "resolved_at": None,
+                }))
+            lifecycle_item["reviewer_history"] = [
+                dict(event) for event in audit_events
+                if event.get("finding_id") in evidence_ids
+            ]
+            lifecycle_item["reviewer_history"].sort(
+                key=lambda event: str(event.get("occurred_at") or "")
+            )
         lifecycle_findings.extend(dict(item, product=product, application=application, authority=authority) for item in lifecycle["findings"])
         lifecycle_timelines.extend(dict(row, project=project_id, product=product, application=application, authority=authority) for row in lifecycle["timeline"])
-        decisions = (project.get("resolutions") or {}).get("resolutions", {})
         findings = []
 
         for raw in latest.get("findings", []):
