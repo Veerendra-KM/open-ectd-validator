@@ -59,7 +59,13 @@ Leaf references are resolved relative to the sequence folder containing the inde
 The YAML profile catalogue keeps specification versions and implementation status explicit:
 
 - `profiles/fda_ectd_3_2_2.yaml`: FDA eCTD v3.2.2 / US Regional DTD 3.3 profile. It includes the independent, opt-in Criterion 2 file-presence pre-check.
-- `profiles/fda_ectd_4_0.yaml`: FDA eCTD v4.0 reference catalogue. This is **not an executable v4.0 validator**. All v4.0 regulatory rules are marked `not_implemented`.
+- `profiles/fda_ectd_4_0.yaml`: FDA eCTD v4.0 reference catalogue. This is **not an executable v4.0 validator**.
+- `profiles/eu_ectd_3_2_2.yaml` and `profiles/eu_ectd_4_0.yaml`: EU regional profiles for ICH v3.2.2 and v4.0.
+- `profiles/health_canada_ectd_3_2_2.yaml`: Health Canada v3.2.2 regional profile.
+- `profiles/australia_ectd_3_2_2.yaml` and `profiles/australia_ectd_4_0.yaml`: TGA regional profiles for ICH v3.2.2 and v4.0.
+- `profiles/japan_ectd_4_0.yaml`: PMDA domestic v4.0 reference profile.
+
+These regional manifests are currently reference catalogues, not executable country validators. Their regulatory rules are explicitly marked `not_implemented` or `planned`.
 
 Rule statuses are explicit:
 
@@ -73,11 +79,11 @@ The v3.2.2 FDA criterion 2 check verifies only the presence of `us-regional.xml`
 
 ### eCTD v4.0 support status
 
-The current v4.0 profile records these FDA reference baselines, accessed 2026-12-09:
+The FDA v4.0 profile records these reference baselines (ICH package version updated to the June 2026 endorsement):
 
 | Specification | Version recorded |
 | --- | --- |
-| ICH eCTD v4.0 Implementation Guide Package | 1.6 |
+| ICH eCTD v4.0 Implementation Guide Package | 1.7 |
 | ICH Controlled Vocabulary package | CV ReadMe 1.0.3; Code List 7.0 |
 | FDA Regional eCTD v4.0 Module 1 Implementation Guide | 1.9 |
 | FDA Regional Controlled Vocabulary package | 1.2 |
@@ -89,6 +95,21 @@ The v4.0 profile is a specification inventory and implementation boundary, not p
 A real v4.0 implementation needs a separate message-model parser and schema-validation path using the official ICH v4.0 schema package, plus FDA Regional Module 1 rules, controlled-vocabulary checks, and criterion-by-criterion tests against the matching FDA v4.0 validation criteria and Technical Conformance Guide. The official ICH schema archive contains both `coreschemas` and `schema` directories; preserve the complete directory structure when configuring local schema validation. Regulatory schema packages are not bundled in this repository.
 
 FDA currently accepts new applications in eCTD v4.0 and supports forward compatibility for existing v3.2.2 applications. Confirm current agency and application-specific requirements before use.
+
+### Regional profile baselines checked on 2026-12-10
+
+| Jurisdiction | eCTD track | Regional baseline recorded | Status in this repository |
+| --- | --- | --- | --- |
+| European Union | v3.2.2 | EU M1 3.1.1; validation criteria 8.2; harmonised guidance 6.0.1 | Reference catalogue only |
+| European Union | v4.0 | EU IG draft 1.3; CV 4; validation criteria 1.1 final | Reference catalogue only; transition underway |
+| Health Canada | v3.2.2 | Validation rules 5.3, effective 2025-05-31; Canadian M1/REP references | Reference catalogue only |
+| Australia (TGA) | v3.2.2 | AU Module 1 and Regional Information 3.2; validation criteria 3.2 | Reference catalogue only |
+| Australia (TGA) | v4.0 | AU Module 1 v4.0 package published April 2025; pilot/adoption status must be reconfirmed | Reference catalogue only |
+| Japan (PMDA) | v4.0 | Domestic implementation package updated 2026-11-12; package sub-version pending extraction | Reference catalogue only |
+
+**Important transition notes:** EU eCTD v4.0 is optional for new CAP MAAs and is moving toward strongly recommended use from Q1 2027 and mandatory use from Q1 2028; v3.2.2 remains accepted during transition. Health Canada's published v3.2.2 validation rules are version 5.3. ICH's regional implementation roadmap lists Canada's v4.0 voluntary implementation in 2028 and mandatory implementation in 2030, so a Canadian v4.0 executable profile should wait for the regulator's own implementation package. TGA's v4.0 package and Japan's domestic package are recorded as separate v4.0 tracks, not inferred from v3.2.2 rules.
+
+The profile catalogue intentionally does not yet include GCC or Thailand rules. We need their current authority-specific technical packages and validation criteria before creating defensible rule manifests; a generic regional placeholder would risk suggesting nonexistent coverage.
 
 ## Quick start
 
