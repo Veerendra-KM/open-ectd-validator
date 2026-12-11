@@ -26,6 +26,7 @@ def build_document_history_metrics(history: dict[str, Any]) -> dict[str, Any]:
         status = event.get("status")
         if document_id:
             timeline_event = {
+                "document_id": document_id,
                 "step": len(timelines[document_id]) + 1,
                 "event_index": event_index,
                 "sequence": event.get("sequence"),
