@@ -677,3 +677,16 @@ The Document Content Intelligence workflow now includes a **Page-by-page** view 
 A **Structured tables** view uses the optional `pdfplumber` dependency (included in the `documents` extra) to extract table candidates into rows and cells. It reports added, removed and modified table candidates and identifies changed cell coordinates with original/replacement values. Install document support with `pip install -e ".[documents]"` (or the development extra used by the project). If `pdfplumber` is unavailable or extraction fails, the report records that status rather than implying there are no tables.
 
 Table extraction is layout-based, not guaranteed semantic reconstruction. It may miss borderless or complex tables, split/merge cells incorrectly, or assign a different extraction index after layout changes. Table matching currently uses page number and extraction order. Page-level text comparison uses embedded text only; scanned/image-only pages remain unassessed without OCR. These views preserve the same comparison ID and optional eCTD v3.2.2 Replace-event linkage, and reviewer evidence continues to be appended to the existing local audit sidecar.
+
+
+### Document Change Impact Intelligence
+
+The PDF comparison workflow can generate a **Change impact** assessment from the same comparison evidence and optional eCTD v3.2.2 Replace-event link. It provides:
+
+- Candidate CTD module mapping from the lifecycle href, modified-file reference and document paths.
+- Candidate CTD section references detected in changed text and paths, with the lexical mapping basis shown.
+- Correlation with the current validation report's findings using exact document-path or shared-module matches.
+- Reviewer-oriented HTML export and an embedded JSON assessment.
+- A lifecycle audit event that retains the impact-assessment ID, candidate module IDs and correlated-finding count when comparison evidence is recorded.
+
+The mapping is intentionally conservative. A module path indicates a likely dossier location, while a section number found in text may be a citation rather than the document's actual section. Finding correlation does not prove causality. The report preserves unmapped evidence and clearly identifies the matching basis. It does not determine regulatory significance, clinical or scientific impact, legal applicability, severity, compliance, remediation or authority acceptance. Reviewer confirmation against the applicable product, authority, specification and submission context is required.
