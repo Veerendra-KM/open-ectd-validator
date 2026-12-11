@@ -86,7 +86,8 @@ def import_impact_assessment(
         raise ValueError("Project ID is required.")
     result = json.loads(json.dumps(store))
     existing = {
-        (item.get("project_id"), item.get("assessment_id"), item.get("candidate_key"))
+        (item.get("project_id"), item.get("product"), item.get("application"),
+         item.get("authority"), item.get("assessment_id"), item.get("candidate_key"))
         for item in result.get("reviews", [])
     }
     candidates = assessment.get("candidate_impacts", []) or [{
@@ -99,7 +100,10 @@ def import_impact_assessment(
             f"{candidate.get('module_id', 'Unmapped')}:"
             + ",".join(candidate.get("candidate_sections", []))
         )
-        key = (project_id, assessment.get("assessment_id"), candidate_key)
+        key = (project_id, str(product).strip() or "Unspecified",
+               str(application).strip() or "Unspecified",
+               str(authority).strip() or "Unspecified",
+               assessment.get("assessment_id"), candidate_key)
         if key in existing:
             continue
         review_id = uuid.uuid4().hex
