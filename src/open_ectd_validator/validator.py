@@ -15,6 +15,7 @@ from .models import Finding
 from .profiles import load_profile
 from .rule_engine import execute_profile
 from .scanner import scan_submission
+from .v3_validation import validate_v3_package
 
 SEQUENCE_NAME = re.compile(r"^\d{4}$")
 MD5_TOKEN = re.compile(r"(?i)(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")
@@ -683,6 +684,7 @@ def validate_submission(
         selected_profile is None or selected_profile.ectd_version == "3.2.2"
     )
     if use_v3_package_checks:
+        findings.extend(validate_v3_package(inventory.root))
         for index_file in inventory.files:
             if index_file.name.lower() == "index.xml":
                 findings.extend(_check_leaf_references(index_file, inventory.root))
