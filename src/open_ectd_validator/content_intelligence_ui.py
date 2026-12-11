@@ -7,7 +7,7 @@ from pathlib import Path
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
-    QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout,
 )
 
 from .content_intelligence import compare_pdf_documents, link_comparison_to_audit_trail
@@ -76,6 +76,7 @@ class DocumentContentIntelligenceDialog(QDialog):
         self.summary = QLabel("Choose an original and replacement PDF to begin.")
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
+        tabs = QTabWidget()
         self.changes = QTableWidget(0, 4)
         self.changes.setHorizontalHeaderLabels(
             ["Change", "Original text", "Replacement text", "Line reference"]
@@ -83,11 +84,41 @@ class DocumentContentIntelligenceDialog(QDialog):
         self.changes.setWordWrap(True)
         self.changes.setAlternatingRowColors(True)
         self.changes.horizontalHeader().setStretchLastSection(True)
-        layout.addWidget(self.changes)
+        tabs.addTab(self.changes, "Text changes")
+
+        page_tab = QVBoxLayout()
+        self.page_summary = QTableWidget(0, 4)
+        self.page_summary.setHorizontalHeaderLabels(
+            ["Page", "Status", "Original characters", "Replacement characters"]
+        )
+        self.page_summary.setAlternatingRowColors(True)
+        page_tab.addWidget(self.page_summary)
+        self.page_details = QTableWidget(0, 4)
+        self.page_details.setHorizontalHeaderLabels(
+            ["Page", "Original page text", "Replacement page text", "Detected changes"]
+        )
+        self.page_details.setWordWrap(True)
+        self.page_details.setAlternatingRowColors(True)
+        self.page_details.horizontalHeader().setStretchLastSection(True)
+        page_tab.addWidget(self.page_details)
+        page_widget = QWidget()
+        page_widget.setLayout(page_tab)
+        tabs.addTab(page_widget, "Page-by-page")
+
+        self.table_changes = QTableWidget(0, 5)
+        self.table_changes.setHorizontalHeaderLabels(
+            ["Page", "Table", "Change", "Original rows", "Replacement rows / cell changes"]
+        )
+        self.table_changes.setWordWrap(True)
+        self.table_changes.setAlternatingRowColors(True)
+        self.table_changes.horizontalHeader().setStretchLastSection(True)
+        tabs.addTab(self.table_changes, "Structured tables")
+
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
-        self.details.setPlaceholderText("Heading, table-candidate and metadata differences appear here.")
-        layout.addWidget(self.details)
+        self.details.setPlaceholderText("Heading, metadata, lifecycle and extraction details appear here.")
+        tabs.addTab(self.details, "Details and limitations")
+        layout.addWidget(tabs)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
         buttons.rejected.connect(self.reject)
@@ -135,8 +166,54 @@ class DocumentContentIntelligenceDialog(QDialog):
             ]
             for column, value in enumerate(values):
                 self.changes.setItem(row_index, column, QTableWidgetItem(value))
+        page_rows = self.comparison.get("page_comparison", {}).get("pages", [])
+        self.page_summary.setRowCount(len(page_rows))
+        for row_index, item in enumerate(page_rows):
+            values = [
+                str(item["page"]), item["status"],
+                str(item["original_character_count"]),
+                str(item["replacement_character_count"]),
+            ]
+            for column, value in enumerate(values):
+                self.page_summary.setItem(row_index, column, QTableWidgetItem(value))
+
+        page_details = self.comparison.get("page_comparison", {}).get("page_details", [])
+        self.page_details.setRowCount(len(page_details))
+        for row_index, item in enumerate(page_details):
+            detected = "\\n".join(
+                f"{change['change_type']}: "
+                f"{' | '.join(change.get('original_text', []))} => "
+                f"{' | '.join(change.get('replacement_text', []))}"
+                for change in item.get("changes", [])
+            )
+            values = [
+                str(item["page"]), item.get("original_text", ""),
+                item.get("replacement_text", ""), detected or item["status"],
+            ]
+            for column, value in enumerate(values):
+                self.page_details.setItem(row_index, column, QTableWidgetItem(value))
+
+        table_data = self.comparison.get("structured_table_comparison", {})
+        table_rows = table_data.get("changes", [])
+        self.table_changes.setRowCount(len(table_rows))
+        for row_index, item in enumerate(table_rows):
+            cell_changes = "; ".join(
+                f"R{cell['row']}C{cell['column']}: {cell.get('original')!r} => {cell.get('replacement')!r}"
+                for cell in item.get("cell_changes", [])
+            )
+            values = [
+                str(item["page"]), str(item["table_index"]), item["change_type"],
+                json.dumps(item.get("original_rows", []), ensure_ascii=False),
+                json.dumps(item.get("replacement_rows", []), ensure_ascii=False)
+                + (("\\n" + cell_changes) if cell_changes else ""),
+            ]
+            for column, value in enumerate(values):
+                self.table_changes.setItem(row_index, column, QTableWidgetItem(value))
+
         detail = {
             "summary": self.comparison.get("summary"),
+            "page_comparison_summary": self.comparison.get("page_comparison", {}).get("summary"),
+            "structured_table_comparison": self.comparison.get("structured_table_comparison"),
             "heading_comparison": self.comparison.get("heading_comparison"),
             "table_comparison": self.comparison.get("table_comparison"),
             "metadata_changes": self.comparison.get("metadata_changes"),
