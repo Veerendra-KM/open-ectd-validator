@@ -534,8 +534,20 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             QMessageBox.warning(self, "Reviewer data unavailable", str(exc))
             store = {"resolutions": {}}
+        sequence_history = None
+        try:
+            sequence_history = build_sequence_history(
+                self.selected_folder, ectd_version="3.2.2"
+            )
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(
+                self, "Document history unavailable",
+                f"Validation analytics will open without the document-history tab.\\n{exc}",
+            )
         from .visual_analytics import VisualAnalyticsDialog
-        dialog = VisualAnalyticsDialog(history, store, self)
+        dialog = VisualAnalyticsDialog(
+            history, store, self, sequence_history_result=sequence_history
+        )
         dialog.exec()
 
     def show_portfolio_dashboard(self) -> None:
