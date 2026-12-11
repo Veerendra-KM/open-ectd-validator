@@ -308,6 +308,7 @@ def build_traceability_matrix(registry):
         change = changes[link["change_id"]]
         evidence = evidence_by_link.get(link["link_id"], [])
         rows.append({
+            "link_id": link["link_id"],
             "change_id": change["change_id"], "source_title": change["source_title"],
             "authority": link["authority"], "source_version": change.get("old_version", ""),
             "target_version": change.get("new_version", ""),
