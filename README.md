@@ -726,3 +726,22 @@ The **Regulatory Impact Portfolio Dashboard** aggregates review workload across 
 The default overdue indicator uses a configurable 72-hour operational age threshold measured from the review item's `created_at` timestamp. It is not a regulatory deadline or submission due-date calculation. Items without a parseable creation timestamp are not classified as overdue. Reviewer workload is not a performance ranking, and reviewer-confirmed/rejected decisions are not regulatory authority determinations.
 
 The registry is local to the current user profile. It is not a multi-user database or concurrent collaboration service. Back up the registry and any referenced evidence files using the organization's records-management process. The audit trail is operational history, not a cryptographically tamper-proof record. No original eCTD submission files are changed by this workflow.
+
+
+## Regulatory Change-to-Submission Traceability
+
+The **Regulatory Change-to-Submission Traceability** workspace links a regulatory specification comparison to explicit project, product, application, authority and document-version records. Import a specification comparison JSON produced by the Regulatory Specification Comparator, identify the source authority/title and version pair, then create one or more application/document links.
+
+The local registry is stored at `~/.open-ectd-validator/traceability/registry.json`, outside eCTD submission packages. It preserves:
+- Source comparison ID, old/new source document SHA-256 fingerprints, filenames, candidate criterion identifiers, semantic classifications and comparison summary.
+- Authority, source title/reference, old and new source versions, and candidate effective date.
+- Project/product/application/authority mapping and document ID/path, old/new document versions, eCTD sequence and lifecycle operation.
+- Links to existing impact-review IDs, reviewer applicability decisions, rationale, owner and target date.
+- Implementation evidence references, evidence type, outcome, recorder, optional local file path and SHA-256 fingerprint.
+- Append-only operational audit events for registration, application linking, reviewer decisions, implementation status and evidence records.
+
+Applicability decisions are Pending, Applicable, Not Applicable or Needs Assessment. A final Applicable/Not Applicable decision requires a reviewer and written rationale. Effective dates are stored as candidates and remain unverified until a reviewer confirms them against the controlling source. Implementation states are Not Assessed, Not Applicable, Planned, In Progress, Implemented and Verified. Verified requires a reviewer rationale and at least one recorded passing/verified evidence item. Evidence files are not copied or changed; only their location and fingerprint are recorded.
+
+The traceability matrix reports regulatory changes, linked applications/documents, document versions, review decision, implementation owner/status and evidence count. Filters are available in the engine API, and a self-contained HTML report can be exported. Registry writes use an atomic temporary-file replacement. Re-importing the same source comparison is idempotent by comparison/source fingerprint; repeated application/document links are deduplicated.
+
+This is a local single-user registry, not a concurrent multi-user collaboration platform. Audit history is operational and not tamper-proof. User-entered document versions do not prove deployed content identity unless corroborated by evidence. A link does not establish legal applicability, regulatory impact, a deadline or authority acceptance. Verified implementation is a reviewer workflow state, not regulator approval. No source specification or eCTD package is modified.
