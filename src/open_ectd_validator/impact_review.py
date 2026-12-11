@@ -86,7 +86,7 @@ def import_impact_assessment(
         raise ValueError("Project ID is required.")
     result = json.loads(json.dumps(store))
     existing = {
-        (item.get("assessment_id"), item.get("candidate_key"))
+        (item.get("project_id"), item.get("assessment_id"), item.get("candidate_key"))
         for item in result.get("reviews", [])
     }
     candidates = assessment.get("candidate_impacts", []) or [{
@@ -99,7 +99,7 @@ def import_impact_assessment(
             f"{candidate.get('module_id', 'Unmapped')}:"
             + ",".join(candidate.get("candidate_sections", []))
         )
-        key = (assessment.get("assessment_id"), candidate_key)
+        key = (project_id, assessment.get("assessment_id"), candidate_key)
         if key in existing:
             continue
         review_id = uuid.uuid4().hex
@@ -236,22 +236,33 @@ def add_impact_evidence(
 
 
 def summarize_impact_reviews(store: dict[str, Any]) -> dict[str, Any]:
+    """Summarize decisions across distinct project/product/application/authority scopes."""
     reviews = store.get("reviews", [])
     by_status = {status: sum(item.get("status") == status for item in reviews)
                  for status in sorted(REVIEW_STATUSES)}
-    by_project: dict[str, dict[str, Any]] = {}
+    by_application: dict[tuple, dict[str, Any]] = {}
     for item in reviews:
-        project_id = item.get("project_id", "Unassigned")
-        project = by_project.setdefault(project_id, {
-            "project_id": project_id, "product": item.get("product"),
-            "application": item.get("application"), "authority": item.get("authority"),
+        key = (
+            item.get("project_id", "Unassigned"),
+            item.get("product", "Unspecified"),
+            item.get("application", "Unspecified"),
+            item.get("authority", "Unspecified"),
+        )
+        group = by_application.setdefault(key, {
+            "project_id": key[0], "product": key[1],
+            "application": key[2], "authority": key[3],
             "total": 0, "by_status": {status: 0 for status in sorted(REVIEW_STATUSES)},
         })
-        project["total"] += 1
-        project["by_status"][item["status"]] += 1
-    return {"total": len(reviews), "by_status": by_status,
-            "projects": list(by_project.values())}
-
+        group["total"] += 1
+        group["by_status"][item["status"]] += 1
+    return {
+        "total": len(reviews),
+        "by_status": by_status,
+        "applications": sorted(
+            by_application.values(),
+            key=lambda item: (item["project_id"], item["application"], item["authority"]),
+        ),
+    }
 
 def get_impact_review_audit(store: dict[str, Any], review_id: str) -> list[dict[str, Any]]:
     return [event for event in store.get("audit_events", [])
