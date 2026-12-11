@@ -26,6 +26,12 @@ class RegulatoryImpactPortfolioDialog(QDialog):
         self.kpis = QLabel()
         self.kpis.setWordWrap(True)
         root.addWidget(self.kpis)
+        self.distribution = QLabel()
+        self.distribution.setWordWrap(True)
+        root.addWidget(self.distribution)
+        self.activity = QLabel()
+        self.activity.setWordWrap(True)
+        root.addWidget(self.activity)
 
         filters = QHBoxLayout()
         self.project_filter = QComboBox()
@@ -145,6 +151,29 @@ class RegulatoryImpactPortfolioDialog(QDialog):
             ]
             for col, value in enumerate(values):
                 self.application_table.setItem(row, col, QTableWidgetItem(str(value)))
+        module_text = " · ".join(f"{key}: {value}" for key, value in metrics["module_distribution"].items())
+        owner_text = " · ".join(f"{key}: {value}" for key, value in metrics["owner_workload"].items())
+        self.distribution.setText(
+            f"CTD module distribution: {module_text or 'No data'}\\n"
+            f"Reviewer workload: {owner_text or 'No data'}"
+        )
+        review_names = {item.get("review_id"): item for item in self.store.get("reviews", [])}
+        events = sorted(
+            self.store.get("audit_events", []),
+            key=lambda event: str(event.get("occurred_at") or ""), reverse=True,
+        )[:8]
+        activity_lines = []
+        for event in events:
+            record = review_names.get(event.get("review_id"), {})
+            changes = event.get("changes", {})
+            decision = next((value.get("new") for value in changes.values()
+                             if value.get("new") in {"Confirmed", "Rejected", "Pending", "In Review", "Deferred", "Needs More Information"}), "")
+            activity_lines.append(
+                f"{event.get('occurred_at', '')} · {record.get('application', 'Unknown application')} · "
+                f"{event.get('actor', 'Unspecified')} · {event.get('event_type', 'event')} "
+                f"{('· ' + decision) if decision else ''}"
+            )
+        self.activity.setText("Recent review activity: " + (" | ".join(activity_lines) if activity_lines else "No audit events recorded."))
         self.review_table.setRowCount(len(filtered))
         for row, item in enumerate(filtered):
             candidate = item.get("candidate_impact") or {}
