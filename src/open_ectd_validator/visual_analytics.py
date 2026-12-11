@@ -18,6 +18,7 @@ from PySide6.QtCharts import (
 from .dashboard import build_dashboard_metrics
 from .management_export import write_management_csv, write_management_html
 from .portfolio import write_portfolio_html
+from .sequence_history_analytics import build_document_history_metrics
 
 
 class _InteractiveChartView(QChartView):
@@ -259,10 +260,64 @@ def _application_comparison_chart(portfolio_metrics):
     return chart
 
 
+def _document_timeline_chart(events, document_id=""):
+    chart = QChart()
+    chart.setTitle(f"Document lifecycle timeline · {document_id}" if document_id
+                   else "Select a document to inspect its lifecycle")
+    if not events:
+        chart.setTitle("No processed lifecycle events for this document")
+        return chart
+    operation_values = {"new": 1, "replace": 2, "append": 3, "delete": 4}
+    series = QLineSeries()
+    series.setName(document_id or "Document")
+    series.setPointsVisible(True)
+    for event in events:
+        y_value = operation_values.get(event.get("operation"), 0)
+        series.append(float(event.get("step", 0)), float(y_value))
+    chart.addSeries(series)
+    x_axis, y_axis = QValueAxis(), QValueAxis()
+    x_axis.setTitleText("Document event order")
+    x_axis.setRange(0, max(2, len(events) + 1))
+    x_axis.setLabelFormat("%d")
+    y_axis.setTitleText("Operation code: 1 New · 2 Replace · 3 Append · 4 Delete")
+    y_axis.setRange(0.5, 4.5)
+    y_axis.setTickCount(5)
+    y_axis.setLabelFormat("%d")
+    chart.addAxis(x_axis, Qt.AlignBottom)
+    chart.addAxis(y_axis, Qt.AlignLeft)
+    series.attachAxis(x_axis)
+    series.attachAxis(y_axis)
+    return chart
+
+
+def _replacement_chain_chart(chains):
+    chart = QChart()
+    chart.setTitle("Replacement events by logical document")
+    if not chains:
+        chart.setTitle("No replacement chains in the reconstructed history")
+        return chart
+    bars = QBarSeries()
+    values = QBarSet("Replacement steps")
+    for chain in chains:
+        values.append(int(chain.get("replacement_count", 0)))
+    bars.append(values)
+    chart.addSeries(bars)
+    categories = QBarCategoryAxis()
+    categories.append([str(item.get("document_id", ""))[:22] for item in chains])
+    axis = QValueAxis()
+    axis.setRange(0, max(1, max(item.get("replacement_count", 0) for item in chains) * 1.15))
+    axis.setLabelFormat("%d")
+    chart.addAxis(categories, Qt.AlignBottom)
+    chart.addAxis(axis, Qt.AlignLeft)
+    bars.attachAxis(categories)
+    bars.attachAxis(axis)
+    return chart
+
+
 class VisualAnalyticsDialog(QDialog):
     """Tabbed interactive charts, heatmap, reviewer analytics and management exports."""
 
-    def __init__(self, reports, store, parent=None, portfolio_metrics=None):
+    def __init__(self, reports, store, parent=None, portfolio_metrics=None, sequence_history_result=None):
         super().__init__(parent)
         self.setWindowTitle("Open eCTD Validator | Visual Analytics")
         self.resize(1180, 820)
@@ -270,6 +325,10 @@ class VisualAnalyticsDialog(QDialog):
         self.store = store
         self.metrics = build_dashboard_metrics(reports, store)
         self.portfolio_metrics = portfolio_metrics
+        self.document_history_metrics = (
+            build_document_history_metrics(sequence_history_result)
+            if sequence_history_result is not None else None
+        )
         self.score_inputs = {"severity_weights": {}, "status_multipliers": {}}
         root = QVBoxLayout(self)
         self.tabs = QTabWidget()
@@ -280,6 +339,8 @@ class VisualAnalyticsDialog(QDialog):
         self._build_reviewers()
         self._build_rules()
         self._build_exports()
+        if self.document_history_metrics is not None:
+            self._build_document_history_workspace()
         if self.portfolio_metrics is not None:
             self._build_lifecycle_workspace()
             self._build_remediation_workspace()
@@ -548,6 +609,125 @@ class VisualAnalyticsDialog(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setWidget(page)
         self.tabs.addTab(scroll, "Application lifecycle")
+
+
+
+    def _build_document_history_workspace(self):
+        """Visualise reconstructed document timelines, replacement chains and state deltas."""
+        metrics = self.document_history_metrics or {}
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        summary = metrics.get("summary", {})
+        layout.addWidget(QLabel(
+            f"Tracked documents: {summary.get('tracked_documents', 0)}  |  "
+            f"Replacement chains: {summary.get('documents_with_replacements', 0)}  |  "
+            f"Replacement events: {summary.get('replacement_events', 0)}  |  "
+            f"State transitions: {summary.get('state_transitions', 0)}"
+        ))
+        layout.addWidget(QLabel(
+            "Timelines and comparisons are derived from successfully processed v3.2.2 lifecycle events. "
+            "They represent active package references, not file-content equivalence or regulatory acceptance."
+        ))
+
+        document_rows = metrics.get("document_timelines", [])
+        document_filter = QComboBox()
+        document_filter.addItem("All documents")
+        document_filter.addItems([row["document_id"] for row in document_rows])
+        self.document_history_filter = document_filter
+        layout.addWidget(QLabel("Select logical document"))
+        layout.addWidget(document_filter)
+
+        timeline_holder = QWidget()
+        timeline_layout = QVBoxLayout(timeline_holder)
+        timeline_layout.setContentsMargins(0, 0, 0, 0)
+        timeline_layout.addWidget(_chart_view(_document_timeline_chart([])))
+        layout.addWidget(timeline_holder)
+
+        layout.addWidget(_chart_view(_replacement_chain_chart(
+            metrics.get("replacement_chains", [])
+        )))
+        chain_table = QTableWidget(0, 5)
+        chain_table.setHorizontalHeaderLabels([
+            "Document ID", "Sequence", "Chain step", "Replaced path", "Replacement path"
+        ])
+        self.replacement_chain_table = chain_table
+        layout.addWidget(QLabel("Replacement-chain transitions"))
+        layout.addWidget(chain_table)
+
+        state_table = QTableWidget(0, 6)
+        state_table.setHorizontalHeaderLabels([
+            "Document ID", "Sequence", "Operation", "Before state",
+            "After state", "Reference changes"
+        ])
+        self.document_state_table = state_table
+        layout.addWidget(QLabel("Before / after active-document state"))
+        layout.addWidget(state_table)
+
+        def refresh():
+            selected = document_filter.currentText()
+            selected_rows = [
+                row for row in document_rows
+                if selected == "All documents" or row["document_id"] == selected
+            ]
+            selected_events = [
+                event for row in selected_rows for event in row.get("events", [])
+            ]
+            chart_id = selected if selected != "All documents" else "All documents"
+            self._replace_chart(
+                timeline_layout,
+                _document_timeline_chart(selected_events, chart_id),
+            )
+
+            chain_rows = []
+            for chain in metrics.get("replacement_chains", []):
+                if selected != "All documents" and chain["document_id"] != selected:
+                    continue
+                for step in chain.get("steps", []):
+                    chain_rows.append([
+                        chain["document_id"], step.get("sequence"),
+                        step.get("chain_step"), step.get("from_href"),
+                        step.get("to_href"),
+                    ])
+            chain_table.setRowCount(len(chain_rows))
+            for row_index, values in enumerate(chain_rows):
+                for column_index, value in enumerate(values):
+                    chain_table.setItem(
+                        row_index, column_index,
+                        QTableWidgetItem("" if value is None else str(value)),
+                    )
+
+            state_rows = [
+                item for item in metrics.get("state_comparisons", [])
+                if selected == "All documents" or item["document_id"] == selected
+            ]
+            state_table.setRowCount(len(state_rows))
+            for row_index, item in enumerate(state_rows):
+                changes = []
+                if item.get("added_paths"):
+                    changes.append("Added: " + ", ".join(item["added_paths"]))
+                if item.get("removed_paths"):
+                    changes.append("Removed: " + ", ".join(item["removed_paths"]))
+                values = [
+                    item.get("document_id"), item.get("sequence"), item.get("operation"),
+                    " | ".join(item.get("before_state", [])) or "(not active)",
+                    " | ".join(item.get("after_state", [])) or "(not active)",
+                    "; ".join(changes) or "No reference change",
+                ]
+                for column_index, value in enumerate(values):
+                    state_table.setItem(
+                        row_index, column_index,
+                        QTableWidgetItem(str(value)),
+                    )
+            for table in (chain_table, state_table):
+                table.resizeColumnsToContents()
+
+        document_filter.currentTextChanged.connect(lambda _value: refresh())
+        refresh()
+        layout.addWidget(QLabel(metrics.get("interpretation", "")))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(page)
+        self.tabs.addTab(scroll, "Document history")
 
     def _build_remediation_workspace(self):
         """Compare remediation plan progress with later imported validation snapshots."""
