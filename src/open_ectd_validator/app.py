@@ -47,6 +47,7 @@ from .knowledge_base import get_rule_relationship
 from .sequence_history import build_sequence_history, write_sequence_history_report
 from .content_intelligence_ui import DocumentContentIntelligenceDialog
 from .impact_review_ui import ImpactReviewWorkspaceDialog
+from .impact_portfolio_ui import RegulatoryImpactPortfolioDialog
 from .remediation import (
     add_remediation_evidence, approve_remediation_plan, create_remediation_plan,
     record_verification, update_remediation_plan,
@@ -132,6 +133,8 @@ class MainWindow(QMainWindow):
         content_intelligence_button.clicked.connect(self.show_document_content_intelligence)
         impact_review_button = QPushButton("Open regulatory impact review workspace")
         impact_review_button.clicked.connect(self.show_impact_review_workspace)
+        impact_portfolio_button = QPushButton("Open regulatory impact portfolio dashboard")
+        impact_portfolio_button.clicked.connect(self.show_impact_portfolio_dashboard)
         self.finding_context_picker = QComboBox()
         self.finding_context_picker.setPlaceholderText("Select a finding to inspect its regulatory context")
         finding_context_button = QPushButton("Explain selected finding")
@@ -166,6 +169,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(sequence_history_button)
         layout.addWidget(content_intelligence_button)
         layout.addWidget(impact_review_button)
+        layout.addWidget(impact_portfolio_button)
         layout.addWidget(QLabel("Finding knowledge drill-down"))
         layout.addWidget(self.finding_context_picker)
         layout.addWidget(finding_context_button)
@@ -701,6 +705,13 @@ class MainWindow(QMainWindow):
             dialog.exec()
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Impact review workspace unavailable", str(exc))
+
+    def show_impact_portfolio_dashboard(self) -> None:
+        try:
+            dialog = RegulatoryImpactPortfolioDialog(self)
+            dialog.exec()
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Impact portfolio unavailable", str(exc))
 
     def show_document_content_intelligence(self) -> None:
         if self.selected_folder is None:
