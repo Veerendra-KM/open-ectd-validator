@@ -230,12 +230,7 @@ class RegulatoryTraceabilityDialog(QDialog):
         if row < 0 or row >= len(getattr(self, "matrix_rows", [])):
             QMessageBox.information(self, "Select a traceability link", "Select a row in the traceability table first.")
             return None
-        selected = self.matrix_rows[row]
-        return next((item["link_id"] for item in self.registry["links"]
-                     if item.get("change_id") == selected["change_id"]
-                     and item.get("project_id") == selected["project_id"]
-                     and item.get("application") == selected["application"]
-                     and item.get("document_id") == selected["document_id"]), None)
+        return self.matrix_rows[row]["link_id"]
 
     def _record_decision(self):
         link_id = self._selected_link_id()
