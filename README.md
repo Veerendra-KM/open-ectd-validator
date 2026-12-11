@@ -653,3 +653,19 @@ The local **Visual Analytics** workspace can now load the selected submission's 
 - Before/after active-reference comparisons for each processed lifecycle event, including added and removed paths.
 
 This view uses the sequence-history engine's processed events and does not compare the binary contents of PDF or other documents. It does not infer regulatory acceptance or prove that a replacement is substantively equivalent. The feature is limited to the current v3.2.2 adapter.
+
+## Document Content Intelligence Engine
+
+The desktop application includes a **Document Content Intelligence** workflow for comparing an original PDF with a replacement PDF selected from the local filesystem. It can optionally associate the comparison with a processed eCTD v3.2.2 Replace event from the selected submission's sequence history.
+
+The engine records:
+- SHA-256 fingerprints, local source paths, page counts and available PDF metadata for both documents.
+- Text-layer additions, removals and modified line blocks, with original/replacement line references.
+- Candidate heading changes using numbered-heading and uppercase-line heuristics.
+- Candidate table-line changes using delimiter and multi-column spacing heuristics.
+- Literal PDF metadata field changes and a concise document-level comparison summary.
+- Lifecycle context including logical document ID, sequence, operation, leaf ID and href references when a Replace event is selected.
+
+The comparison can be exported as JSON. **Record in lifecycle audit trail** appends a reviewer-attributed evidence event to the existing local reviewer sidecar at the submission's `.open-ectd-validator` sibling location. It records the comparison ID, document hashes, lifecycle references and summary. It does not modify the PDF, eCTD package, validation findings or reviewer dispositions, and it never automatically marks a finding Resolved or Accepted.
+
+**Important limits:** PDF analysis uses the embedded text layer only. There is no OCR, visual pixel comparison, semantic table-cell reconstruction, signature verification or PDF/A conformance check. Heading and table detection are heuristic candidates; extracted text order can differ from visual reading order. Encrypted PDFs are reported as not comparable, and documents without extractable text are reported as text-layer unavailable rather than as unchanged. A text difference is evidence for reviewer assessment, not a determination of clinical significance, regulatory impact, document equivalence or authority acceptance. This first implementation compares PDF files only; other document formats are not silently coerced into PDF analysis.
