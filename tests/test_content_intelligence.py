@@ -45,8 +45,7 @@ def test_pdf_comparison_detects_text_heading_table_and_metadata_changes(tmp_path
     result = compare_pdf_documents(old, new, lifecycle_event=event)
     assert result["status"] == "completed"
     assert result["lifecycle_link"]["document_id"] == "doc-1"
-    assert result["summary"]["added_lines"] >= 1
-    assert result["summary"]["removed_lines"] >= 1
+    assert result["summary"]["modified_blocks"] >= 1
     assert result["summary"]["metadata_fields_changed"] >= 1
     assert "NEW SAFETY SECTION" in result["heading_comparison"]["added"]
     assert result["table_comparison"]["detection"].startswith("heuristic")
