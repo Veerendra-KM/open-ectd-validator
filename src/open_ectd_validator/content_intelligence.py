@@ -51,6 +51,7 @@ def _read_pdf(path: str | Path) -> dict[str, Any]:
             "page": number,
             "character_count": len(page_text),
             "status": extraction_status,
+            "text": page_text,
         })
     text = "\n".join(extracted).replace("\r\n", "\n").replace("\r", "\n")
     metadata = {
@@ -110,6 +111,136 @@ def _table_candidates(text: str) -> dict[str, list[str]]:
     return {"candidates": candidates, "detection": "heuristic_delimited_or_multi_column_lines"}
 
 
+
+def _page_comparison(original_pages: list[dict[str, Any]],
+                     replacement_pages: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compare pages by ordinal position; page insertions can shift later matches."""
+    total = max(len(original_pages), len(replacement_pages))
+    pages = []
+    for index in range(total):
+        old = original_pages[index] if index < len(original_pages) else None
+        new = replacement_pages[index] if index < len(replacement_pages) else None
+        changes = _line_changes(old.get("text", "") if old else "",
+                                new.get("text", "") if new else "")
+        status = "added_page" if old is None else "removed_page" if new is None else (
+            "changed" if changes else "unchanged"
+        )
+        pages.append({
+            "page": index + 1,
+            "status": status,
+            "original_character_count": old.get("character_count", 0) if old else 0,
+            "replacement_character_count": new.get("character_count", 0) if new else 0,
+            "changes": changes,
+            "original_text": old.get("text", "") if old else "",
+            "replacement_text": new.get("text", "") if new else "",
+        })
+    return {
+        "alignment": "ordinal_page_position",
+        "pages": [{k: v for k, v in page.items() if k not in ("original_text", "replacement_text")}
+                  for page in pages],
+        "page_details": pages,
+        "changed_pages": [page["page"] for page in pages if page["status"] != "unchanged"],
+        "summary": {
+            "original_pages": len(original_pages),
+            "replacement_pages": len(replacement_pages),
+            "changed_pages": sum(page["status"] != "unchanged" for page in pages),
+            "unchanged_pages": sum(page["status"] == "unchanged" for page in pages),
+            "added_pages": sum(page["status"] == "added_page" for page in pages),
+            "removed_pages": sum(page["status"] == "removed_page" for page in pages),
+        },
+    }
+
+
+def _extract_pdf_tables(path: str | Path) -> dict[str, Any]:
+    """Extract PDF table candidates with pdfplumber; return explicit optional status."""
+    try:
+        import pdfplumber
+    except ImportError:
+        return {"status": "dependency_unavailable", "pages": [],
+                "message": "Install the documents extra to enable structured PDF table extraction."}
+    pages = []
+    try:
+        with pdfplumber.open(str(path)) as pdf:
+            for page_number, page in enumerate(pdf.pages, start=1):
+                extracted = page.extract_tables() or []
+                tables = []
+                for table_index, table in enumerate(extracted, start=1):
+                    rows = []
+                    for row in table or []:
+                        rows.append([
+                            " ".join(str(cell or "").split()) for cell in (row or [])
+                        ])
+                    if any(any(cell for cell in row) for row in rows):
+                        tables.append({"table_index": table_index, "rows": rows})
+                pages.append({"page": page_number, "tables": tables})
+    except Exception as exc:
+        return {"status": "extraction_error", "pages": [],
+                "message": f"PDF table extraction failed: {type(exc).__name__}: {exc}"}
+    return {"status": "extracted", "pages": pages,
+            "method": "pdfplumber_table_extraction", "note":
+            "Extracted table candidates may be incomplete or incorrectly segmented."}
+
+
+def _compare_structured_tables(original: dict[str, Any],
+                               replacement: dict[str, Any]) -> dict[str, Any]:
+    if original.get("status") != "extracted" or replacement.get("status") != "extracted":
+        return {
+            "status": "unavailable",
+            "original_status": original.get("status"),
+            "replacement_status": replacement.get("status"),
+            "changes": [],
+            "limitations": [original.get("message", ""), replacement.get("message", "")],
+        }
+    old_map = {(p["page"], t["table_index"]): t["rows"]
+               for p in original.get("pages", []) for t in p.get("tables", [])}
+    new_map = {(p["page"], t["table_index"]): t["rows"]
+               for p in replacement.get("pages", []) for t in p.get("tables", [])}
+    changes = []
+    for page, table_index in sorted(set(old_map) | set(new_map)):
+        old_rows = old_map.get((page, table_index), [])
+        new_rows = new_map.get((page, table_index), [])
+        if (page, table_index) not in old_map:
+            change_type = "table_added"
+        elif (page, table_index) not in new_map:
+            change_type = "table_removed"
+        elif old_rows != new_rows:
+            change_type = "table_modified"
+        else:
+            continue
+        row_changes = []
+        for row_index in range(max(len(old_rows), len(new_rows))):
+            before = old_rows[row_index] if row_index < len(old_rows) else []
+            after = new_rows[row_index] if row_index < len(new_rows) else []
+            for column_index in range(max(len(before), len(after))):
+                old_cell = before[column_index] if column_index < len(before) else None
+                new_cell = after[column_index] if column_index < len(after) else None
+                if old_cell != new_cell:
+                    row_changes.append({
+                        "row": row_index + 1, "column": column_index + 1,
+                        "original": old_cell, "replacement": new_cell,
+                    })
+        changes.append({
+            "page": page, "table_index": table_index,
+            "change_type": change_type,
+            "original_rows": old_rows, "replacement_rows": new_rows,
+            "cell_changes": row_changes,
+        })
+    return {
+        "status": "compared", "changes": changes,
+        "summary": {
+            "tables_added": sum(x["change_type"] == "table_added" for x in changes),
+            "tables_removed": sum(x["change_type"] == "table_removed" for x in changes),
+            "tables_modified": sum(x["change_type"] == "table_modified" for x in changes),
+            "cells_changed": sum(len(x["cell_changes"]) for x in changes),
+        },
+        "method": "pdfplumber_table_extraction",
+        "limitations": [
+            "PDF table boundaries are inferred from layout and may be missed or split.",
+            "Table matching uses page number and extraction order, not semantic table identity.",
+        ],
+    }
+
+
 def compare_pdf_documents(
     original_path: str | Path,
     replacement_path: str | Path,
@@ -140,6 +271,11 @@ def compare_pdf_documents(
             "document_summary": "Text comparison was not performed because at least one PDF is encrypted.",
             "limitations": ["At least one PDF is encrypted; text comparison was not performed."],
         }
+
+    page_comparison = _page_comparison(original["pages"], replacement["pages"])
+    original_tables = _extract_pdf_tables(original["path"])
+    replacement_tables = _extract_pdf_tables(replacement["path"])
+    structured_tables = _compare_structured_tables(original_tables, replacement_tables)
 
     if not original["has_extractable_text"] or not replacement["has_extractable_text"]:
         text_status = "text_layer_missing"
@@ -185,6 +321,8 @@ def compare_pdf_documents(
         "original": {k: v for k, v in original.items() if k != "text"},
         "replacement": {k: v for k, v in replacement.items() if k != "text"},
         "text_comparison": {"status": text_status, "changes": changes},
+        "page_comparison": page_comparison,
+        "structured_table_comparison": structured_tables,
         "heading_comparison": {
             "original": old_headings, "replacement": new_headings,
             "added": [x for x in new_headings if x not in old_headings],
@@ -207,6 +345,11 @@ def compare_pdf_documents(
             "metadata_fields_changed": len(metadata_changes),
             "original_pages": original["page_count"],
             "replacement_pages": replacement["page_count"],
+            "changed_pages": page_comparison["summary"]["changed_pages"],
+            "structured_tables_added": structured_tables.get("summary", {}).get("tables_added", 0),
+            "structured_tables_removed": structured_tables.get("summary", {}).get("tables_removed", 0),
+            "structured_tables_modified": structured_tables.get("summary", {}).get("tables_modified", 0),
+            "structured_table_cells_changed": structured_tables.get("summary", {}).get("cells_changed", 0),
         },
         "document_summary": (
             f"Compared {original['page_count']} original page(s) with "
@@ -220,7 +363,7 @@ def compare_pdf_documents(
         ),
         "limitations": [
             "Text extraction uses the embedded PDF text layer only; no OCR is performed.",
-            "Heading and table detection are heuristic candidates, not semantic or cell-level analysis.",
+            "Heading candidates remain heuristic; structured table extraction is layout-based and may miss or mis-segment tables.",
             "Text order can differ from visual reading order; columns, figures and complex tables may be incomplete.",
             "Metadata changes are literal PDF metadata differences, not proof of document identity or authenticity.",
             "A text difference does not establish clinical, scientific, regulatory or visual significance.",
