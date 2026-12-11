@@ -13,7 +13,8 @@ from PySide6.QtWidgets import (
 from .regulatory_traceability import (
     build_traceability_matrix, link_change_to_submission, load_traceability_registry,
     new_traceability_registry, register_regulatory_change, save_traceability_registry,
-    write_traceability_html,
+    update_traceability_decision, record_implementation_evidence,
+    update_implementation_status, write_traceability_html,
 )
 
 
@@ -97,6 +98,17 @@ class RegulatoryTraceabilityDialog(QDialog):
         link_button = QPushButton("Create traceability link")
         link_button.clicked.connect(self._create_link)
         root.addWidget(link_button)
+        review_actions = QHBoxLayout()
+        decision_button = QPushButton("Record applicability decision")
+        decision_button.clicked.connect(self._record_decision)
+        evidence_button = QPushButton("Record implementation evidence")
+        evidence_button.clicked.connect(self._record_evidence)
+        status_button = QPushButton("Update implementation status")
+        status_button.clicked.connect(self._update_status)
+        review_actions.addWidget(decision_button)
+        review_actions.addWidget(evidence_button)
+        review_actions.addWidget(status_button)
+        root.addLayout(review_actions)
 
         close = QDialogButtonBox(QDialogButtonBox.Close)
         close.rejected.connect(self.reject)
@@ -120,6 +132,7 @@ class RegulatoryTraceabilityDialog(QDialog):
             f"Audit events: {matrix['audit_event_count']}\n"
             "Applicability and implementation states are reviewer-managed, not authority determinations."
         )
+        self.matrix_rows = matrix["rows"]
         self.table.setRowCount(len(matrix["rows"]))
         for row, item in enumerate(matrix["rows"]):
             values = [
@@ -211,6 +224,96 @@ class RegulatoryTraceabilityDialog(QDialog):
             self, "Traceability link",
             f"{link_id} {'created' if created else 'already exists'}."
         )
+
+    def _selected_link_id(self):
+        row = self.table.currentRow()
+        if row < 0 or row >= len(getattr(self, "matrix_rows", [])):
+            QMessageBox.information(self, "Select a traceability link", "Select a row in the traceability table first.")
+            return None
+        selected = self.matrix_rows[row]
+        return next((item["link_id"] for item in self.registry["links"]
+                     if item.get("change_id") == selected["change_id"]
+                     and item.get("project_id") == selected["project_id"]
+                     and item.get("application") == selected["application"]
+                     and item.get("document_id") == selected["document_id"]), None)
+
+    def _record_decision(self):
+        link_id = self._selected_link_id()
+        if not link_id:
+            return
+        from PySide6.QtWidgets import QInputDialog
+        decision, ok = QInputDialog.getItem(self, "Applicability decision", "Decision:",
+            ["Pending", "Applicable", "Not Applicable", "Needs Assessment"], 0, False)
+        if not ok:
+            return
+        reviewer, ok = QInputDialog.getText(self, "Reviewer", "Reviewer name:")
+        if not ok:
+            return
+        rationale, ok = QInputDialog.getMultiLineText(self, "Decision rationale", "Rationale:")
+        if not ok:
+            return
+        try:
+            self.registry = update_traceability_decision(
+                self.registry, link_id, decision=decision, reviewer=reviewer, rationale=rationale)
+            self._persist()
+            self._render()
+        except (ValueError, KeyError, OSError) as exc:
+            QMessageBox.critical(self, "Decision not saved", str(exc))
+
+    def _record_evidence(self):
+        link_id = self._selected_link_id()
+        if not link_id:
+            return
+        from PySide6.QtWidgets import QInputDialog
+        evidence_type, ok = QInputDialog.getText(self, "Evidence type", "Evidence type:")
+        if not ok:
+            return
+        reference, ok = QInputDialog.getText(self, "Evidence reference", "CI run, document ID or record reference:")
+        if not ok:
+            return
+        description, ok = QInputDialog.getMultiLineText(self, "Evidence description", "Describe what this evidence demonstrates:")
+        if not ok:
+            return
+        recorder, ok = QInputDialog.getText(self, "Recorder", "Recorded by:")
+        if not ok:
+            return
+        outcome, ok = QInputDialog.getItem(self, "Evidence outcome", "Outcome:",
+            ["Recorded", "Pass", "Fail", "Verified"], 0, False)
+        if not ok:
+            return
+        file_path, _ = QFileDialog.getOpenFileName(self, "Optional evidence file")
+        try:
+            self.registry, _ = record_implementation_evidence(
+                self.registry, link_id, evidence_type=evidence_type, reference=reference,
+                description=description, recorded_by=recorder, outcome=outcome,
+                file_path=file_path)
+            self._persist()
+            self._render()
+        except (ValueError, KeyError, OSError) as exc:
+            QMessageBox.critical(self, "Evidence not saved", str(exc))
+
+    def _update_status(self):
+        link_id = self._selected_link_id()
+        if not link_id:
+            return
+        from PySide6.QtWidgets import QInputDialog
+        status, ok = QInputDialog.getItem(self, "Implementation status", "Status:",
+            ["Not Assessed", "Not Applicable", "Planned", "In Progress", "Implemented", "Verified"], 0, False)
+        if not ok:
+            return
+        reviewer, ok = QInputDialog.getText(self, "Reviewer", "Reviewer name (required for Verified):")
+        if not ok:
+            return
+        rationale, ok = QInputDialog.getMultiLineText(self, "Status rationale", "Verification rationale:")
+        if not ok:
+            return
+        try:
+            self.registry = update_implementation_status(
+                self.registry, link_id, status=status, reviewer=reviewer, rationale=rationale)
+            self._persist()
+            self._render()
+        except (ValueError, KeyError, OSError) as exc:
+            QMessageBox.critical(self, "Status not saved", str(exc))
 
     def _export(self):
         destination, _ = QFileDialog.getSaveFileName(
