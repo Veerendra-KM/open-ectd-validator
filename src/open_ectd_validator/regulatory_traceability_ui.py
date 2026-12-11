@@ -179,11 +179,21 @@ class RegulatoryTraceabilityDialog(QDialog):
         new_version, ok = self._prompt_text("New version", "Enter the updated source version:")
         if not ok:
             return
+        effective_date, ok = self._prompt_text(
+            "Candidate effective date", "Optional candidate date (not verified until reviewed):"
+        )
+        if not ok:
+            return
+        source_reference, ok = self._prompt_text(
+            "Official source reference", "Enter official URL or controlled source reference:"
+        )
+        if not ok:
+            return
         try:
             self.registry, change_id, created = register_regulatory_change(
                 self.registry, comparison, authority=authority, source_title=title,
                 old_version=old_version, new_version=new_version,
-                source_reference=str(comparison.get("new_document", {}).get("path", "")),
+                effective_date=effective_date, source_reference=source_reference,
             )
             self._persist()
             self._render()
