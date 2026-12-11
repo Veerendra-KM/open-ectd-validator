@@ -16,7 +16,7 @@ def _comparison():
         "replacement": {"path": "/tmp/m3/new.pdf"},
         "text_comparison": {"changes": [{
             "change_type": "modified", "original_text": ["General properties"],
-            "replacement_text": ["3.2.S.1.2 Updated general properties"],
+            "replacement_text": ["Updated general properties"],
         }]},
         "page_comparison": {"page_details": []},
         "structured_table_comparison": {"changes": [{
