@@ -154,7 +154,7 @@ class RegulatoryImpactPortfolioDialog(QDialog):
         module_text = " · ".join(f"{key}: {value}" for key, value in metrics["module_distribution"].items())
         owner_text = " · ".join(f"{key}: {value}" for key, value in metrics["owner_workload"].items())
         self.distribution.setText(
-            f"CTD module distribution: {module_text or 'No data'}\\n"
+            f"CTD module distribution: {module_text or 'No data'}\n"
             f"Reviewer workload: {owner_text or 'No data'}"
         )
         review_names = {item.get("review_id"): item for item in self.store.get("reviews", [])}
