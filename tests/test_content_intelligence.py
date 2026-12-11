@@ -59,7 +59,12 @@ def test_comparison_links_to_existing_review_audit_trail(tmp_path):
         "document_id": "doc-2", "sequence": "0003", "operation": "replace",
     })
     original = {"store_version": "1.0", "resolutions": {}, "audit_events": []}
-    comparison["impact_assessment"] = {\n        "assessment_id": "impact-1",\n        "candidate_impacts": [{"module_id": "M3"}],\n        "correlated_findings": [{"rule_id": "R-1"}],\n    }\n    linked = link_comparison_to_audit_trail(original, comparison, reviewer="Reviewer A", note="Reviewed")
+    comparison["impact_assessment"] = {
+        "assessment_id": "impact-1",
+        "candidate_impacts": [{"module_id": "M3"}],
+        "correlated_findings": [{"rule_id": "R-1"}],
+    }
+    linked = link_comparison_to_audit_trail(original, comparison, reviewer="Reviewer A", note="Reviewed")
     assert original["audit_events"] == []
     event = linked["audit_events"][0]
     assert event["event_type"] == "document_content_comparison_recorded"
