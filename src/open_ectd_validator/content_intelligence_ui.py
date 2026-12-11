@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from .content_intelligence import compare_pdf_documents, link_comparison_to_audit_trail
 from .document_impact import build_document_change_impact, render_document_impact_html
+from .impact_review_ui import ImpactReviewWorkspaceDialog
 from .resolution import default_store_path, load_resolutions, save_resolutions
 from .sequence_history import build_sequence_history
 
@@ -73,10 +74,13 @@ class DocumentContentIntelligenceDialog(QDialog):
         record.clicked.connect(self._record)
         export_impact = QPushButton("Export impact HTML")
         export_impact.clicked.connect(self._export_impact)
+        review_impact = QPushButton("Send to impact review workspace")
+        review_impact.clicked.connect(self._open_impact_review)
         actions.addWidget(compare)
         actions.addWidget(export)
         actions.addWidget(record)
         actions.addWidget(export_impact)
+        actions.addWidget(review_impact)
         layout.addLayout(actions)
 
         self.summary = QLabel("Choose an original and replacement PDF to begin.")
@@ -277,6 +281,14 @@ class DocumentContentIntelligenceDialog(QDialog):
             "limitations": assessment.get("limitations", []),
         }
         self.impact_findings.setPlainText(json.dumps(detail, indent=2, ensure_ascii=False))
+
+
+    def _open_impact_review(self) -> None:
+        if self.impact_assessment is None:
+            QMessageBox.information(self, "No impact assessment", "Run a PDF comparison first.")
+            return
+        dialog = ImpactReviewWorkspaceDialog(self, assessment=self.impact_assessment)
+        dialog.exec()
 
     def _export_impact(self) -> None:
         if self.impact_assessment is None:
