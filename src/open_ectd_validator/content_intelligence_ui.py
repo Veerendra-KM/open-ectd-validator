@@ -11,15 +11,18 @@ from PySide6.QtWidgets import (
 )
 
 from .content_intelligence import compare_pdf_documents, link_comparison_to_audit_trail
+from .document_impact import build_document_change_impact, render_document_impact_html
 from .resolution import default_store_path, load_resolutions, save_resolutions
 from .sequence_history import build_sequence_history
 
 
 class DocumentContentIntelligenceDialog(QDialog):
-    def __init__(self, submission_root: str | Path, parent=None) -> None:
+    def __init__(self, submission_root: str | Path, parent=None, findings=None) -> None:
         super().__init__(parent)
         self.submission_root = Path(submission_root).resolve()
         self.comparison = None
+        self.findings = findings or []
+        self.impact_assessment = None
         self.setWindowTitle("Document Content Intelligence")
         self.resize(1000, 720)
 
@@ -68,9 +71,12 @@ class DocumentContentIntelligenceDialog(QDialog):
         export.clicked.connect(self._export)
         record = QPushButton("Record in lifecycle audit trail")
         record.clicked.connect(self._record)
+        export_impact = QPushButton("Export impact HTML")
+        export_impact.clicked.connect(self._export_impact)
         actions.addWidget(compare)
         actions.addWidget(export)
         actions.addWidget(record)
+        actions.addWidget(export_impact)
         layout.addLayout(actions)
 
         self.summary = QLabel("Choose an original and replacement PDF to begin.")
@@ -118,6 +124,22 @@ class DocumentContentIntelligenceDialog(QDialog):
         self.details.setReadOnly(True)
         self.details.setPlaceholderText("Heading, metadata, lifecycle and extraction details appear here.")
         tabs.addTab(self.details, "Details and limitations")
+
+        impact_tab = QWidget()
+        impact_layout = QVBoxLayout(impact_tab)
+        self.impact_summary = QLabel("Run a PDF comparison to build candidate CTD impact mapping.")
+        self.impact_summary.setWordWrap(True)
+        impact_layout.addWidget(self.impact_summary)
+        self.impact_table = QTableWidget(0, 4)
+        self.impact_table.setHorizontalHeaderLabels(["CTD module", "Candidate sections", "Mapping basis", "Correlated findings"])
+        self.impact_table.setAlternatingRowColors(True)
+        self.impact_table.horizontalHeader().setStretchLastSection(True)
+        impact_layout.addWidget(self.impact_table)
+        self.impact_findings = QPlainTextEdit()
+        self.impact_findings.setReadOnly(True)
+        self.impact_findings.setPlaceholderText("Correlated findings and reviewer limitations appear here.")
+        impact_layout.addWidget(self.impact_findings)
+        tabs.addTab(impact_tab, "Change impact")
         layout.addWidget(tabs)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
@@ -149,6 +171,9 @@ class DocumentContentIntelligenceDialog(QDialog):
         self.summary.setText(
             f"Status: {self.comparison['status']} | {self.comparison.get('document_summary', '')}"
         )
+        self.impact_assessment = build_document_change_impact(self.comparison, self.findings)
+        self.comparison["impact_assessment"] = self.impact_assessment
+        self._populate_impact()
         rows = self.comparison.get("text_comparison", {}).get("changes", [])
         self.changes.setRowCount(len(rows))
         for row_index, item in enumerate(rows):
@@ -221,6 +246,56 @@ class DocumentContentIntelligenceDialog(QDialog):
             "limitations": self.comparison.get("limitations"),
         }
         self.details.setPlainText(json.dumps(detail, indent=2, ensure_ascii=False))
+
+
+    def _populate_impact(self) -> None:
+        assessment = self.impact_assessment
+        if assessment is None:
+            return
+        summary = assessment["summary"]
+        self.impact_summary.setText(
+            f"Candidate modules: {summary['candidate_modules']} | "
+            f"Candidate sections: {summary['candidate_sections']} | "
+            f"Correlated findings: {summary['correlated_findings']} | "
+            f"Evidence items: {summary['change_evidence_items']}\n"
+            + assessment["interpretation"]
+        )
+        candidates = assessment.get("candidate_impacts", [])
+        self.impact_table.setRowCount(len(candidates))
+        for row, item in enumerate(candidates):
+            values = [
+                f"{item['module_id']} | {item['module_title']}",
+                ", ".join(item.get("candidate_sections", [])) or "Not identified",
+                ", ".join(item.get("mapping_basis", [])),
+                ", ".join(str(value) for value in item.get("correlated_finding_indices", [])),
+            ]
+            for column, value in enumerate(values):
+                self.impact_table.setItem(row, column, QTableWidgetItem(value))
+        detail = {
+            "correlated_findings": assessment.get("correlated_findings", []),
+            "review_decision": assessment.get("review_decision"),
+            "limitations": assessment.get("limitations", []),
+        }
+        self.impact_findings.setPlainText(json.dumps(detail, indent=2, ensure_ascii=False))
+
+    def _export_impact(self) -> None:
+        if self.impact_assessment is None:
+            QMessageBox.information(self, "No impact assessment", "Run a PDF comparison first.")
+            return
+        destination, _ = QFileDialog.getSaveFileName(
+            self, "Export document impact assessment", "document-change-impact.html",
+            "HTML report (*.html)",
+        )
+        if not destination:
+            return
+        try:
+            Path(destination).write_text(
+                render_document_impact_html(self.impact_assessment), encoding="utf-8"
+            )
+        except OSError as exc:
+            QMessageBox.critical(self, "Export failed", str(exc))
+            return
+        QMessageBox.information(self, "Export complete", f"Impact assessment saved to:\n{destination}")
 
     def _export(self) -> None:
         if self.comparison is None:
