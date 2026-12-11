@@ -114,7 +114,7 @@ def test_page_comparison_keeps_page_specific_changes_and_page_count():
             {"text": "OLD PAGE TWO", "character_count": 12, "status": "text_extracted"},
         ],
         [
-            {"text": "UNCHANGED PAGE", "character_count": 14},
+            {"text": "UNCHANGED PAGE", "character_count": 14, "status": "text_extracted"},
             {"text": "NEW PAGE TWO", "character_count": 12, "status": "text_extracted"},
             {"text": "ADDED THIRD PAGE", "character_count": 16, "status": "text_extracted"},
         ],
