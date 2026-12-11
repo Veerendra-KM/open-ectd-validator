@@ -21,6 +21,20 @@ An independent, offline-first desktop application for inspecting eCTD submission
 - Optionally run an independent FDA criterion 2 pre-check for `us-regional.xml` in each detected sequence folder (US eCTD v3.2.2 / Regional DTD 3.3).
 - Optionally run an EU M1 v3.1.1 pre-check for `eu-regional.xml` in each detected sequence folder and validate it against a user-selected local EU regional DTD, including relative companion modules.
 
+## eCTD v3.2.2 structural and lifecycle pre-checks
+
+The generic v3.2.2 validation path now adds independent checks for:
+- The sequence index document root being an `ectd` element.
+- Leaf identifiers, `xlink:href`, and title presence.
+- Supported lifecycle operation values (New, Replace, Append, Delete).
+- A `New` leaf carrying an extraneous `modified-file` reference.
+- Replace, Append and Delete leaves missing a `modified-file` reference.
+- Cross-sequence modified-file resolution, ambiguous document lineage, duplicate active references, and missing referenced document files through the sequence-history engine.
+
+These checks run automatically for generic/v3.2.2 validation and are deliberately not applied to a selected v4.0 profile. Missing operation is treated as New for lifecycle reconstruction. Unresolved references are not guessed. Findings identify independent pre-checks, not a claim of full ICH or regional conformance.
+
+**Important boundary:** this is an incremental structural/lifecycle layer, not complete eCTD v3.2.2 validation. It does not replace validation against the authoritative ICH v3.2.2 DTD and companion modules, and it does not yet cover every technical specification requirement, file-format restriction, checksum convention, or regional criterion. A user-supplied schema/DTD is only as authoritative and version-matched as the package selected by the user.
+
 ## Error identification and triage
 
 Each report finding receives a deterministic diagnostic fingerprint derived from its rule ID, normalized path, parser coordinates, message, and technical detail. Existing validator categories are retained; other findings receive a broad category inferred from the rule family. Reports include category distribution and exact-duplicate summaries. Duplicate grouping is conservative and requires matching diagnostic signatures. Every occurrence remains in the detailed findings and CSV/JSON exports. A duplicate group is not a root-cause assertion. The current engine does not infer causal relationships between separate findings. Reviewer dispositions, comments, and resolution states are managed separately in the reviewer workflow below.
