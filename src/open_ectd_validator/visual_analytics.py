@@ -268,13 +268,17 @@ def _document_timeline_chart(events, document_id=""):
         chart.setTitle("No processed lifecycle events for this document")
         return chart
     operation_values = {"new": 1, "replace": 2, "append": 3, "delete": 4}
-    series = QLineSeries()
-    series.setName(document_id or "Document")
-    series.setPointsVisible(True)
+    grouped = defaultdict(list)
     for event in events:
-        y_value = operation_values.get(event.get("operation"), 0)
-        series.append(float(event.get("step", 0)), float(y_value))
-    chart.addSeries(series)
+        grouped[event.get("document_id") or "Unresolved document"].append(event)
+    for logical_id, document_events in sorted(grouped.items()):
+        series = QLineSeries()
+        series.setName(str(logical_id))
+        series.setPointsVisible(True)
+        for event in document_events:
+            y_value = operation_values.get(event.get("operation"), 0)
+            series.append(float(event.get("step", 0)), float(y_value))
+        chart.addSeries(series)
     x_axis, y_axis = QValueAxis(), QValueAxis()
     x_axis.setTitleText("Document event order")
     x_axis.setRange(0, max(2, len(events) + 1))
