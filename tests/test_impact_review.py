@@ -85,8 +85,14 @@ def test_portfolio_summary_tracks_applications_and_statuses():
     )
     summary = summarize_impact_reviews(store)
     assert summary["total"] == 2
-    assert summary["projects"][0]["application"] == "NDA 1"
+    assert summary["applications"][0]["application"] == "NDA 1"
     assert summary["by_status"]["Pending"] == 2
+    second_app, created = import_impact_assessment(
+        store, _assessment(), project_id="P-1", product="Drug A",
+        application="BLA 2", authority="FDA",
+    )
+    assert len(created) == 2
+    assert len(summarize_impact_reviews(second_app)["applications"]) == 2
 
 
 def test_registry_round_trip(tmp_path):
