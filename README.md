@@ -706,3 +706,23 @@ Candidate impact assessments can be sent to a shared, local review registry outs
 - Portfolio summaries by application/project and review status.
 
 The registry is user-local and should be backed up with the user's other application data. Evidence file paths refer to the original local files; moving or deleting those files can break access, although their recorded hashes remain. The audit trail is an operational record, not a cryptographically tamper-proof ledger. Confirmed/Rejected records are reviewer decisions about candidate mapping only, not regulator determinations, compliance conclusions or proof of clinical/scientific impact. Revisions to decisions remain auditable rather than deleting prior events.
+
+
+## Regulatory Impact Review Workspace and Portfolio Dashboard
+
+Candidate document-change impact assessments can be imported into a local review registry at `~/.open-ectd-validator/impact-reviews/registry.json`, outside submission packages. Each candidate module/section becomes an individually tracked review item associated with project, product, application, authority, source assessment and lifecycle evidence. Re-importing the same candidate is idempotent within the same project/product/application/authority scope.
+
+The **Regulatory Impact Review Workspace** supports Pending, In Review, Confirmed, Rejected, Deferred and Needs More Information states; owner assignment; reviewer and rationale capture; evidence-file references with SHA-256 fingerprints; and append-only operational audit events. Confirmed and Rejected decisions require a named reviewer and documented rationale. Evidence files remain at their original locations; the registry stores their path and fingerprint rather than copying or modifying them.
+
+The **Regulatory Impact Portfolio Dashboard** aggregates review workload across applications and authorities. It provides:
+- Portfolio totals for active, confirmed, rejected and overdue-by-age review items.
+- Application-level review totals and status distribution.
+- CTD module and candidate-section distribution.
+- Owner workload counts and unassigned review visibility.
+- Filters for project, authority, review status and owner.
+- A filtered, self-contained HTML portfolio export.
+- Audit-event and reviewer-decision counts.
+
+The default overdue indicator uses a configurable 72-hour operational age threshold measured from the review item's `created_at` timestamp. It is not a regulatory deadline or submission due-date calculation. Items without a parseable creation timestamp are not classified as overdue. Reviewer workload is not a performance ranking, and reviewer-confirmed/rejected decisions are not regulatory authority determinations.
+
+The registry is local to the current user profile. It is not a multi-user database or concurrent collaboration service. Back up the registry and any referenced evidence files using the organization's records-management process. The audit trail is operational history, not a cryptographically tamper-proof record. No original eCTD submission files are changed by this workflow.
