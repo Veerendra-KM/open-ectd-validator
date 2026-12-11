@@ -16,7 +16,7 @@ def _comparison():
         "replacement": {"path": "/tmp/m3/new.pdf"},
         "text_comparison": {"changes": [{
             "change_type": "modified", "original_text": ["General properties"],
-            "replacement_text": ["Updated general properties"],
+            "replacement_text": ["3.2.S.1.2 Updated general properties"],
         }]},
         "page_comparison": {"page_details": []},
         "structured_table_comparison": {"changes": [{
@@ -61,6 +61,9 @@ def test_preserves_unmapped_change_evidence_without_inventing_module():
     comparison["lifecycle_link"] = {}
     comparison["original"] = {"path": "/tmp/source.pdf"}
     comparison["replacement"] = {"path": "/tmp/target.pdf"}
+    comparison["text_comparison"]["changes"][0]["original_text"] = [
+        "General properties"
+    ]
     comparison["text_comparison"]["changes"][0]["replacement_text"] = [
         "A change with no explicit CTD location"
     ]
