@@ -15,8 +15,11 @@ import uuid
 
 
 def _read_pdf(path: str | Path) -> dict[str, Any]:
-    source = Path(path).expanduser().resolve()
-    if not source.is_file() or source.is_symlink():
+    candidate = Path(path).expanduser()
+    if candidate.is_symlink():
+        raise ValueError(f"Symbolic-link PDF paths are not supported: {candidate}")
+    source = candidate.resolve()
+    if not source.is_file():
         raise FileNotFoundError(f"PDF is not a regular local file: {source}")
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     try:
@@ -30,7 +33,7 @@ def _read_pdf(path: str | Path) -> dict[str, Any]:
     if reader.is_encrypted:
         return {
             "path": str(source), "sha256": digest, "status": "encrypted",
-            "metadata": {}, "page_count": len(reader.pages), "pages": [],
+            "metadata": {}, "page_count": None, "pages": [],
             "text": "", "has_extractable_text": False,
         }
 
@@ -120,9 +123,21 @@ def compare_pdf_documents(
     if original["status"] != "analyzed" or replacement["status"] != "analyzed":
         return {
             "comparison_id": comparison_id, "status": "not_comparable",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "lifecycle_link": {
+                "document_id": (lifecycle_event or {}).get("document_id"),
+                "sequence": (lifecycle_event or {}).get("sequence"),
+                "operation": (lifecycle_event or {}).get("operation"),
+                "leaf_id": (lifecycle_event or {}).get("leaf_id"),
+                "href": (lifecycle_event or {}).get("href"),
+                "modified_file": (lifecycle_event or {}).get("modified_file"),
+                "resolved_target": (lifecycle_event or {}).get("resolved_target"),
+                "event_status": (lifecycle_event or {}).get("status"),
+            },
             "original": {k: v for k, v in original.items() if k != "text"},
             "replacement": {k: v for k, v in replacement.items() if k != "text"},
             "summary": {"added_lines": 0, "removed_lines": 0, "modified_blocks": 0},
+            "document_summary": "Text comparison was not performed because at least one PDF is encrypted.",
             "limitations": ["At least one PDF is encrypted; text comparison was not performed."],
         }
 
