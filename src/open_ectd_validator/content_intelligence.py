@@ -405,6 +405,9 @@ def link_comparison_to_audit_trail(
         "original_sha256": comparison.get("original", {}).get("sha256"),
         "replacement_sha256": comparison.get("replacement", {}).get("sha256"),
         "summary": dict(comparison.get("summary", {})),
+        "impact_assessment_id": (comparison.get("impact_assessment") or {}).get("assessment_id"),
+        "candidate_impact_modules": [item.get("module_id") for item in (comparison.get("impact_assessment") or {}).get("candidate_impacts", [])],
+        "correlated_finding_count": len((comparison.get("impact_assessment") or {}).get("correlated_findings", [])),
         "note": note.strip(),
         "interpretation": "Evidence link only; no automatic resolution or acceptance decision.",
     })
