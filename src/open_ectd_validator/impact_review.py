@@ -85,11 +85,7 @@ def import_impact_assessment(
     if not project_id:
         raise ValueError("Project ID is required.")
     result = json.loads(json.dumps(store))
-    existing = {
-        (item.get("project_id"), item.get("product"), item.get("application"),
-         item.get("authority"), item.get("assessment_id"), item.get("candidate_key"))
-        for item in result.get("reviews", [])
-    }
+    existing = list(result.get("reviews", []))
     candidates = assessment.get("candidate_impacts", []) or [{
         "module_id": "Unmapped", "candidate_sections": [],
         "mapping_basis": ["no_candidate_location_identified"],
@@ -100,11 +96,16 @@ def import_impact_assessment(
             f"{candidate.get('module_id', 'Unmapped')}:"
             + ",".join(candidate.get("candidate_sections", []))
         )
-        key = (project_id, str(product).strip() or "Unspecified",
-               str(application).strip() or "Unspecified",
-               str(authority).strip() or "Unspecified",
-               assessment.get("assessment_id"), candidate_key)
-        if key in existing:
+        duplicate = any(
+            item.get("project_id") == project_id
+            and item.get("assessment_id") == assessment.get("assessment_id")
+            and item.get("candidate_key") == candidate_key
+            and (not product or item.get("product") == str(product).strip())
+            and (not application or item.get("application") == str(application).strip())
+            and (not authority or item.get("authority") == str(authority).strip())
+            for item in existing
+        )
+        if duplicate:
             continue
         review_id = uuid.uuid4().hex
         item = {
@@ -137,7 +138,7 @@ def import_impact_assessment(
             "source_assessment_id": assessment.get("assessment_id"),
         })
         created.append(review_id)
-        existing.add(key)
+        existing.append(item)
     return result, created
 
 
