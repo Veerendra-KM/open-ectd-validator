@@ -123,7 +123,8 @@ def _page_comparison(original_pages: list[dict[str, Any]],
         changes = _line_changes(old.get("text", "") if old else "",
                                 new.get("text", "") if new else "")
         status = "added_page" if old is None else "removed_page" if new is None else (
-            "changed" if changes else "unchanged"
+            "text_unavailable" if old.get("status") != "text_extracted" or new.get("status") != "text_extracted"
+            else "changed" if changes else "unchanged"
         )
         pages.append({
             "page": index + 1,
@@ -143,8 +144,9 @@ def _page_comparison(original_pages: list[dict[str, Any]],
         "summary": {
             "original_pages": len(original_pages),
             "replacement_pages": len(replacement_pages),
-            "changed_pages": sum(page["status"] != "unchanged" for page in pages),
+            "changed_pages": sum(page["status"] in ("changed", "added_page", "removed_page") for page in pages),
             "unchanged_pages": sum(page["status"] == "unchanged" for page in pages),
+            "unassessed_pages": sum(page["status"] == "text_unavailable" for page in pages),
             "added_pages": sum(page["status"] == "added_page" for page in pages),
             "removed_pages": sum(page["status"] == "removed_page" for page in pages),
         },
