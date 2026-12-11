@@ -698,7 +698,8 @@ class MainWindow(QMainWindow):
             )
             return
         try:
-            dialog = DocumentContentIntelligenceDialog(self.selected_folder, self)
+            findings = self.last_report.get("findings", []) if self.last_report else []
+            dialog = DocumentContentIntelligenceDialog(self.selected_folder, self, findings=findings)
             dialog.exec()
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Document content intelligence unavailable", str(exc))
