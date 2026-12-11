@@ -127,6 +127,7 @@ def test_page_comparison_keeps_page_specific_changes_and_page_count():
     assert result["summary"] == {
         "original_pages": 2, "replacement_pages": 3, "changed_pages": 2,
         "unchanged_pages": 1, "added_pages": 1, "removed_pages": 0,
+        "unassessed_pages": 0,
     }
     assert result["pages"][0]["status"] == "unchanged"
     assert result["pages"][1]["status"] == "changed"
