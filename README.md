@@ -642,3 +642,14 @@ The **ICH Sequence History Intelligence Engine** reconstructs document lifecycle
 - Exports a deterministic JSON lifecycle report with sequence summaries, operation counts, event-level evidence, active documents and limitations.
 
 The engine reads the selected submission and writes reports only to the caller-selected destination. It does not modify eCTD content. Missing operation attributes are treated as New for this v3.2.2 adapter. The implementation does not claim complete ICH conformance, authority-specific exception handling, or v4.0 support. eCTD v4.0 requires a separate Context of Use model and is intentionally rejected by this adapter.
+
+
+### Document history visual analytics
+
+The local **Visual Analytics** workspace can now load the selected submission's reconstructed eCTD v3.2.2 sequence history. Its Document history tab provides:
+
+- A selectable logical-document event timeline.
+- Replacement-chain counts and ordered source-to-replacement path transitions.
+- Before/after active-reference comparisons for each processed lifecycle event, including added and removed paths.
+
+This view uses the sequence-history engine's processed events and does not compare the binary contents of PDF or other documents. It does not infer regulatory acceptance or prove that a replacement is substantively equivalent. The feature is limited to the current v3.2.2 adapter.
