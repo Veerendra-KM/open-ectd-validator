@@ -690,3 +690,19 @@ The PDF comparison workflow can generate a **Change impact** assessment from the
 - A lifecycle audit event that retains the impact-assessment ID, candidate module IDs and correlated-finding count when comparison evidence is recorded.
 
 The mapping is intentionally conservative. A module path indicates a likely dossier location, while a section number found in text may be a citation rather than the document's actual section. Finding correlation does not prove causality. The report preserves unmapped evidence and clearly identifies the matching basis. It does not determine regulatory significance, clinical or scientific impact, legal applicability, severity, compliance, remediation or authority acceptance. Reviewer confirmation against the applicable product, authority, specification and submission context is required.
+
+
+## Regulatory Impact Review Workspace
+
+Candidate impact assessments can be sent to a shared, local review registry outside individual submission packages. The workspace supports:
+
+- One review item per candidate CTD module/section, with a separate unmapped item when no candidate location is identified.
+- Project, product, application and authority metadata for cross-application tracking.
+- Review statuses: Pending, In Review, Confirmed, Rejected, Deferred and Needs More Information.
+- Assignment to an owner, reviewer attribution and written rationale. Confirmed and Rejected decisions require both a reviewer and a non-empty rationale.
+- Evidence attachments with title, original file path, file size and SHA-256 fingerprint. Evidence files are not copied or modified.
+- Append-only operational audit events for imports, decision/assignment changes and evidence additions.
+- Idempotent assessment imports, preventing duplicate review items when the same assessment is imported again.
+- Portfolio summaries by application/project and review status.
+
+The registry is user-local and should be backed up with the user's other application data. Evidence file paths refer to the original local files; moving or deleting those files can break access, although their recorded hashes remain. The audit trail is an operational record, not a cryptographically tamper-proof ledger. Confirmed/Rejected records are reviewer decisions about candidate mapping only, not regulator determinations, compliance conclusions or proof of clinical/scientific impact. Revisions to decisions remain auditable rather than deleting prior events.
