@@ -137,3 +137,35 @@ def test_portfolio_lifecycle_tab_filters_by_application_and_state():
     assert dialog.lifecycle_table.rowCount() == 1
     assert dialog.lifecycle_table.item(0, 2).text() == "REF-1"
     dialog.close()
+
+
+def _sequence_history_result():
+    return {
+        "events": [
+            {"sequence": "0001", "ordinal": 1, "document_id": "doc-1",
+             "operation": "new", "href": "m3/original.pdf", "status": "added"},
+            {"sequence": "0002", "ordinal": 1, "document_id": "doc-1",
+             "operation": "replace", "href": "m3/revised.pdf",
+             "resolved_target": "m3/original.pdf", "status": "replaced"},
+            {"sequence": "0003", "ordinal": 1, "document_id": "doc-2",
+             "operation": "new", "href": "m1/form.pdf", "status": "added"},
+        ]
+    }
+
+
+def test_document_history_visual_analytics_tab_renders_timelines_and_state_comparisons():
+    _app()
+    reports, store, _ = _metrics()
+    dialog = VisualAnalyticsDialog(
+        reports, store, sequence_history_result=_sequence_history_result()
+    )
+    assert dialog.tabs.count() == 6
+    assert dialog.tabs.tabText(5) == "Document history"
+    assert dialog.replacement_chain_table.rowCount() == 1
+    assert dialog.document_state_table.rowCount() == 3
+    assert dialog.document_history_filter.count() == 3
+
+    dialog.document_history_filter.setCurrentText("doc-1")
+    assert dialog.replacement_chain_table.rowCount() == 1
+    assert dialog.document_state_table.rowCount() == 2
+    dialog.close()
