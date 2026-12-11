@@ -46,6 +46,7 @@ from .validator import validate_submission
 from .knowledge_base import get_rule_relationship
 from .sequence_history import build_sequence_history, write_sequence_history_report
 from .content_intelligence_ui import DocumentContentIntelligenceDialog
+from .impact_review_ui import ImpactReviewWorkspaceDialog
 from .remediation import (
     add_remediation_evidence, approve_remediation_plan, create_remediation_plan,
     record_verification, update_remediation_plan,
@@ -129,6 +130,8 @@ class MainWindow(QMainWindow):
         sequence_history_button.clicked.connect(self.show_sequence_history)
         content_intelligence_button = QPushButton("Compare lifecycle-linked PDF content")
         content_intelligence_button.clicked.connect(self.show_document_content_intelligence)
+        impact_review_button = QPushButton("Open regulatory impact review workspace")
+        impact_review_button.clicked.connect(self.show_impact_review_workspace)
         self.finding_context_picker = QComboBox()
         self.finding_context_picker.setPlaceholderText("Select a finding to inspect its regulatory context")
         finding_context_button = QPushButton("Explain selected finding")
@@ -162,6 +165,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(rule_studio_button)
         layout.addWidget(sequence_history_button)
         layout.addWidget(content_intelligence_button)
+        layout.addWidget(impact_review_button)
         layout.addWidget(QLabel("Finding knowledge drill-down"))
         layout.addWidget(self.finding_context_picker)
         layout.addWidget(finding_context_button)
@@ -689,6 +693,14 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Knowledge base unavailable", str(exc))
 
+
+
+    def show_impact_review_workspace(self) -> None:
+        try:
+            dialog = ImpactReviewWorkspaceDialog(self)
+            dialog.exec()
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Impact review workspace unavailable", str(exc))
 
     def show_document_content_intelligence(self) -> None:
         if self.selected_folder is None:
