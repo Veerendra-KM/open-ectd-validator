@@ -103,3 +103,87 @@ def test_textless_pdf_is_marked_without_false_no_change(tmp_path):
 def test_audit_link_requires_reviewer_and_comparison_id():
     with pytest.raises(ValueError, match="reviewer"):
         link_comparison_to_audit_trail({}, {"comparison_id": "x"}, reviewer=" ")
+
+
+def test_page_comparison_keeps_page_specific_changes_and_page_count():
+    from open_ectd_validator.content_intelligence import _page_comparison
+
+    result = _page_comparison(
+        [
+            {"text": "UNCHANGED PAGE", "character_count": 14},
+            {"text": "OLD PAGE TWO", "character_count": 12},
+        ],
+        [
+            {"text": "UNCHANGED PAGE", "character_count": 14},
+            {"text": "NEW PAGE TWO", "character_count": 12},
+            {"text": "ADDED THIRD PAGE", "character_count": 16},
+        ],
+    )
+    assert result["summary"] == {
+        "original_pages": 2, "replacement_pages": 3, "changed_pages": 2,
+        "unchanged_pages": 1, "added_pages": 1, "removed_pages": 0,
+    }
+    assert result["pages"][0]["status"] == "unchanged"
+    assert result["pages"][1]["status"] == "changed"
+    assert result["pages"][2]["status"] == "added_page"
+    assert result["page_details"][1]["changes"]
+
+
+def test_structured_table_comparison_reports_cell_level_changes():
+    from open_ectd_validator.content_intelligence import _compare_structured_tables
+
+    old = {"status": "extracted", "pages": [{
+        "page": 2, "tables": [{"table_index": 1, "rows": [
+            ["Parameter", "Result"], ["A", "10"], ["B", "20"],
+        ]}],
+    }]}
+    new = {"status": "extracted", "pages": [{
+        "page": 2, "tables": [{"table_index": 1, "rows": [
+            ["Parameter", "Result"], ["A", "12"], ["B", "20"],
+        ]}],
+    }]}
+    result = _compare_structured_tables(old, new)
+    assert result["summary"]["tables_modified"] == 1
+    assert result["summary"]["cells_changed"] == 1
+    assert result["changes"][0]["cell_changes"] == [{
+        "row": 2, "column": 2, "original": "10", "replacement": "12",
+    }]
+
+
+def test_structured_table_comparison_identifies_added_and_removed_tables():
+    from open_ectd_validator.content_intelligence import _compare_structured_tables
+
+    result = _compare_structured_tables(
+        {"status": "extracted", "pages": [{"page": 1, "tables": []}]},
+        {"status": "extracted", "pages": [{"page": 1, "tables": [
+            {"table_index": 1, "rows": [["A", "B"]]},
+        ]}]},
+    )
+    assert result["summary"]["tables_added"] == 1
+    assert result["changes"][0]["change_type"] == "table_added"
+
+
+def test_structured_table_comparison_reports_missing_optional_dependency():
+    from open_ectd_validator.content_intelligence import _compare_structured_tables
+
+    result = _compare_structured_tables(
+        {"status": "dependency_unavailable", "message": "install pdfplumber"},
+        {"status": "extracted", "pages": []},
+    )
+    assert result["status"] == "unavailable"
+    assert result["changes"] == []
+
+
+def test_comparison_includes_page_and_table_sections(tmp_path, monkeypatch):
+    import open_ectd_validator.content_intelligence as engine
+
+    old, new = tmp_path / "old.pdf", tmp_path / "new.pdf"
+    _make_pdf(old, "OLD CONTENT", "Old")
+    _make_pdf(new, "NEW CONTENT", "New")
+    monkeypatch.setattr(engine, "_extract_pdf_tables", lambda path: {
+        "status": "extracted", "pages": [],
+    })
+    result = engine.compare_pdf_documents(old, new)
+    assert result["page_comparison"]["summary"]["changed_pages"] == 1
+    assert result["structured_table_comparison"]["status"] == "compared"
+    assert "changed_pages" in result["summary"]
