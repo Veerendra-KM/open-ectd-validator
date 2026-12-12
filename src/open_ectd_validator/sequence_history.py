@@ -100,8 +100,13 @@ def _resolve_modified_file_leaf(
             "ambiguous_modified_file_index_reference"
             if matches else "unresolved_modified_file_index_reference"
         )
-    href = matches[0].get(f"{{{_XLINK}}}href") or matches[0].get("href")
-    return _safe_relative(href), None if href else "target_leaf_has_no_href"
+    href = _safe_relative(
+        matches[0].get(f"{{{_XLINK}}}href") or matches[0].get("href")
+    )
+    return (
+        f"{target_sequence}/{href}" if href else None,
+        None if href else "target_leaf_has_no_href",
+    )
 
 
 def _sequence_directories(root: Path) -> list[tuple[str, Path]]:
@@ -205,11 +210,12 @@ def build_sequence_history(submission_root: str | Path, *,
             # A leaf must not overwrite another currently active document path.
             # This is checked before retiring a Replace target so a collision
             # cannot partially mutate the reconstructed state.
-            if operation in {"new", "replace", "append"} and href in active:
+            active_key = f"{sequence}/{href}" if href else None
+            if operation in {"new", "replace", "append"} and active_key in active:
                 issues.append({
                     "code": "DUPLICATE_ACTIVE_DOCUMENT_REFERENCE", "severity": "ERROR",
                     "sequence": sequence, "leaf_id": leaf_id, "href": href,
-                    "message": "A document-creating lifecycle operation reuses a path that is already active.",
+                    "message": "A document-creating lifecycle operation reuses a path already active in this sequence.",
                 })
                 event["status"] = "duplicate_active_href"
                 events.append(event)
@@ -218,7 +224,8 @@ def build_sequence_history(submission_root: str | Path, *,
             resolved_document = None
             if operation in {"replace", "append", "delete"}:
                 target_resolution_issue = None
-                if raw_target and "#" in raw_target:
+                index_leaf_reference = bool(raw_target and "#" in raw_target)
+                if index_leaf_reference:
                     target, target_resolution_issue = _resolve_modified_file_leaf(
                         raw_target, sequence, folder, root
                     )
@@ -233,30 +240,36 @@ def build_sequence_history(submission_root: str | Path, *,
                         })
                         events.append(event)
                         continue
+                    candidates = [target] if target in active else []
+                    canonical_target = (
+                        active[target]["canonical_path"] if target in active else ""
+                    )
                 else:
                     target = _safe_relative(raw_target)
-                if not target:
-                    event["status"] = "missing_modified_file"
-                    issues.append({
-                        "code": "MODIFIED_FILE_MISSING_OR_UNSAFE", "severity": "ERROR",
-                        "sequence": sequence, "leaf_id": leaf_id,
-                        "message": f"{operation.title()} operation has no safe modified-file reference.",
-                    })
-                    events.append(event)
-                    continue
-                canonical_target = _canonical_reference(target)
-                candidates = [key for key, item in active.items()
-                              if key == target or key == canonical_target
-                              or item["canonical_path"] == canonical_target]
-                candidates = sorted(set(candidates))
-                # A basename collision is evidence of ambiguity, never a safe
-                # basis for selecting one document.
-                basename_matches = [
-                    key for key, item in active.items()
-                    if item["canonical_path"].endswith("/" + canonical_target)
-                ]
-                if len(basename_matches) > 1:
-                    candidates = sorted(set(basename_matches))
+                    if not target:
+                        event["status"] = "missing_modified_file"
+                        issues.append({
+                            "code": "MODIFIED_FILE_MISSING_OR_UNSAFE", "severity": "ERROR",
+                            "sequence": sequence, "leaf_id": leaf_id,
+                            "message": f"{operation.title()} operation has no safe modified-file reference.",
+                        })
+                        events.append(event)
+                        continue
+                    canonical_target = _canonical_reference(target)
+                    candidates = [
+                        key for key, item in active.items()
+                        if item["href"] == target
+                        or item["canonical_path"] == canonical_target
+                    ]
+                    candidates = sorted(set(candidates))
+                    # A basename collision is evidence of ambiguity, never a safe
+                    # basis for selecting one document.
+                    basename_matches = [
+                        key for key, item in active.items()
+                        if item["canonical_path"].endswith("/" + canonical_target)
+                    ]
+                    if len(basename_matches) > 1:
+                        candidates = sorted(set(basename_matches))
                 if len(candidates) != 1:
                     event["status"] = (
                         "ambiguous_modified_file" if candidates
@@ -276,7 +289,8 @@ def build_sequence_history(submission_root: str | Path, *,
                     events.append(event)
                     continue
                 resolved = candidates[0]
-                event["resolved_target"] = resolved
+                event["resolved_target"] = active[resolved]["href"]
+                event["resolved_package_path"] = resolved
                 resolved_document = active[resolved]
                 event["document_id"] = resolved_document["document_id"]
 
@@ -329,8 +343,9 @@ def build_sequence_history(submission_root: str | Path, *,
                 prior_document["document_id"] if prior_document
                 else f"{sequence}:{ordinal}:{href}"
             )
-            active[href] = {
+            active[active_key] = {
                 "document_id": document_id, "href": href,
+                "package_path": active_key,
                 "canonical_path": canonical_href, "title": leaf.get("title"),
                 "introduced_in_sequence": sequence,
                 "last_operation": operation, "last_updated_in_sequence": sequence,
