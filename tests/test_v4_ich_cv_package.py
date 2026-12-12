@@ -13,6 +13,8 @@ from open_ectd_validator.v4.ich_cv_package import (
     load_ich_cv_package,
     validate_ich_cv_message,
 )
+from open_ectd_validator.v4.rule_engine import validate_v4_ich_rules
+)
 
 
 OIDS = {
@@ -121,6 +123,12 @@ def test_ich_message_flags_retired_code_and_wrong_field_oid(tmp_path: Path) -> N
     wrong_oid_findings = validate_ich_cv_message(wrong_oid_xml, package)
     assert any(item.rule_id == "eCTD4-081" for item in wrong_oid_findings)
 
+    unknown_oid_xml = etree.fromstring('''<message><submissionUnit><component><contextOfUse>
+      <code code="known" codeSystem="1.2.3.4"/>
+    </contextOfUse></component></submissionUnit></message>''')
+    unknown_oid_findings = validate_ich_cv_message(unknown_oid_xml, package)
+    assert any(item.rule_id == "eCTD4-081" for item in unknown_oid_findings)
+
 
 def test_official_ich_cv_v103_package_when_configured() -> None:
     package_path = os.environ.get("OPEN_ECTD_ICH_V4_CV_PACKAGE")
@@ -130,3 +138,26 @@ def test_official_ich_cv_v103_package_when_configured() -> None:
     assert package.package_version == "1.0.3"
     assert package.workbook_version == "7.0"
     assert len(package.vocabularies) == 10
+
+
+def test_rule_engine_executes_ich_cv_checks_when_package_is_supplied(tmp_path: Path) -> None:
+    package_path = _package(tmp_path)
+    message = tmp_path / "submissionunit.xml"
+    message.write_text(f'''<message><submissionUnit>
+      <component><contextOfUse>
+        <code code="unknown" codeSystem="{OIDS["ich-context-of-use"]}"/>
+        <statusCode code="active"/>
+      </contextOfUse></component>
+    </submissionUnit></message>''', encoding="utf-8")
+
+    result = validate_v4_ich_rules(
+        message,
+        target_implementation_guide_version="1.7",
+        cv_package_file=package_path,
+    )
+
+    assert result.cv_package_version == "1.0.3"
+    assert len(result.cv_package_sha256 or "") == 64
+    assert "eCTD4-075" in result.executed_rule_ids
+    assert "eCTD4-075" not in result.skipped_rule_ids
+    assert any(item.rule_id == "eCTD4-075" for item in result.findings)
