@@ -179,16 +179,17 @@ def test_append_chain_then_delete_appended_document_keeps_original_active(tmp_pa
 
 def test_replace_path_collision_does_not_retire_target_or_overwrite_active_document(tmp_path):
     _sequence(tmp_path, "0001",
-        '<leaf ID="a" operation="New" xlink:href="m3/original.pdf"/>'
-        '<leaf ID="b" operation="New" xlink:href="m3/other.pdf"/>',
-        ["m3/original.pdf", "m3/other.pdf"])
+        '<leaf ID="a" operation="New" xlink:href="m3/original.pdf"/>',
+        ["m3/original.pdf"])
     _sequence(tmp_path, "0002",
-        '<leaf ID="c" operation="Replace" modified-file="m3/original.pdf" xlink:href="m3/other.pdf"/>')
+        '<leaf ID="b" operation="New" xlink:href="m3/other.pdf"/>'
+        '<leaf ID="c" operation="Replace" modified-file="m3/original.pdf" xlink:href="m3/other.pdf"/>',
+        ["m3/other.pdf"])
 
     result = build_sequence_history(tmp_path)
 
-    assert {item["href"] for item in result["active_documents"]} == {
-        "m3/original.pdf", "m3/other.pdf"
+    assert {item["package_path"] for item in result["active_documents"]} == {
+        "0001/m3/original.pdf", "0002/m3/other.pdf"
     }
     assert result["events"][-1]["status"] == "duplicate_active_href"
     assert any(issue["code"] == "DUPLICATE_ACTIVE_DOCUMENT_REFERENCE" for issue in result["issues"])
@@ -266,3 +267,19 @@ def test_modified_file_index_reference_rejects_duplicate_target_leaf_ids(tmp_pat
         issue.get("detail_code") == "ambiguous_modified_file_index_reference"
         for issue in result["issues"]
     )
+
+
+def test_same_relative_href_in_later_sequence_is_a_distinct_package_path(tmp_path):
+    _sequence(tmp_path, "0001",
+        '<leaf ID="a" operation="New" xlink:href="m3/report.pdf"/>',
+        ["m3/report.pdf"])
+    _sequence(tmp_path, "0002",
+        '<leaf ID="b" operation="New" xlink:href="m3/report.pdf"/>',
+        ["m3/report.pdf"])
+
+    result = build_sequence_history(tmp_path)
+
+    assert {item["package_path"] for item in result["active_documents"]} == {
+        "0001/m3/report.pdf", "0002/m3/report.pdf"
+    }
+    assert len({item["document_id"] for item in result["active_documents"]}) == 2
