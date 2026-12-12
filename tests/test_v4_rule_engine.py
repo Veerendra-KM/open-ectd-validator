@@ -313,3 +313,11 @@ def test_v1_7_document_checksum_syntax_is_checked_separately_from_package_bytes(
     result = validate_v4_ich_rules(message, target_implementation_guide_version="1.7")
     assert "eCTD4-049" in {finding.rule_id for finding in result.findings}
     assert "eCTD4-049" in result.partial_rule_ids
+
+
+def test_v1_7_schema_valid_fixture_passes_selected_message_rule_checks():
+    fixture = Path(__file__).parent / "fixtures" / "v4_0" / "ich_v17_valid_message.xml"
+    result = validate_v4_ich_rules(fixture, target_implementation_guide_version="1.7")
+    assert result.findings == ()
+    assert "eCTD4-017" in result.executed_rule_ids
+    assert "eCTD4-019" in result.executed_rule_ids
