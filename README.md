@@ -793,3 +793,12 @@ Primary references:
 - ICH, [The eCTD Backbone Files Specification for Study Tagging Files v2.6.1](https://admin.ich.org/sites/default/files/inline-files/STFV2-6-1_0.pdf) (STF structure and naming convention).
 - FDA, [eCTD Submission Standards for eCTD v3.2.2 and Regional M1](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1) (current supported package versions).
 - FDA, [Specifications for eCTD Validation Criteria, version 4.7](https://www.fda.gov/media/87056/download) (STF criteria 1765 and 1782).
+
+
+### v3.2.2 sequence integrity and official package baseline
+
+The generic v3.2.2 inspection now checks that each leaf href is package-relative, remains inside its own sequence folder, does not traverse a symbolic link, and resolves to an existing file. Where a leaf declares `checksum` and `checksum-type`, the current verifier validates MD5 values against the referenced file. Unknown algorithms are reported as unverified rather than guessed. Missing checksum metadata is surfaced as a warning for review. The existing per-sequence `index-md5.txt` check remains separate and verifies the checksum of `index.xml`.
+
+The version inventory is maintained in [`profiles/fda_ectd_3_2_2_package_manifest.yaml`](profiles/fda_ectd_3_2_2_package_manifest.yaml). It records the FDA v3.2.2 baseline checked on 2026-12-12, including the ICH backbone DTD 3.2.2, STF specification 2.6.1, STF DTD 2.2, FDA US Regional DTD 3.3, Regional M1 specification 2.6, FDA Validation Criteria 4.7, Technical Conformance Guide 1.9 and Valid Values 6.0. Published MD5 digests are recorded only for resources for which the standards body publishes a digest.
+
+The manifest is a traceable reference snapshot, not an automatic regulatory update service and not a bundled package. DTD validation still requires the user to select the correct official local package and its companion files. The manifest's presence does not mean every listed resource is executable or fully validated by this application.
