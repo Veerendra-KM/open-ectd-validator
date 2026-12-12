@@ -54,7 +54,7 @@ def test_local_ich_dtd_reports_published_checksum_match_or_mismatch(tmp_path):
 
 
 def test_generic_validation_runs_selected_ich_dtd(tmp_path):
-    _index(tmp_path / "0000", '<leaf ID="a" title="A" xlink:href="a.pdf"/>')
+    _index(tmp_path / "0000", '<leaf ID="a" xlink:href="a.pdf"/>')
     dtd = _dtd(tmp_path / "ich-ectd.dtd")
     findings = validate_submission(tmp_path, v3_dtd_path=dtd)
     assert any(item.rule_id == "DTD-002" for item in findings)
