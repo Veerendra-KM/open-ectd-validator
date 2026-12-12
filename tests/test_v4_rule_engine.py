@@ -247,7 +247,7 @@ def test_v1_7_detects_document_not_referenced_by_context(tmp_path: Path):
     import re
     xml = re.sub(
         r'(<documentReference><id root=")[^"]+',
-        r'\\g<1>unreferenced-document',
+        r'\g<1>unreferenced-document',
         xml,
     )
     message.write_text(xml, encoding="utf-8")
