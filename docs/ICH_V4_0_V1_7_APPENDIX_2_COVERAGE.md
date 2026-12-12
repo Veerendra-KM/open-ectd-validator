@@ -25,17 +25,17 @@
 | `eCTD4-003` | Schema | Submission Unit identifier required | 112 | `implemented` | all messages |
 | `eCTD4-004` | Business Rule | Submission Unit root is UUID | 112 | `implemented` | all messages |
 | `eCTD4-005` | Business Rule | One submissionUnit per message | 112 | `implemented` | all messages |
-| `eCTD4-006` | Schema | Submission Unit code required | 112 | `implemented` | all messages |
-| `eCTD4-007` | Business Rule | Submission Unit code valid for region | 112 | `requires_regional_data` | regional vocabulary |
-| `eCTD4-008` | Business Rule | Submission Unit code system required | 112 | `implemented` | all messages |
-| `eCTD4-009` | Schema | Submission Unit code system OID valid | 112 | `partial` | OID registry and regional configuration |
+| `eCTD4-006` | Schema | Submission Unit code required | 113 | `implemented` | all messages |
+| `eCTD4-007` | Business Rule | Submission Unit code valid for region | 113 | `requires_regional_data` | regional vocabulary |
+| `eCTD4-008` | Business Rule | Submission Unit code system required | 113 | `implemented` | all messages |
+| `eCTD4-009` | Schema | Submission Unit code system OID valid | 113 | `partial` | OID registry and regional configuration |
 | `eCTD4-010` | Business Rule | Submission Unit status active | 113 | `implemented` | all messages |
 | `eCTD4-011` | Business Rule | Submission Unit contains Context of Use | 113 | `implemented` | all messages |
 | `eCTD4-012` | Business Rule | Sequence Number required | 113 | `implemented` | all messages |
 | `eCTD4-013` | Business Rule | Sequence Number range | 113 | `implemented` | all messages |
 | `eCTD4-014` | Business Rule | Initial Sequence Number is one | 113 | `requires_history` | application history |
-| `eCTD4-015` | Business Rule | Sequence Number unique in application | 113 | `requires_history` | application history |
-| `eCTD4-016` | Business Rule | Sequence Number has one value for the Submission element | 113 | `implemented` | all messages |
+| `eCTD4-015` | Business Rule | Sequence Number unique in application | 114 | `requires_history` | application history |
+| `eCTD4-016` | Business Rule | Sequence Number has one value for the Submission element | 114 | `implemented` | all messages |
 | `eCTD4-017` | Schema | Context of Use priority required | 114 | `implemented` | all messages |
 | `eCTD4-018` | Business Rule | Context of Use priority range | 114 | `implemented` | all messages |
 | `eCTD4-019` | Schema | Context of Use priority has one value | 114 | `implemented` | all messages |
@@ -43,7 +43,7 @@
 | `eCTD4-021` | Schema | Context of Use identifier unique format | 114 | `implemented` | all messages |
 | `eCTD4-022` | Schema | Context of Use status required | 115 | `implemented` | all messages |
 | `eCTD4-023` | Schema | Context of Use status value | 115 | `implemented` | all messages |
-| `eCTD4-024` | Schema | Related Context of Use identifier required | 116 | `implemented` | all messages |
+| `eCTD4-024` | Schema | Related Context of Use identifier required | 115 | `implemented` | all messages |
 | `eCTD4-025` | Business Rule | Related Context of Use context group matches | 116 | `requires_history` | application history and forward compatibility mapping |
 | `eCTD4-026` | Business Rule | Related Context of Use references prior active context | 116 | `requires_history` | application history and regional forward compatibility |
 | `eCTD4-027` | Business Rule | Active Context of Use has Document Reference | 116 | `implemented` | all messages |
@@ -61,7 +61,7 @@
 | `eCTD4-039` | Schema | Application code required | 118 | `implemented` | all messages |
 | `eCTD4-040` | Business Rule | Application code valid | 118 | `requires_regional_data` | regional vocabulary |
 | `eCTD4-041` | Schema | Application code system required | 118 | `implemented` | all messages |
-| `eCTD4-042` | Business Rule | Application code system valid OID | 118 | `partial` | OID registry |
+| `eCTD4-042` | Business Rule | Application code system valid OID | 119 | `partial` | OID registry |
 | `eCTD4-043` | Schema | Document identifier required | 119 | `implemented` | all messages |
 | `eCTD4-044` | Business Rule | Document identifier valid | 119 | `not_implemented` | all messages |
 | `eCTD4-045` | Business Rule | Document identifier root UUID | 119 | `implemented` | all messages |
@@ -87,7 +87,7 @@
 | `eCTD4-065` | Business Rule | File name length is met | 123 | `requires_submission_root` | selected submission package root |
 | `eCTD4-066` | Business Rule | Folder name length is met | 123 | `requires_submission_root` | selected submission package root |
 | `eCTD4-067` | Business Rule | Folder path length is met | 124 | `partial` | selected submission package root; first-level regional folder inclusion is not yet independently resolved |
-| `eCTD4-068` | Business Rule | Keyword Definition display name matches previously submitted value | 122 | `requires_history` | application history |
+| `eCTD4-068` | Business Rule | Keyword Definition display name matches previously submitted value | 121 | `requires_history` | application history |
 | `eCTD4-069` | Business Rule | Unassociated file found | 124 | `not_implemented` | complete regional package inventory |
 | `eCTD4-070` | Business Rule | Required keywords for a Context of Use code are included | 117 | `requires_regional_data` | exact ICH and regional heading-to-keyword mapping |
 | `eCTD4-071` | Business Rule | Keyword Type is valid for the Context of Use heading | 117 | `requires_regional_data` | exact ICH and regional heading-to-keyword mapping |
