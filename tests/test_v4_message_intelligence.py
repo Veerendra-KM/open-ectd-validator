@@ -569,3 +569,67 @@ def test_v4_history_rules_require_suspended_context_to_exist_and_be_active():
     )
     findings = validate_v4_history_rules([unknown_suspension])
     assert "eCTD4-080" in {finding.rule_id for finding in findings}
+
+
+def test_v4_regression_runner_executes_multi_sequence_history_fixtures(tmp_path: Path):
+    import yaml
+
+    from open_ectd_validator.v4.regression import run_v4_regression_suite
+
+    package_root = tmp_path / "ich-package"
+    (package_root / "coreschemas").mkdir(parents=True)
+    schema_dir = package_root / "schema"
+    schema_dir.mkdir()
+    schema_file = schema_dir / "message.xsd"
+    schema_file.write_text(
+        """<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+          targetNamespace="urn:hl7-org:v3" xmlns="urn:hl7-org:v3"
+          elementFormDefault="qualified">
+          <xs:element name="PORP_IN000001UV">
+            <xs:complexType><xs:sequence>
+              <xs:any minOccurs="0" maxOccurs="unbounded"
+                namespace="##any" processContents="lax"/>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+        </xs:schema>""",
+        encoding="utf-8",
+    )
+    fixtures = tmp_path / "history-fixtures"
+    fixtures.mkdir()
+    (fixtures / "seq1.xml").write_text(
+        _xml_message(context_id="cou-old", document_id="doc-old"), encoding="utf-8"
+    )
+    (fixtures / "seq2-valid.xml").write_text(
+        _xml_message(context_id="cou-new", document_id="doc-new",
+                     related_id="cou-old"), encoding="utf-8"
+    )
+    (fixtures / "seq2-wrong-group.xml").write_text(
+        _xml_message(context_id="cou-new", document_id="doc-new",
+                     related_id="cou-old", code="ich_2.4"), encoding="utf-8"
+    )
+    manifest = fixtures / "manifest.yaml"
+    manifest.write_text(yaml.safe_dump({
+        "implementation_guide_version": "1.7",
+        "fixtures": [
+            {"id": "valid-sequence-one", "path": "seq1.xml",
+             "expected_schema_valid": True, "expected_relationship_rule_ids": []},
+        ],
+        "histories": [
+            {"id": "valid-context-group-replacement",
+             "messages": ["seq1.xml", "seq2-valid.xml"],
+             "expected_history_rule_ids": []},
+            {"id": "context-group-mismatch",
+             "messages": ["seq1.xml", "seq2-wrong-group.xml"],
+             "expected_history_rule_ids": ["eCTD4-025"]},
+        ],
+    }), encoding="utf-8")
+
+    result = run_v4_regression_suite(
+        manifest, schema_file, package_root,
+        selected_implementation_guide_version="1.7",
+    )
+
+    assert result.passed
+    assert result.passed_count == 3
+    assert result.failed_count == 0
+    assert len(result.history_cases) == 2
