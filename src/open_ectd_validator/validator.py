@@ -826,7 +826,7 @@ def validate_submission(
             if selected_dtd is None:
                 return None
             try:
-                etree.DTD(str(selected_dtd))
+                _load_local_dtd(selected_dtd)
             except (etree.DTDParseError, etree.XMLSyntaxError, OSError) as exc:
                 return [Finding(
                     rule_id="DTD-001", severity="ERROR",
