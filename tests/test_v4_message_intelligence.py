@@ -28,6 +28,7 @@ def _xml_message(
     related_id=None,
     include_document=True,
     sequence=1,
+    keyword_display_name=None,
 ):
     related = (
         f"<replacementOf><relatedContextOfUse><id root='{related_id}'/>"
@@ -41,6 +42,16 @@ def _xml_message(
           <integrityCheck>0123456789abcdef</integrityCheck>
         </text></document></component>"""
         if include_document else ""
+    )
+    keyword_definition = (
+        f"""<referencedBy typeCode="REFR"><keywordDefinition>
+          <code code="ich_keyword_type_8" codeSystem="2.16.840.1.113883.3.989.2.2.1.5.2"/>
+          <statusCode code="active"/>
+          <value><item code="study-1" codeSystem="2.16.840.1.113883.3">
+            <displayName value="{keyword_display_name}"/>
+          </item></value>
+        </keywordDefinition></referencedBy>"""
+        if keyword_display_name else ""
     )
     reference = (
         f"<derivedFrom><documentReference><id root='{document_id}'/>"
@@ -65,6 +76,7 @@ def _xml_message(
         <componentOf1><sequenceNumber value="{sequence}"/><submission><componentOf><application>
           <id><item root="application-1" extension="APP-001"/></id>
           {document}
+          {keyword_definition}
         </application></componentOf></submission></componentOf1>
         <componentOf2/>
       </submissionUnit></subject></controlActProcess>
@@ -645,3 +657,44 @@ def test_v4_history_rules_report_unresolved_document_reference_as_rule_076():
     )
     findings = validate_v4_history_rules([message])
     assert "eCTD4-076" in {finding.rule_id for finding in findings}
+
+
+def test_parser_maps_keyword_definition_and_display_name(tmp_path: Path):
+    source = tmp_path / "keyword-definition.xml"
+    source.write_text(
+        _xml_message(keyword_display_name="Study001_$Study Title"),
+        encoding="utf-8",
+    )
+    message = parse_v4_message(source)
+
+    assert len(message.keyword_definitions) == 1
+    definition = message.keyword_definitions[0]
+    assert definition.code == "ich_keyword_type_8"
+    assert definition.code_system == "2.16.840.1.113883.3.989.2.2.1.5.2"
+    assert definition.values[0].code == "study-1"
+    assert definition.values[0].display_name == "Study001_$Study Title"
+
+
+def test_v4_history_rules_enforce_keyword_definition_display_name_stability():
+    from open_ectd_validator.v4.lifecycle import validate_v4_history_rules
+
+    first_xml = _xml_message(
+        context_id="cou-1", document_id="doc-1",
+        keyword_display_name="Study001_$Study Title", sequence=1,
+    )
+    second_xml = _xml_message(
+        context_id="cou-2", document_id="doc-2",
+        keyword_display_name="Study001_$Changed Title", sequence=2,
+    )
+    # Parse through the same XML adapter used by the desktop workflow.
+    import tempfile
+    with tempfile.TemporaryDirectory() as directory:
+        first_path = Path(directory) / "seq1.xml"
+        second_path = Path(directory) / "seq2.xml"
+        first_path.write_text(first_xml, encoding="utf-8")
+        second_path.write_text(second_xml, encoding="utf-8")
+        messages = [parse_v4_message(first_path), parse_v4_message(second_path)]
+
+    assert "eCTD4-068" in {
+        finding.rule_id for finding in validate_v4_history_rules(messages)
+    }
