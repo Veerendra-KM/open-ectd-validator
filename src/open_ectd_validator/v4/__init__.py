@@ -23,6 +23,13 @@ from .message_parser import (
     parse_v4_message,
     validate_and_parse_v4_message,
 )
+from .rule_engine import (
+    V4RuleDefinition,
+    V4RuleEngineResult,
+    V4RuleFinding,
+    load_v4_rule_catalog,
+    validate_v4_ich_rules,
+)
 from .regression import (
     V4RegressionCaseResult,
     V4RegressionSuiteResult,
@@ -59,6 +66,9 @@ __all__ = [
     "V4Message",
     "V4RelationshipResult",
     "V4RegressionCaseResult",
+    "V4RuleDefinition",
+    "V4RuleEngineResult",
+    "V4RuleFinding",
     "V4RegressionSuiteResult",
     "V4SchemaPackage",
     "V4SubmissionUnit",
@@ -72,11 +82,13 @@ __all__ = [
     "import_genericode",
     "inspect_schema_package",
     "load_v4_schema",
+    "load_v4_rule_catalog",
     "load_v4_vocabulary_field_mappings",
     "parse_v4_message",
     "run_v4_regression_suite",
     "validate_and_parse_v4_message",
     "validate_v4_message",
+    "validate_v4_ich_rules",
     "validate_v4_message_vocabularies",
     "validate_v4_message_with_package",
 ]
