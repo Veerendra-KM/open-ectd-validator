@@ -232,6 +232,7 @@ def parse_v4_message(
             sequence_number=sequence_number,
             context_of_use=_context_records(unit),
             document_references=_document_records(application, unit_id),
+            submission_unit_type_code_system=_unit_code_system,
         ),
         source_xml=path,
         metadata=metadata,
