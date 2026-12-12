@@ -129,3 +129,81 @@ def test_json_report_is_written_without_changing_submission(tmp_path):
     assert report_path.is_file()
     assert '"active_documents": 1' in report_path.read_text(encoding="utf-8")
     assert (tmp_path / "0001" / "index.xml").is_file()
+
+
+def test_complex_replace_chain_preserves_identity_and_retires_each_predecessor(tmp_path):
+    _sequence(tmp_path, "0001",
+        '<leaf ID="a" operation="New" xlink:href="m3/v1.pdf"/>',
+        ["m3/v1.pdf"])
+    _sequence(tmp_path, "0002",
+        '<leaf ID="b" operation="Replace" modified-file="m3/v1.pdf" xlink:href="m3/v2.pdf"/>',
+        ["m3/v2.pdf"])
+    _sequence(tmp_path, "0003",
+        '<leaf ID="c" operation="Replace" modified-file="../0002/m3/v2.pdf" xlink:href="m3/v3.pdf"/>',
+        ["m3/v3.pdf"])
+    _sequence(tmp_path, "0004",
+        '<leaf ID="d" operation="Replace" modified-file="m3/v3.pdf" xlink:href="m3/v4.pdf"/>',
+        ["m3/v4.pdf"])
+
+    result = build_sequence_history(tmp_path)
+
+    assert [item["href"] for item in result["active_documents"]] == ["m3/v4.pdf"]
+    assert len({item["document_id"] for item in result["events"]}) == 1
+    assert [item["status"] for item in result["events"]] == [
+        "added", "replaced", "replaced", "replaced"
+    ]
+
+
+def test_append_chain_then_delete_appended_document_keeps_original_active(tmp_path):
+    _sequence(tmp_path, "0001",
+        '<leaf ID="a" operation="New" xlink:href="m5/report.pdf"/>',
+        ["m5/report.pdf"])
+    _sequence(tmp_path, "0002",
+        '<leaf ID="b" operation="Append" modified-file="m5/report.pdf" xlink:href="m5/report-annex-a.pdf"/>',
+        ["m5/report-annex-a.pdf"])
+    _sequence(tmp_path, "0003",
+        '<leaf ID="c" operation="Append" modified-file="m5/report-annex-a.pdf" xlink:href="m5/report-annex-b.pdf"/>',
+        ["m5/report-annex-b.pdf"])
+    _sequence(tmp_path, "0004",
+        '<leaf ID="d" operation="Delete" modified-file="m5/report-annex-b.pdf"/>')
+
+    result = build_sequence_history(tmp_path)
+    active = {item["href"]: item for item in result["active_documents"]}
+
+    assert set(active) == {"m5/report.pdf", "m5/report-annex-a.pdf"}
+    assert active["m5/report.pdf"]["document_id"] == active["m5/report-annex-a.pdf"]["document_id"]
+    assert [event["status"] for event in result["events"]] == [
+        "added", "appended", "appended", "deleted"
+    ]
+
+
+def test_replace_path_collision_does_not_retire_target_or_overwrite_active_document(tmp_path):
+    _sequence(tmp_path, "0001",
+        '<leaf ID="a" operation="New" xlink:href="m3/original.pdf"/>'
+        '<leaf ID="b" operation="New" xlink:href="m3/other.pdf"/>',
+        ["m3/original.pdf", "m3/other.pdf"])
+    _sequence(tmp_path, "0002",
+        '<leaf ID="c" operation="Replace" modified-file="m3/original.pdf" xlink:href="m3/other.pdf"/>')
+
+    result = build_sequence_history(tmp_path)
+
+    assert {item["href"] for item in result["active_documents"]} == {
+        "m3/original.pdf", "m3/other.pdf"
+    }
+    assert result["events"][-1]["status"] == "duplicate_active_href"
+    assert any(issue["code"] == "DUPLICATE_ACTIVE_DOCUMENT_REFERENCE" for issue in result["issues"])
+
+
+def test_sequence_history_rejects_symlinked_file_reference(tmp_path):
+    outside = tmp_path.parent / "outside-document.pdf"
+    outside.write_bytes(b"outside")
+    _sequence(tmp_path, "0001",
+        '<leaf ID="a" operation="New" xlink:href="m3/document.pdf"/>')
+    link = tmp_path / "0001" / "m3"
+    link.symlink_to(outside.parent, target_is_directory=True)
+
+    result = build_sequence_history(tmp_path)
+
+    assert result["events"][0]["status"] == "added"
+    assert any(issue["code"] == "DOCUMENT_FILE_MISSING" for issue in result["issues"])
+    assert result["active_documents"][0]["file_present"] is False
