@@ -33,7 +33,7 @@ class ValidationProfile:
     rules: tuple[ProfileRule, ...]
 
 
-_ALLOWED_STATUSES = {"implemented_generic", "implemented_independent_precheck", "planned", "not_implemented", "reference_only"}
+_ALLOWED_STATUSES = {"implemented_generic", "implemented_independent_precheck", "partial_infrastructure", "planned", "not_implemented", "reference_only"}
 
 
 def load_profile(path: str | Path) -> ValidationProfile:
