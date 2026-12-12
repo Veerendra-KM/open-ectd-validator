@@ -142,9 +142,9 @@ def _context_records(unit: etree._Element) -> tuple[V4ContextOfUse, ...]:
         code, code_system = _code(_first_child(context, "code"))
         status_node = _first_child(context, "statusCode")
         status = (status_node.get("code") if status_node is not None else None) or "active"
-        priority_node = _first_child(context, "priorityNumber")
+        priority_node = context.getparent()
         priority = None
-        if priority_node is not None:
+        if priority_node is not None and _local(priority_node) == "priorityNumber":
             priority = priority_node.get("value") or "".join(priority_node.itertext()).strip() or None
 
         document_reference_id = None
