@@ -173,13 +173,11 @@ def analyze_v4_relationships(messages: Iterable[V4Message]) -> V4RelationshipRes
 def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
     """Reconstruct Context of Use lifecycle across messages in chronological order.
 
-    ICH v4.0 rules represented here:
-    * suspension uses the same CoU identifier and statusCode=suspended;
-    * replacement uses relatedContextOfUse references to prior CoU identifiers;
-    * replacement is permitted only when CoU code/codeSystem and keyword
-      combination remains identical;
-    * replacement may be one-to-one, one-to-many, many-to-one or many-to-many;
-    * a suspended or replaced CoU cannot be reactivated.
+    Lifecycle is attached to Context of Use, never to Document entities.
+    A replacement may link one or more prior Contexts of Use, and multiple
+    replacement Contexts in the same submission unit may reference one prior
+    Context. All links in a submission unit are evaluated against the state
+    at the beginning of that unit before obsolete states are applied.
     """
     history: dict[str, V4ContextOfUse] = {}
     statuses: dict[str, str] = {}
@@ -189,21 +187,32 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
 
     for message in messages:
         unit = message.submission_unit
+        beginning_statuses = dict(statuses)
+        pending_replacements: list[tuple[V4ContextOfUse, tuple[str, ...]]] = []
+        targets_to_obsolete: set[str] = set()
+        seen_ids: set[str] = set()
+
         for context in unit.context_of_use:
             context_id = context.context_of_use_id
             if not context_id:
                 continue
+            if context_id in seen_ids:
+                findings.append(V4Finding(
+                    "ICH4-LC-008", "error",
+                    "Duplicate Context of Use identifier in one submission unit.",
+                    context_of_use_id=context_id,
+                ))
+                continue
+            seen_ids.add(context_id)
             status = _status(context)
             related_ids = tuple(context.related_context_of_use_ids)
             doc_id = context.document_reference_id
             if doc_id:
-                reuse.setdefault(doc_id, []).append(
-                    f"{message.message_id}:{context_id}"
-                )
+                reuse.setdefault(doc_id, []).append(f"{message.message_id}:{context_id}")
 
             if status == "suspended":
                 prior = history.get(context_id)
-                prior_status = statuses.get(context_id)
+                prior_status = beginning_statuses.get(context_id)
                 if prior is None:
                     findings.append(V4Finding(
                         "ICH4-LC-001", "error",
@@ -248,7 +257,15 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
                 continue
 
             if related_ids:
+                invalid_link = False
                 targets: list[V4ContextOfUse] = []
+                if len(set(related_ids)) != len(related_ids):
+                    findings.append(V4Finding(
+                        "ICH4-LC-009", "error",
+                        "Replacement contains duplicate Related Context of Use identifiers.",
+                        context_of_use_id=context_id,
+                    ))
+                    invalid_link = True
                 for related_id in related_ids:
                     target = history.get(related_id)
                     if target is None:
@@ -257,13 +274,15 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
                             f"Related Context of Use does not resolve in prior history: {related_id}",
                             context_of_use_id=context_id,
                         ))
+                        invalid_link = True
                         continue
-                    if statuses.get(related_id) != "active":
+                    if beginning_statuses.get(related_id) != "active":
                         findings.append(V4Finding(
                             "ICH4-LC-006", "error",
                             f"Related Context of Use is not active and cannot be replaced: {related_id}",
                             context_of_use_id=context_id,
                         ))
+                        invalid_link = True
                         continue
                     targets.append(target)
 
@@ -278,17 +297,12 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
                         "new context instead.",
                         context_of_use_id=context_id,
                     ))
-                    continue
+                    invalid_link = True
 
-                for related_id in related_ids:
-                    if related_id in history and statuses.get(related_id) == "active":
-                        statuses[related_id] = "obsolete"
-                history[context_id] = context
-                statuses[context_id] = "active"
-                events.append(V4LifecycleEvent(
-                    message.message_id, unit.sequence_number, context_id,
-                    "replaced", related_ids, doc_id,
-                ))
+                if invalid_link or not targets:
+                    continue
+                pending_replacements.append((context, related_ids))
+                targets_to_obsolete.update(related_ids)
             else:
                 history[context_id] = context
                 statuses[context_id] = "active"
@@ -296,6 +310,17 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
                     message.message_id, unit.sequence_number, context_id,
                     "created", (), doc_id,
                 ))
+
+        for context, related_ids in pending_replacements:
+            context_id = context.context_of_use_id
+            history[context_id] = context
+            statuses[context_id] = "active"
+            events.append(V4LifecycleEvent(
+                message.message_id, unit.sequence_number, context_id,
+                "replaced", related_ids, context.document_reference_id,
+            ))
+        for related_id in targets_to_obsolete:
+            statuses[related_id] = "obsolete"
 
     return V4LifecycleResult(
         events=tuple(events),
