@@ -229,6 +229,8 @@ class V4MessageIntelligenceDialog(QDialog):
                     "target_guide_version": engine_result.target_guide_version,
                     "release_verification": engine_result.release_verification,
                     "schema_validated_separately": engine_result.schema_validated_separately,
+                    "coverage_status": engine_result.coverage_status,
+                    "passed_selected_checks": engine_result.passed,
                     "executed_rule_ids": list(engine_result.executed_rule_ids),
                     "skipped_rule_ids": list(engine_result.skipped_rule_ids),
                     "findings": [{
