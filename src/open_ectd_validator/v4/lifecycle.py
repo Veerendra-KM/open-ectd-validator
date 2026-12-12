@@ -402,7 +402,6 @@ def validate_v4_history_rules(messages: Iterable[V4Message]) -> tuple[V4Finding,
                 ))
             seen_sequences.add(sequence)
 
-    lifecycle = analyze_v4_lifecycle(ordered)
     mapping = {
         "ICH4-LC-007": "eCTD4-025",
         "ICH4-LC-005": "eCTD4-026",
@@ -411,12 +410,14 @@ def validate_v4_history_rules(messages: Iterable[V4Message]) -> tuple[V4Finding,
         "ICH4-LC-001": "eCTD4-080",
         "ICH4-LC-002": "eCTD4-080",
     }
-    for finding in lifecycle.findings:
-        rule_id = mapping.get(finding.rule_id)
-        if rule_id:
-            findings.append(V4Finding(
-                rule_id, finding.severity, finding.message,
-                context_of_use_id=finding.context_of_use_id,
-                document_id=finding.document_id,
-            ))
+    for history in applications.values():
+        lifecycle = analyze_v4_lifecycle(history)
+        for finding in lifecycle.findings:
+            rule_id = mapping.get(finding.rule_id)
+            if rule_id:
+                findings.append(V4Finding(
+                    rule_id, finding.severity, finding.message,
+                    context_of_use_id=finding.context_of_use_id,
+                    document_id=finding.document_id,
+                ))
     return tuple(findings)
