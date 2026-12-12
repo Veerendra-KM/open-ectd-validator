@@ -136,13 +136,13 @@ def test_complex_replace_chain_preserves_identity_and_retires_each_predecessor(t
         '<leaf ID="a" operation="New" xlink:href="m3/v1.pdf"/>',
         ["m3/v1.pdf"])
     _sequence(tmp_path, "0002",
-        '<leaf ID="b" operation="Replace" modified-file="m3/v1.pdf" xlink:href="m3/v2.pdf"/>',
+        '<leaf ID="b" operation="Replace" modified-file="../0001/index.xml#a" xlink:href="m3/v2.pdf"/>',
         ["m3/v2.pdf"])
     _sequence(tmp_path, "0003",
-        '<leaf ID="c" operation="Replace" modified-file="../0002/m3/v2.pdf" xlink:href="m3/v3.pdf"/>',
+        '<leaf ID="c" operation="Replace" modified-file="../0002/index.xml#b" xlink:href="m3/v3.pdf"/>',
         ["m3/v3.pdf"])
     _sequence(tmp_path, "0004",
-        '<leaf ID="d" operation="Replace" modified-file="m3/v3.pdf" xlink:href="m3/v4.pdf"/>',
+        '<leaf ID="d" operation="Replace" modified-file="../0003/index.xml#c" xlink:href="m3/v4.pdf"/>',
         ["m3/v4.pdf"])
 
     result = build_sequence_history(tmp_path)
