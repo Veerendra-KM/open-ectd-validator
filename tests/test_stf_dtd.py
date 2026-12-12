@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from open_ectd_validator.validator import validate_stf_documents
+from open_ectd_validator.validator import validate_stf_documents, validate_submission
 
 XLINK = "http://www.w3.org/1999/xlink"
 
@@ -95,3 +95,15 @@ def test_stf_dtd_validation_does_not_follow_symlinked_files(tmp_path):
     findings = validate_stf_documents(tmp_path, dtd)
 
     assert any(item.rule_id == "STF-DTD-005" for item in findings)
+
+
+def test_generic_validation_runs_selected_stf_dtd(tmp_path):
+    _package(
+        tmp_path,
+        stf_body="<study-identifier><study-id>ABC-123</study-id></study-identifier><study-document/>",
+    )
+    dtd = _stf_dtd(tmp_path / "ich-stf-v2-2.dtd")
+
+    findings = validate_submission(tmp_path, stf_dtd_path=dtd)
+
+    assert any(item.rule_id == "DTD-002" for item in findings)
