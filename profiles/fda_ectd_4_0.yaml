@@ -6,9 +6,11 @@ module_1_version: "FDA Regional eCTD v4.0 IG 1.9"
 description: >
   Reference-only baseline for FDA eCTD v4.0. This profile records the
   current public specification package versions and makes clear that
-  v4.0 message, controlled vocabulary, regional Module 1, and validation
-  criteria checks are not yet implemented by this application. It must
-  not be used to imply regulatory validation coverage.
+  harmonized ICH message-schema validation and versioned Genericode import
+  are available as operator-driven local utilities. Full v4.0 business
+  validation, FDA Regional Module 1 checks, and FDA validation criteria
+  remain unimplemented. It must not be used to imply regulatory validation
+  coverage.
 
 sources:
   ich_implementation_guide:
@@ -54,15 +56,29 @@ rules:
 
   - rule_id: ICH-ECTD4-MSG-001
     title: ICH v4.0 message and schema validation
-    status: not_implemented
+    status: partial_infrastructure
     regulatory_criterion: true
     description: >
-      The harmonized v4.0 message model and supplied schema set require a
-      dedicated validator path. The current v3.2.2 index.xml, leaf, sequence
-      folder, and us-regional.xml assumptions are not v4.0 message validation.
-      Official schema files are not bundled; use the complete authoritative
-      package, preserving its coreschemas and schema directories.
+      The workbench can inspect a complete local ICH package, inventory XSD
+      files, and validate a selected message against an explicitly selected
+      local schema with local dependency preflight. Schema selection and
+      package version remain operator-declared. Full message semantics,
+      document relationships, and FDA Regional Module 1 are not validated.
+      The current v3.2.2 index.xml, leaf, sequence-folder and us-regional.xml
+      assumptions are not used in this v4.0 path.
     source_ids: [ich_implementation_guide, fda_standards]
+
+  - rule_id: ICH-ECTD4-CV-001
+    title: ICH v4.0 controlled-vocabulary package loading
+    status: partial_infrastructure
+    regulatory_criterion: true
+    description: >
+      Local Genericode CodeLists can be imported with explicit vocabulary ID,
+      version and code/label ColumnRef mappings. The registry supports
+      multiple versions and exact-version code lookup. Automatic mapping of
+      all official code lists to message fields and complete semantic
+      validation are not yet implemented.
+    source_ids: [ich_controlled_vocabulary, ich_implementation_guide]
 
   - rule_id: FDA-ECTD4-M1-001
     title: FDA v4.0 Regional Module 1 validation
