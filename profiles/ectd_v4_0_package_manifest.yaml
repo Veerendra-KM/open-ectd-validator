@@ -29,7 +29,9 @@ manifest:
       title: ICH eCTD v4.0 message schema files
       version: "package-associated"
       package: ICH Implementation Guide Package
-      required_directories: [coreschemas, schema]
+      required_directories: [coreschemas]
+      message_schema_directory_options: [schema, multicacheschemas]
+      observed_in_ich_v1_7_archive: [coreschemas, multicacheschemas]
       executable_support: local_xsd_validation
       source_id: ICH-V4
     - id: ICH-V4-CV-PACKAGE
@@ -74,3 +76,26 @@ manifest:
       published: "2026-03"
       executable_support: separate_regional_phase
       source_id: EMA-V4
+
+verification:
+  checked_on: "2026-12-12"
+  official_ich_download_url: https://admin.ich.org/sites/default/files/inline-files/eCTD_v4.0_Implementation_Guide_v1.7_0.zip
+  uploaded_archive_filename: eCTD_v4.0_Implementation_Guide_v1.7_0.zip
+  uploaded_archive_sha256: 37c35e3bcd72f2cc69b603794bb2add48cf53d65e71ca4c87bf400848999e13f
+  implementation_guide_pdf: ICH_eCTDv4_0_ImplementationGuide_v1_7.pdf
+  implementation_guide_pdf_sha256: b9f45a539084224c5be9a14bdfac4d251e0a7a5af999542380927221dbcb2d18
+  schema_inventory:
+    directory: ICH_eCTD_v4_SchemaFiles
+    observed_message_schema_directory: multicacheschemas
+    xsd_count: 21
+    inventory_sha256: 1c42902cc25661521e78079cb577bdceffb9f3d55d67e2de25beb93cb7f32eea
+    message_entry_point: multicacheschemas/PORP_IN000001UV.xsd
+    compilation: passed
+  schema_fixture_checks:
+    valid_message: passed
+    invalid_message: rejected_for_ITSVersion_fixed_value
+  provenance_note: >
+    The official ICH page links to a ZIP with the same filename and identifies
+    the guide as v1.7. The archive hash is a local fingerprint, not an ICH-published
+    checksum. The official webpage describes the message folder as schema/,
+    while the supplied v1.7 archive contains multicacheschemas/.
