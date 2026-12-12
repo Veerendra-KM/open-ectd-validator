@@ -375,7 +375,7 @@ def _check_local_dtd_dependencies(dtd_file: Path, package_root: Path,
         raise etree.DTDParseError(f"Could not read local DTD dependency {resolved}: {exc}") from exc
 
     pattern = re.compile(
-        r"""\\bSYSTEM\\s+["']([^"']+)["']|\\bPUBLIC\\s+["'][^"']*["']\\s+["']([^"']+)["']""",
+        r"""\bSYSTEM\s+["']([^"']+)["']|\bPUBLIC\s+["'][^"']*["']\s+["']([^"']+)["']""",
         re.IGNORECASE,
     )
     for match in pattern.finditer(source):
