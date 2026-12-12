@@ -453,7 +453,7 @@ def validate_v4_ich_rules(
     return V4RuleEngineResult(
         rule_pack_id=str(payload.get("rule_pack_id", "ICH-v4-Appendix-2")),
         source_guide_version=str(payload.get("source_guide_version", "unknown")),
-        target_implementation_guide_version=target_implementation_guide_version,
+        target_guide_version=target_implementation_guide_version,
         release_verification=str(payload.get("release_verification", "unverified")),
         schema_validated_separately=schema_validated,
         findings=tuple(findings),
