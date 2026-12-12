@@ -129,6 +129,24 @@ def test_ich_message_flags_retired_code_and_wrong_field_oid(tmp_path: Path) -> N
     assert not any(item.rule_id == "eCTD4-081" for item in unknown_oid_findings)
 
 
+
+def test_study_group_order_oid_requires_study_id_title_keyword(tmp_path: Path) -> None:
+    package = load_ich_cv_package(str(_package(tmp_path)))
+    study_oid = OIDS["ich-study-group-order"]
+    keyword_oid = OIDS["ich-keyword-definition-type"]
+    without_keyword = etree.fromstring(f'''<message><submissionUnit><component><contextOfUse>
+      <code code="known" codeSystem="{study_oid}"/>
+    </contextOfUse></component></submissionUnit></message>''')
+    assert any(item.rule_id == "eCTD4-081" for item in validate_ich_cv_message(without_keyword, package))
+
+    with_keyword = etree.fromstring(f'''<message><submissionUnit>
+      <component><contextOfUse><code code="known" codeSystem="{study_oid}"/></contextOfUse></component>
+      <componentOf1><submission><componentOf><application><referencedBy><keywordDefinition>
+        <code code="ich_keyword_type_8" codeSystem="{keyword_oid}"/>
+      </keywordDefinition></referencedBy></application></componentOf></submission></componentOf1>
+    </submissionUnit></message>''')
+    assert not any(item.rule_id == "eCTD4-081" for item in validate_ich_cv_message(with_keyword, package))
+
 def test_official_ich_cv_v103_package_when_configured() -> None:
     package_path = os.environ.get("OPEN_ECTD_ICH_V4_CV_PACKAGE")
     if not package_path:
