@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from .lifecycle import analyze_v4_relationships
+from .lifecycle import analyze_v4_relationships, validate_v4_history_rules
 from .message_parser import parse_v4_message
 from .schema import inspect_schema_package, load_v4_schema, validate_v4_message
 
@@ -25,22 +25,34 @@ class V4RegressionCaseResult:
 
 
 @dataclass(frozen=True, slots=True)
+class V4HistoryRegressionCaseResult:
+    history_id: str
+    passed: bool
+    actual_rule_ids: tuple[str, ...] = ()
+    expected_rule_ids: tuple[str, ...] = ()
+    errors: tuple[str, ...] = ()
+    schema_diagnostics: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class V4RegressionSuiteResult:
     implementation_guide_version: str
     schema_package_sha256: str
     cases: tuple[V4RegressionCaseResult, ...]
+    history_cases: tuple[V4HistoryRegressionCaseResult, ...] = ()
 
     @property
     def passed(self) -> bool:
-        return bool(self.cases) and all(case.passed for case in self.cases)
+        all_cases = self.cases + self.history_cases
+        return bool(all_cases) and all(case.passed for case in all_cases)
 
     @property
     def passed_count(self) -> int:
-        return sum(case.passed for case in self.cases)
+        return sum(case.passed for case in self.cases) + sum(case.passed for case in self.history_cases)
 
     @property
     def failed_count(self) -> int:
-        return sum(not case.passed for case in self.cases)
+        return sum(not case.passed for case in self.cases) + sum(not case.passed for case in self.history_cases)
 
 
 def run_v4_regression_suite(
@@ -145,8 +157,78 @@ def run_v4_regression_suite(
             schema_diagnostics=tuple(schema_errors),
         ))
 
+    history_results: list[V4HistoryRegressionCaseResult] = []
+    histories = manifest.get("histories", [])
+    if not isinstance(histories, list):
+        raise ValueError("Regression manifest histories must be a list.")
+    for history in histories:
+        if not isinstance(history, dict):
+            raise ValueError("Each history regression entry must be a mapping.")
+        history_id = str(history.get("id", "")).strip()
+        message_paths = history.get("messages")
+        if not history_id or not isinstance(message_paths, list) or not message_paths:
+            raise ValueError("Each history regression requires an id and non-empty messages list.")
+        expected_history_rules = tuple(sorted(
+            str(value) for value in history.get("expected_history_rule_ids", [])
+        ))
+        parsed_messages = []
+        history_errors: list[str] = []
+        history_schema_diagnostics: list[str] = []
+        for relative_path in message_paths:
+            relative = str(relative_path).strip()
+            if not relative:
+                history_errors.append("History message path must not be empty.")
+                continue
+            candidate_path = manifest_root / relative
+            if candidate_path.is_symlink():
+                history_errors.append(f"History fixture must not be a symbolic link: {relative}")
+                continue
+            fixture_path = candidate_path.resolve()
+            try:
+                fixture_path.relative_to(manifest_root)
+            except ValueError:
+                history_errors.append(f"History fixture path escapes manifest directory: {relative}")
+                continue
+            if fixture_path.is_symlink() or not fixture_path.is_file():
+                history_errors.append(f"History fixture is missing or unsafe: {relative}")
+                continue
+            schema_errors = validate_v4_message(fixture_path, schema)
+            if schema_errors:
+                history_schema_diagnostics.extend(
+                    f"{relative}: {detail}" for detail in schema_errors
+                )
+                history_errors.append(f"History fixture failed selected ICH schema validation: {relative}")
+                continue
+            try:
+                parsed_messages.append(parse_v4_message(
+                    fixture_path,
+                    implementation_guide_version=selected_implementation_guide_version,
+                ))
+            except (ValueError, OSError) as exc:
+                history_errors.append(f"Could not parse history fixture {relative}: {exc}")
+
+        actual_history_rules: tuple[str, ...] = ()
+        if not history_errors:
+            actual_history_rules = tuple(sorted({
+                finding.rule_id for finding in validate_v4_history_rules(parsed_messages)
+            }))
+        if actual_history_rules != expected_history_rules:
+            history_errors.append(
+                "Expected history findings "
+                f"{list(expected_history_rules)}, received {list(actual_history_rules)}."
+            )
+        history_results.append(V4HistoryRegressionCaseResult(
+            history_id=history_id,
+            passed=not history_errors,
+            actual_rule_ids=actual_history_rules,
+            expected_rule_ids=expected_history_rules,
+            errors=tuple(history_errors),
+            schema_diagnostics=tuple(history_schema_diagnostics),
+        ))
+
     return V4RegressionSuiteResult(
         implementation_guide_version=expected_version,
         schema_package_sha256=package.package_sha256,
         cases=tuple(results),
+        history_cases=tuple(history_results),
     )
