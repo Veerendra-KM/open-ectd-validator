@@ -41,7 +41,7 @@ rules:
   - {rule_id: eCTD4-026, category: Business Rule, title: Related Context of Use references prior active context, evaluator: related_context_prior_active, source_page: 110, applicability: application history and regional forward compatibility, status: requires_history}
   - {rule_id: eCTD4-027, category: Business Rule, title: Active Context of Use has Document Reference, evaluator: active_document_reference, source_page: 110, applicability: all messages, status: implemented}
   - {rule_id: eCTD4-028, category: Schema, title: Suspended Context of Use has no Document Reference, evaluator: suspended_no_document_reference, source_page: 110, applicability: all messages, status: implemented}
-  - {rule_id: eCTD4-076, category: Business Rule, title: Context of Use Document Reference resolves, evaluator: document_reference_resolves, source_page: 110, applicability: v4 document inventory and forward compatibility map, status: implemented}
+  - {rule_id: eCTD4-076, category: Business Rule, title: Context of Use Document Reference resolves, evaluator: document_reference_resolves, source_page: 110, applicability: complete v4 document and v3.2.2 forward compatibility history, status: requires_history}
   - {rule_id: eCTD4-029, category: Schema, title: Keyword code required, evaluator: keyword_code_required, source_page: 111, applicability: all messages, status: implemented}
   - {rule_id: eCTD4-030, category: Schema, title: Keyword code system required, evaluator: keyword_codesystem_required, source_page: 111, applicability: all messages, status: implemented}
   - {rule_id: eCTD4-031, category: Business Rule, title: Keyword code system valid OID, evaluator: keyword_codesystem_oid, source_page: 111, applicability: all messages, status: implemented}
