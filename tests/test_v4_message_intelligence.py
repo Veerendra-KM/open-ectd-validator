@@ -447,3 +447,22 @@ def test_v4_relationship_checker_does_not_require_legacy_leaf_document_entity():
     result = analyze_v4_relationships([message])
 
     assert "ICH4-COU-007" not in {finding.rule_id for finding in result.findings}
+
+
+def test_v4_lifecycle_allows_resubmission_of_previously_suspended_context():
+    first = _message(
+        [_context("cou-1", "doc-1")],
+        [V4DocumentReference("doc-1")], "m1", 1,
+    )
+    suspended = _message(
+        [_context("cou-1", None, status="suspended")], message_id="m2", sequence=2
+    )
+    resubmitted = _message(
+        [_context("cou-2", "doc-2", related=("cou-1",))],
+        [V4DocumentReference("doc-2")], "m3", 3,
+    )
+
+    result = analyze_v4_lifecycle([first, suspended, resubmitted])
+
+    assert result.final_context_status == {"cou-1": "obsolete", "cou-2": "active"}
+    assert not result.findings
