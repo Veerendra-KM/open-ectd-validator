@@ -1,0 +1,73 @@
+source_package: ICH eCTD v4.0 Controlled Vocabulary Package v1.0.3
+source_workbook: ICH_eCTDv4_0_CV_v7.xlsx
+source_workbook_version: "7.0"
+mapping_scope: ICH-harmonised vocabularies only
+regional_vocabularies: not included
+fields:
+  submission_unit_code:
+    xpath: /PORP_IN000001UV/controlActProcess/subject/submissionUnit/code/@code
+    vocabulary: regional
+    status: not_mapped_to_ICH_CV
+  submission_code:
+    xpath: /PORP_IN000001UV/controlActProcess/subject/submissionUnit/componentOf1/submission/code/@code
+    vocabulary: regional
+    status: not_mapped_to_ICH_CV
+  application_code:
+    xpath: /PORP_IN000001UV/controlActProcess/subject/submissionUnit/componentOf1/submission/componentOf/application/code/@code
+    vocabulary: regional
+    status: not_mapped_to_ICH_CV
+  context_of_use_code:
+    xpath: /PORP_IN000001UV/controlActProcess/subject/submissionUnit/component/contextOfUse/code/@code
+    vocabulary: ich-context-of-use
+    code_system_oid: "2.16.840.1.113883.3.989.2.2.1.1.6"
+    special_case:
+      vocabulary: ich-study-group-order
+      code_system_oid: "2.16.840.1.113883.3.989.2.2.1.12.2"
+      condition: StudyId_Study_Title keyword use
+    rules: [eCTD4-075, eCTD4-079, eCTD4-081]
+  context_of_use_status:
+    xpath: /PORP_IN000001UV/controlActProcess/subject/submissionUnit/component/contextOfUse/statusCode/@code
+    vocabulary: ich-context-of-use-status
+    code_system_oid: null
+    rules: [eCTD4-023, eCTD4-079]
+  context_keyword:
+    xpath: /PORP_IN000001UV/controlActProcess/subject/submissionUnit/component/contextOfUse/referencedBy/keyword/code/@code
+    vocabularies:
+      - ich-document
+      - ich-duration
+      - ich-route-of-administration-for-non-clinical-study
+      - ich-species-for-non-clinical-study
+      - ich-type-of-control
+    selection: codeSystem OID in message
+    rules: [eCTD4-032, eCTD4-079]
+  keyword_definition_type:
+    xpath: /PORP_IN000001UV/controlActProcess/subject/submissionUnit/componentOf1/submission/componentOf/application/referencedBy/keywordDefinition/code/@code
+    vocabulary: ich-keyword-definition-type
+    code_system_oid: "2.16.840.1.113883.3.989.2.2.1.5.4"
+    rules: [eCTD4-053, eCTD4-079, eCTD4-083]
+  keyword_definition_value:
+    xpath: keywordDefinition/value/item/code/@code
+    selection: codeSystem OID in message
+    vocabularies: ICH or regional keyword value vocabularies
+    rules: [eCTD4-055, eCTD4-079]
+  xml_type:
+    source: ICH XML Types forward-compatibility code list
+    vocabulary: ich-xml-types
+    code_system_oid: null
+    status: inventory_only
+execution:
+  implemented_with_package:
+    - eCTD4-032
+    - eCTD4-053
+    - eCTD4-055
+    - eCTD4-075
+    - eCTD4-079
+    - eCTD4-081
+    - eCTD4-083
+  not_yet_implemented:
+    - eCTD4-070
+    - eCTD4-071
+  note: >
+    Required/optional Context of Use keyword constraints are present in the
+    workbook and require a separate heading-to-keyword matrix evaluator.
+    They are not inferred from the mere presence of code lists.
