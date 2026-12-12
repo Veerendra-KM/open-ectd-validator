@@ -8,6 +8,7 @@ XLINK = "http://www.w3.org/1999/xlink"
 def _dtd(path: Path):
     path.write_text(
         "<!ELEMENT ectd (leaf*)>\n"
+        "<!ATTLIST ectd xmlns:xlink CDATA #IMPLIED>\n"
         "<!ELEMENT leaf EMPTY>\n"
         "<!ATTLIST leaf ID ID #REQUIRED>\n"
         "<!ATTLIST leaf title CDATA #REQUIRED>\n"
