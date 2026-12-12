@@ -207,3 +207,62 @@ def test_sequence_history_rejects_symlinked_file_reference(tmp_path):
     assert result["events"][0]["status"] == "added"
     assert any(issue["code"] == "DOCUMENT_FILE_MISSING" for issue in result["issues"])
     assert result["active_documents"][0]["file_present"] is False
+
+
+def test_modified_file_index_leaf_reference_resolves_replace_and_delete(tmp_path):
+    _sequence(tmp_path, "0001",
+        '<leaf ID="source-1" operation="New" xlink:href="m3/original.pdf"/>',
+        ["m3/original.pdf"])
+    _sequence(tmp_path, "0002",
+        '<leaf ID="replacement-1" operation="Replace" '
+        'modified-file="../0001/index.xml#source-1" xlink:href="m3/replacement.pdf"/>',
+        ["m3/replacement.pdf"])
+    _sequence(tmp_path, "0003",
+        '<leaf ID="delete-1" operation="Delete" '
+        'modified-file="../0002/index.xml#replacement-1"/>')
+
+    result = build_sequence_history(tmp_path)
+
+    assert [event["status"] for event in result["events"]] == [
+        "added", "replaced", "deleted"
+    ]
+    assert result["active_documents"] == []
+    assert result["events"][1]["resolved_target"] == "m3/original.pdf"
+    assert result["events"][2]["resolved_target"] == "m3/replacement.pdf"
+
+
+def test_modified_file_index_reference_rejects_future_sequence_and_unknown_leaf(tmp_path):
+    _sequence(tmp_path, "0001",
+        '<leaf ID="a" operation="Replace" '
+        'modified-file="../0002/index.xml#later" xlink:href="m3/new.pdf"/>',
+        ["m3/new.pdf"])
+    _sequence(tmp_path, "0002",
+        '<leaf ID="later" operation="New" xlink:href="m3/later.pdf"/>',
+        ["m3/later.pdf"])
+
+    result = build_sequence_history(tmp_path)
+
+    assert result["events"][0]["status"] == "unresolved_modified_file"
+    assert any(
+        issue.get("detail_code") == "invalid_modified_file_index_reference"
+        for issue in result["issues"]
+    )
+
+
+def test_modified_file_index_reference_rejects_duplicate_target_leaf_ids(tmp_path):
+    _sequence(tmp_path, "0001",
+        '<leaf ID="dup" operation="New" xlink:href="m3/a.pdf"/>'
+        '<leaf ID="dup" operation="New" xlink:href="m3/b.pdf"/>',
+        ["m3/a.pdf", "m3/b.pdf"])
+    _sequence(tmp_path, "0002",
+        '<leaf ID="c" operation="Replace" '
+        'modified-file="../0001/index.xml#dup" xlink:href="m3/c.pdf"/>',
+        ["m3/c.pdf"])
+
+    result = build_sequence_history(tmp_path)
+
+    assert result["events"][-1]["status"] == "unresolved_modified_file"
+    assert any(
+        issue.get("detail_code") == "ambiguous_modified_file_index_reference"
+        for issue in result["issues"]
+    )
