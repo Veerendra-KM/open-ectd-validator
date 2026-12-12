@@ -233,6 +233,7 @@ class V4MessageIntelligenceDialog(QDialog):
                     "passed_selected_checks": engine_result.passed,
                     "executed_rule_ids": list(engine_result.executed_rule_ids),
                     "skipped_rule_ids": list(engine_result.skipped_rule_ids),
+                    "partial_rule_ids": list(engine_result.partial_rule_ids),
                     "findings": [{
                         "rule_id": finding.rule_id,
                         "severity": finding.severity,
