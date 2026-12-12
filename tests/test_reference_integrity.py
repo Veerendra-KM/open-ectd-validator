@@ -79,3 +79,31 @@ def test_leaf_reference_rejects_symlinked_file(tmp_path):
     findings = validate_submission(tmp_path)
 
     assert any(item.rule_id == "REF-002" for item in findings)
+
+
+def test_unreferenced_module_file_is_reported_as_informational_candidate(tmp_path):
+    sequence = tmp_path / "0001"
+    module = sequence / "m3"
+    module.mkdir(parents=True)
+    (module / "referenced.pdf").write_bytes(b"referenced")
+    (module / "orphan-candidate.pdf").write_bytes(b"not referenced")
+    (sequence / "index.xml").write_text(
+        f'<ectd xmlns:xlink="{XLINK}"><leaf ID="doc-1" title="Report" '
+        'xlink:href="m3/referenced.pdf"/></ectd>',
+        encoding="utf-8",
+    )
+
+    findings = validate_submission(tmp_path)
+
+    orphan_findings = [item for item in findings if item.rule_id == "SEQ-004"]
+    assert len(orphan_findings) == 1
+    assert orphan_findings[0].severity == "INFO"
+    assert orphan_findings[0].path.endswith("orphan-candidate.pdf")
+
+
+def test_missing_sequence_index_md5_is_reported_for_review(tmp_path):
+    sequence, _ = _package(tmp_path)
+
+    findings = validate_submission(tmp_path)
+
+    assert any(item.rule_id == "MD5-000" and item.severity == "WARNING" for item in findings)
