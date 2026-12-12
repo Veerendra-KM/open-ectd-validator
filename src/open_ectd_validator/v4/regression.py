@@ -106,7 +106,9 @@ def run_v4_regression_suite(
         ))
         schema_errors = validate_v4_message(fixture_path, schema)
         schema_valid = not schema_errors
-        errors = list(schema_errors)
+        # A schema diagnostic is expected evidence for a negative fixture,
+        # not a regression-suite failure when schema_valid is expected False.
+        errors = list(schema_errors) if expected_schema_valid and not schema_valid else []
         actual_rules: tuple[str, ...] = ()
 
         if schema_valid:
