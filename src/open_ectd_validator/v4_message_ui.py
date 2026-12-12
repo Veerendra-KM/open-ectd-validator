@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
 from .v4.controlled_vocabulary import V4VocabularyRegistry, import_genericode
 from .v4.lifecycle import analyze_v4_lifecycle, analyze_v4_relationships
 from .v4.message_parser import parse_v4_message, validate_and_parse_v4_message
-from .v4.regression import run_v4_regression_suite
 from .v4.schema import inspect_schema_package
 from .v4.vocabulary_mapping import (
     load_v4_vocabulary_field_mappings,
@@ -178,17 +177,22 @@ class V4MessageIntelligenceDialog(QDialog):
         try:
             # Parse first to order messages by their declared sequence number,
             # then require schema validation before analysis.
-            preliminary = [
-                (path, parse_v4_message(path, implementation_guide_version=version))
-                for path in self.message_paths
-            ]
+            preliminary = []
+            rejected: list[dict[str, str]] = []
+            for path in self.message_paths:
+                try:
+                    preliminary.append((
+                        path,
+                        parse_v4_message(path, implementation_guide_version=version),
+                    ))
+                except (OSError, ValueError) as exc:
+                    rejected.append({"file": path.name, "reason": str(exc)})
             preliminary.sort(key=lambda item: (
                 item[1].submission_unit.sequence_number
                 if item[1].submission_unit.sequence_number is not None else 10**9,
                 str(item[0]),
             ))
             messages = []
-            rejected: list[dict[str, str]] = []
             for path, parsed in preliminary:
                 try:
                     validated = validate_and_parse_v4_message(
