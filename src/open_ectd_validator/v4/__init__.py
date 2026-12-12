@@ -11,6 +11,25 @@ from .controlled_vocabulary import (
     VocabularyFinding,
     import_genericode,
 )
+from .lifecycle import (
+    V4Finding,
+    V4LifecycleEvent,
+    V4LifecycleResult,
+    V4RelationshipResult,
+    analyze_v4_lifecycle,
+    analyze_v4_relationships,
+)
+from .message_parser import (
+    parse_v4_message,
+    validate_and_parse_v4_message,
+)
+from .models import (
+    V4ContextOfUse,
+    V4DocumentReference,
+    V4Identifier,
+    V4Message,
+    V4SubmissionUnit,
+)
 from .schema import (
     V4SchemaPackage,
     inspect_schema_package,
@@ -18,15 +37,38 @@ from .schema import (
     validate_v4_message,
     validate_v4_message_with_package,
 )
+from .vocabulary_mapping import (
+    V4VocabularyFieldMapping,
+    V4VocabularyValidationFinding,
+    load_v4_vocabulary_field_mappings,
+    validate_v4_message_vocabularies,
+)
 
 __all__ = [
+    "V4ContextOfUse",
+    "V4DocumentReference",
+    "V4Finding",
+    "V4Identifier",
+    "V4LifecycleEvent",
+    "V4LifecycleResult",
+    "V4Message",
+    "V4RelationshipResult",
     "V4SchemaPackage",
+    "V4SubmissionUnit",
+    "V4VocabularyFieldMapping",
     "V4VocabularyRegistry",
+    "V4VocabularyValidationFinding",
     "Vocabulary",
     "VocabularyFinding",
+    "analyze_v4_lifecycle",
+    "analyze_v4_relationships",
     "import_genericode",
     "inspect_schema_package",
     "load_v4_schema",
+    "load_v4_vocabulary_field_mappings",
+    "parse_v4_message",
+    "validate_and_parse_v4_message",
     "validate_v4_message",
+    "validate_v4_message_vocabularies",
     "validate_v4_message_with_package",
 ]
