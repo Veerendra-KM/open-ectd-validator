@@ -783,7 +783,7 @@ Implemented checks:
 - Offline-only DTD loading with local companion-module checks. Network DTD references and dependencies escaping the selected package are rejected.
 - DTD package checksum provenance against the published ICH digest.
 - An independent version metadata pre-check comparing the STF XML `dtd-version` with the referencing backbone leaf's `version` attribute.
-- Informational coverage when no conventionally named STF files are detected. STF absence is not automatically treated as an error because applicability is regional and submission-specific.
+- Informational coverage when no conventionally named STF files are detected. STF absence is not automatically treated as an error because applicability is regional and submission-specific. The ICH STF specification describes STF as required for applicable US study submissions, not required in Europe, and not allowed in Japan; always apply the current regional guidance.
 
 To run it, select the **ICH STF DTD v2.2** separately in the desktop application. Keep its companion files in their original relative locations. The ICH backbone DTD and STF DTD are distinct packages and must not be interchanged.
 
