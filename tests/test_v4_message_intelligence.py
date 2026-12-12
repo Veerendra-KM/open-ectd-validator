@@ -1,0 +1,297 @@
+from pathlib import Path
+
+from open_ectd_validator.v4.controlled_vocabulary import V4VocabularyRegistry, Vocabulary
+from open_ectd_validator.v4.lifecycle import analyze_v4_lifecycle, analyze_v4_relationships
+from open_ectd_validator.v4.message_parser import parse_v4_message
+from open_ectd_validator.v4.models import (
+    V4ContextOfUse,
+    V4DocumentReference,
+    V4Message,
+    V4SubmissionUnit,
+)
+from open_ectd_validator.v4.vocabulary_mapping import (
+    V4VocabularyFieldMapping,
+    load_v4_vocabulary_field_mappings,
+    validate_v4_message_vocabularies,
+)
+
+
+ICH_COU_OID = "2.16.840.1.113883.3.989.2.2.1.1.1"
+
+
+def _xml_message(
+    *,
+    context_id="cou-1",
+    document_id="doc-1",
+    code="ich_2.5",
+    status="active",
+    related_id=None,
+    include_document=True,
+):
+    related = (
+        f"<replacementOf><relatedContextOfUse><id root='{related_id}'/>"
+        "</relatedContextOfUse></replacementOf>"
+        if related_id else ""
+    )
+    document = (
+        f"""<component><document><id root="{document_id}"/><title>Clinical overview</title>
+        <text mediaType="application/pdf" language="en" integrityCheckAlgorithm="SHA256">
+          <reference value="m2/5/clinical-overview.pdf"/>
+          <integrityCheck>0123456789abcdef</integrityCheck>
+        </text></document></component>"""
+        if include_document else ""
+    )
+    reference = (
+        f"<derivedFrom><documentReference><id root='{document_id}'/>"
+        "</documentReference></derivedFrom>"
+        if document_id and status == "active" else ""
+    )
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+    <PORP_IN000001UV xmlns="urn:hl7-org:v3">
+      <id root="message-1"/>
+      <controlActProcess><subject><submissionUnit>
+        <id root="unit-1"/>
+        <component><priorityNumber value="3">
+          <contextOfUse>
+            <id root="{context_id}"/>
+            <code code="{code}" codeSystem="{ICH_COU_OID}"/>
+            <statusCode code="{status}"/>
+            {related}
+            {reference}
+          </contextOfUse>
+        </priorityNumber></component>
+        <componentOf1><submission><componentOf><application>
+          <id root="application-1"/>
+          {document}
+        </application></componentOf></submission></componentOf1>
+        <componentOf2><sequenceNumber value="1"/></componentOf2>
+      </submissionUnit></subject></controlActProcess>
+    </PORP_IN000001UV>"""
+
+
+def _message(contexts, documents=(), message_id="m", sequence=1):
+    return V4Message(
+        message_id=message_id,
+        application_id="application-1",
+        submission_unit=V4SubmissionUnit(
+            submission_unit_id=f"unit-{sequence}",
+            sequence_number=sequence,
+            context_of_use=tuple(contexts),
+            document_references=tuple(documents),
+        ),
+    )
+
+
+def _context(
+    context_id, document_id, *, code="ich_2.5", status="active",
+    related=(), keywords=None,
+):
+    return V4ContextOfUse(
+        context_of_use_id=context_id,
+        document_reference_id=document_id,
+        code=code,
+        code_system=ICH_COU_OID,
+        keywords=keywords or {},
+        status_code=status,
+        priority_number="1",
+        related_context_of_use_ids=tuple(related),
+    )
+
+
+def test_parser_maps_real_rps_hierarchy_into_v4_models(tmp_path: Path):
+    source = tmp_path / "submissionunit.xml"
+    source.write_text(_xml_message(), encoding="utf-8")
+
+    message = parse_v4_message(source, implementation_guide_version="1.7")
+
+    assert message.message_id == "message-1"
+    assert message.application_id == "application-1"
+    assert message.submission_unit.sequence_number == 1
+    context = message.submission_unit.context_of_use[0]
+    assert context.context_of_use_id == "cou-1"
+    assert context.document_reference_id == "doc-1"
+    assert context.priority_number == "3"
+    assert context.code == "ich_2.5"
+    assert context.code_system == ICH_COU_OID
+    document = message.submission_unit.document_references[0]
+    assert document.document_id == "doc-1"
+    assert document.title == "Clinical overview"
+    assert document.file_path == Path("m2/5/clinical-overview.pdf")
+    assert document.checksum_algorithm == "SHA256"
+
+
+def test_parser_rejects_xml_without_submission_unit(tmp_path: Path):
+    source = tmp_path / "not-v4.xml"
+    source.write_text("<root/>", encoding="utf-8")
+    try:
+        parse_v4_message(source)
+    except ValueError as exc:
+        assert "submissionUnit" in str(exc)
+    else:
+        raise AssertionError("Expected missing submissionUnit to be rejected.")
+
+
+def test_relationship_checker_accepts_resolved_active_cou(tmp_path: Path):
+    source = tmp_path / "valid.xml"
+    source.write_text(_xml_message(), encoding="utf-8")
+    message = parse_v4_message(source)
+
+    result = analyze_v4_relationships([message])
+
+    assert result.findings == ()
+    assert result.known_document_ids == ("doc-1",)
+    assert result.document_usage["doc-1"] == ("message-1:cou-1",)
+
+
+def test_relationship_checker_flags_unresolved_document_reference(tmp_path: Path):
+    source = tmp_path / "dangling.xml"
+    source.write_text(_xml_message(include_document=False), encoding="utf-8")
+    message = parse_v4_message(source)
+
+    result = analyze_v4_relationships([message])
+
+    assert "ICH4-COU-007" in {finding.rule_id for finding in result.findings}
+
+
+def test_relationship_checker_flags_duplicate_cou_ids():
+    duplicate = _context("cou-1", "doc-1")
+    message = _message(
+        [duplicate, duplicate],
+        [V4DocumentReference("doc-1")],
+    )
+
+    result = analyze_v4_relationships([message])
+
+    assert "ICH4-COU-002" in {finding.rule_id for finding in result.findings}
+
+
+def test_relationship_checker_allows_suspended_cou_without_document():
+    suspended = _context("cou-1", None, status="suspended")
+    message = _message([suspended])
+
+    result = analyze_v4_relationships([message])
+
+    assert "ICH4-COU-003" not in {finding.rule_id for finding in result.findings}
+    assert "ICH4-COU-004" not in {finding.rule_id for finding in result.findings}
+
+
+def test_v4_lifecycle_replacement_obsoletes_prior_cou_without_document_level_operation():
+    first = _message(
+        [_context("cou-old", "doc-old")],
+        [V4DocumentReference("doc-old")],
+        message_id="message-1",
+        sequence=1,
+    )
+    replacement = _message(
+        [_context("cou-new", "doc-new", related=("cou-old",))],
+        [V4DocumentReference("doc-new")],
+        message_id="message-2",
+        sequence=2,
+    )
+
+    result = analyze_v4_lifecycle([first, replacement])
+
+    assert result.final_context_status == {"cou-old": "obsolete", "cou-new": "active"}
+    assert [event.event for event in result.events] == ["created", "replaced"]
+    assert result.events[1].related_context_ids == ("cou-old",)
+    assert not result.findings
+
+
+def test_v4_lifecycle_suspension_and_no_reactivation():
+    first = _message([_context("cou-1", "doc-1")], [V4DocumentReference("doc-1")], "m1", 1)
+    suspended = _message(
+        [_context("cou-1", None, status="suspended")], message_id="m2", sequence=2
+    )
+    reactivation = _message(
+        [_context("cou-1", "doc-2")], [V4DocumentReference("doc-2")], "m3", 3
+    )
+
+    result = analyze_v4_lifecycle([first, suspended, reactivation])
+
+    assert result.final_context_status["cou-1"] == "suspended"
+    assert "ICH4-LC-004" in {finding.rule_id for finding in result.findings}
+
+
+def test_v4_lifecycle_rejects_replacement_that_changes_context_group():
+    first = _message(
+        [_context("cou-old", "doc-1", code="ich_2.5")],
+        [V4DocumentReference("doc-1")], "m1", 1,
+    )
+    replacement = _message(
+        [_context("cou-new", "doc-2", code="ich_2.4", related=("cou-old",))],
+        [V4DocumentReference("doc-2")], "m2", 2,
+    )
+
+    result = analyze_v4_lifecycle([first, replacement])
+
+    assert "ICH4-LC-007" in {finding.rule_id for finding in result.findings}
+    assert result.final_context_status["cou-old"] == "active"
+
+
+def test_document_reuse_is_tracked_across_contexts_and_messages():
+    first = _message(
+        [_context("cou-1", "shared-doc")],
+        [V4DocumentReference("shared-doc")], "m1", 1,
+    )
+    second = _message(
+        [_context("cou-2", "shared-doc")],
+        [], "m2", 2,
+    )
+
+    result = analyze_v4_lifecycle([first, second])
+
+    assert result.document_reuse["shared-doc"] == ("m1:cou-1", "m2:cou-2")
+    relationships = analyze_v4_relationships([first, second])
+    assert "ICH4-COU-007" not in {finding.rule_id for finding in relationships.findings}
+
+
+def test_field_mapping_file_pins_ich_cou_oid_and_cv_release():
+    root = Path(__file__).parents[1]
+    mappings = load_v4_vocabulary_field_mappings(
+        root / "profiles" / "ectd_v4_0_vocabulary_field_mappings.yaml"
+    )
+
+    assert len(mappings) == 1
+    assert mappings[0].code_system == ICH_COU_OID
+    assert mappings[0].version == "7.0"
+    assert mappings[0].vocabulary_id == "ICH-COU"
+
+
+def test_vocabulary_field_mapping_validates_exact_release(tmp_path: Path):
+    source = tmp_path / "message.xml"
+    source.write_text(_xml_message(), encoding="utf-8")
+    registry = V4VocabularyRegistry([
+        Vocabulary("ICH-COU", "7.0", frozenset({"ich_2.5"})),
+        Vocabulary("ICH-COU", "6.0", frozenset({"old_code"})),
+    ])
+    mapping = V4VocabularyFieldMapping(
+        mapping_id="ICH4-COU-CODE",
+        field_name="Context of Use code",
+        xpath="//*[local-name()='contextOfUse']/*[local-name()='code']",
+        vocabulary_id="ICH-COU",
+        version="7.0",
+        code_system=ICH_COU_OID,
+    )
+
+    findings = validate_v4_message_vocabularies(source, registry, [mapping])
+
+    assert findings == ()
+
+
+def test_vocabulary_field_mapping_does_not_fall_back_to_another_release(tmp_path: Path):
+    source = tmp_path / "message.xml"
+    source.write_text(_xml_message(code="old_code"), encoding="utf-8")
+    registry = V4VocabularyRegistry([
+        Vocabulary("ICH-COU", "6.0", frozenset({"old_code"})),
+        Vocabulary("ICH-COU", "7.0", frozenset({"ich_2.5"})),
+    ])
+    mapping = V4VocabularyFieldMapping(
+        "ICH4-COU-CODE", "Context of Use code",
+        "//*[local-name()='contextOfUse']/*[local-name()='code']",
+        "ICH-COU", "7.0", ICH_COU_OID,
+    )
+
+    findings = validate_v4_message_vocabularies(source, registry, [mapping])
+
+    assert len(findings) == 1
+    assert "not present" in findings[0].message
