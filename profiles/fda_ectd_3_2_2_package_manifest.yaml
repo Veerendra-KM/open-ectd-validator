@@ -22,13 +22,25 @@ manifest:
       title: FDA Specifications for eCTD Validation Criteria
       url: https://www.fda.gov/media/87056/download
   resources:
-    - id: ICH-ECTD-BACKBONE
-      name: ICH eCTD backbone DTD
+    - id: ICH-ECTD-BACKBONE-SPEC
+      name: ICH eCTD backbone specification
       version: "3.2.2"
+      type: specification
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: reference_and_structural_prechecks
+    - id: ICH-ECTD-BACKBONE-DTD
+      name: ICH eCTD backbone DTD
+      version: "3.2"
       type: DTD
       md5: 1d6f631cc6b6357f0f4fe378e5f79a27
       source_id: ICH-ECTD-322
       executable_support: local_index_dtd_validation
+    - id: ICH-ECTD-STYLESHEET
+      name: ICH eCTD stylesheet
+      version: "2"
+      type: stylesheet
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: not_validated
     - id: ICH-STF-SPEC
       name: ICH Study Tagging File specification
       version: "2.6.1"
@@ -55,6 +67,39 @@ manifest:
       type: guidance
       source_id: FDA-ECTD-322-STANDARDS
       executable_support: reference_only
+    - id: FDA-PDF-SPEC
+      name: Portable Document Format Specifications
+      version: "4.1"
+      type: specification
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: partial_pdf_metadata_and_readability_checks
+    - id: FDA-TRANSMISSION-SPEC
+      name: FDA Transmission Specifications
+      version: "2.0"
+      effective_date: "2026-07-09"
+      type: specification
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: not_integrated
+    - id: FDA-FILE-FORMAT-SPEC
+      name: Specifications for File Format Types Using eCTD Specifications
+      version: "9.3"
+      effective_date: "2025-08-20"
+      type: specification
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: provisional_format_matrix_only
+    - id: FDA-CTOC
+      name: FDA Comprehensive Table of Contents Headings and Hierarchy
+      version: "2.3.5"
+      effective_date: "2025-02-18"
+      type: controlled_vocabulary
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: partial_ctd_hierarchy_reference
+    - id: FDA-US-REGIONAL-STYLESHEET
+      name: FDA US Regional stylesheet
+      version: "2.2"
+      type: stylesheet
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: not_validated
     - id: FDA-VALIDATION-CRITERIA
       name: FDA eCTD Validation Criteria
       version: "4.7"
