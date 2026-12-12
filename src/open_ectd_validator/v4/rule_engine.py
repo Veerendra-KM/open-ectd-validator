@@ -51,6 +51,7 @@ class V4RuleEngineResult:
     findings: tuple[V4RuleFinding, ...]
     executed_rule_ids: tuple[str, ...]
     skipped_rule_ids: tuple[str, ...]
+    partial_rule_ids: tuple[str, ...] = ()
 
     @property
     def passed(self) -> bool:
@@ -62,7 +63,7 @@ class V4RuleEngineResult:
 
     @property
     def coverage_status(self) -> str:
-        return "partial" if self.skipped_rule_ids else "all_catalogued_checks_executed"
+        return "partial" if self.skipped_rule_ids or self.partial_rule_ids else "all_catalogued_checks_executed"
 
 
 def _xml_parser() -> etree.XMLParser:
@@ -468,7 +469,7 @@ def load_v4_rule_catalog(path: str | Path | None = None) -> tuple[dict[str, Any]
         evaluator = str(item.get("evaluator", "")).strip()
         if not rule_id or rule_id in seen:
             raise ValueError(f"Missing or duplicate ICH v4.0 rule ID: {rule_id!r}.")
-        if item.get("status") not in {"implemented", "not_implemented", "requires_regional_data", "requires_history", "requires_submission_root", "requires_schema_package"}:
+        if item.get("status") not in {"implemented", "partial", "not_implemented", "requires_regional_data", "requires_history", "requires_submission_root", "requires_schema_package"}:
             raise ValueError(f"Invalid implementation status for {rule_id}.")
         seen.add(rule_id)
         rules.append(V4RuleDefinition(
@@ -515,7 +516,7 @@ def validate_v4_ich_rules(
         )
         return V4RuleEngineResult(
             pack_id, source_version, target_implementation_guide_version,
-            release_status, False, (finding,), ("eCTD4-001",), (),
+            release_status, False, (finding,), ("eCTD4-001",), (), (),
         )
 
     if (schema_file is None) != (schema_package_root is None):
@@ -540,6 +541,7 @@ def validate_v4_ich_rules(
     findings: list[V4RuleFinding] = list(schema_findings)
     executed: list[str] = ["eCTD4-001"]
     skipped: list[str] = []
+    partial: list[str] = []
     package_rule_ids = {
         "eCTD4-051", "eCTD4-059", "eCTD4-060", "eCTD4-061",
         "eCTD4-062", "eCTD4-063", "eCTD4-064", "eCTD4-065",
@@ -549,9 +551,11 @@ def validate_v4_ich_rules(
     for rule in rules:
         if rule.rule_id in {"eCTD4-001", "eCTD4-002"} or rule.rule_id in package_rule_ids:
             continue
-        if rule.status != "implemented":
+        if rule.status not in {"implemented", "partial"}:
             skipped.append(rule.rule_id)
             continue
+        if rule.status == "partial":
+            partial.append(rule.rule_id)
         failures = _rule_check(
             rule.evaluator, root, unit, submission, application,
             Path(submission_root).resolve() if submission_root is not None else None,
@@ -589,4 +593,5 @@ def validate_v4_ich_rules(
         findings=tuple(findings),
         executed_rule_ids=tuple(dict.fromkeys(executed)),
         skipped_rule_ids=tuple(dict.fromkeys(skipped)),
+        partial_rule_ids=tuple(dict.fromkeys(partial)),
     )
