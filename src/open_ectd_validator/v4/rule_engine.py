@@ -1,0 +1,423 @@
+"""Declarative ICH eCTD v4.0 Appendix 2 validation engine.
+
+The initial executable catalogue is explicitly based on the publicly accessible
+ICH Implementation Guide v1.5 Appendix 2 text. It is a provisional common-rule
+baseline pending a line-by-line v1.7 source diff; it must not be represented as
+a verified v1.7 rule pack. Regional-only code values are not guessed.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterable
+
+import yaml
+from lxml import etree
+
+
+@dataclass(frozen=True, slots=True)
+class V4RuleDefinition:
+    rule_id: str
+    category: str
+    title: str
+    evaluator: str
+    source_page: int
+    applicability: str
+    status: str
+    description: str
+
+
+@dataclass(frozen=True, slots=True)
+class V4RuleFinding:
+    rule_id: str
+    severity: str
+    category: str
+    message: str
+    path: str | None
+    source_guide_version: str
+    applicability: str
+
+
+@dataclass(frozen=True, slots=True)
+class V4RuleEngineResult:
+    rule_pack_id: str
+    source_guide_version: str
+    target_guide_version: str
+    release_verification: str
+    schema_validated_separately: bool
+    findings: tuple[V4RuleFinding, ...]
+    executed_rule_ids: tuple[str, ...]
+    skipped_rule_ids: tuple[str, ...]
+
+    @property
+    def passed(self) -> bool:
+        return not self.findings
+
+    @property
+    def error_count(self) -> int:
+        return len(self.findings)
+
+
+def _xml_parser() -> etree.XMLParser:
+    return etree.XMLParser(
+        resolve_entities=False, no_network=True, load_dtd=False,
+        recover=False, huge_tree=False, remove_comments=True,
+    )
+
+
+def _local(node: etree._Element) -> str:
+    return etree.QName(node).localname if isinstance(node.tag, str) else ""
+
+
+def _children(node: etree._Element, name: str) -> list[etree._Element]:
+    return [child for child in node if _local(child) == name]
+
+
+def _first(node: etree._Element | None, name: str) -> etree._Element | None:
+    if node is None:
+        return None
+    return next(iter(_children(node, name)), None)
+
+
+def _desc(node: etree._Element | None, name: str) -> list[etree._Element]:
+    if node is None:
+        return []
+    return [item for item in node.iter() if item is not node and _local(item) == name]
+
+
+def _id_value(node: etree._Element | None) -> str | None:
+    if node is None:
+        return None
+    value = node
+    if not (node.get("root") or "").strip():
+        item = _first(node, "item")
+        if item is not None:
+            value = item
+    return (value.get("root") or "").strip() or None
+
+
+def _uuid(value: str | None) -> bool:
+    if not value:
+        return False
+    try:
+        uuid.UUID(value)
+        return True
+    except (ValueError, AttributeError):
+        return False
+
+
+def _oid(value: str | None) -> bool:
+    return bool(value and re.fullmatch(r"[0-2](?:\.(?:0|[1-9]\d*)){1,}", value))
+
+
+def _attr(node: etree._Element | None, name: str) -> str | None:
+    return (node.get(name) or "").strip() or None if node is not None else None
+
+
+def _root_of_id(parent: etree._Element | None) -> str | None:
+    return _id_value(_first(parent, "id"))
+
+
+def _message_components(root: etree._Element) -> tuple[list[etree._Element], etree._Element | None, etree._Element | None]:
+    units = _desc(root, "submissionUnit")
+    unit = units[0] if units else None
+    submission = next(iter(_desc(unit, "submission")), None) if unit is not None else None
+    application = next(iter(_desc(unit, "application")), None) if unit is not None else None
+    return units, submission, application
+
+
+def _contexts(unit: etree._Element | None) -> list[etree._Element]:
+    return _desc(unit, "contextOfUse")
+
+
+def _documents(application: etree._Element | None) -> list[etree._Element]:
+    return _desc(application, "document")
+
+
+def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | None,
+                submission: etree._Element | None, application: etree._Element | None,
+                submission_root: Path | None) -> list[tuple[str, str | None]]:
+    units, _, _ = _message_components(root)
+    contexts = _contexts(unit)
+    documents = _documents(application)
+    failures: list[tuple[str, str | None]] = []
+
+    def fail(message: str, node: etree._Element | None = None) -> None:
+        path = None
+        if node is not None:
+            path = "/" + "/".join(_local(item) for item in node.iterancestors()) + "/" + _local(node)
+        failures.append((message, path))
+
+    if evaluator == "submission_unit_count":
+        if len(units) != 1: fail(f"Expected exactly one submissionUnit; found {len(units)}.")
+    elif evaluator == "submission_unit_id_required":
+        if not _root_of_id(unit): fail("submissionUnit.id@root is required.", unit)
+    elif evaluator == "submission_unit_id_uuid":
+        value = _root_of_id(unit)
+        if value and not _uuid(value): fail("submissionUnit.id@root must be a UUID.", _first(unit, "id"))
+    elif evaluator == "submission_unit_code_required":
+        if not _attr(_first(unit, "code"), "code"): fail("submissionUnit.code@code is required.", unit)
+    elif evaluator == "submission_unit_codesystem_required":
+        if not _attr(_first(unit, "code"), "codeSystem"): fail("submissionUnit.code@codeSystem is required.", unit)
+    elif evaluator == "submission_unit_status_active":
+        if _attr(_first(unit, "statusCode"), "code") != "active": fail("submissionUnit.statusCode@code must be 'active'.", unit)
+    elif evaluator == "submission_unit_context_required":
+        if not contexts: fail("At least one Context of Use is required in the submission unit.", unit)
+    elif evaluator == "sequence_required":
+        comp = _first(unit, "componentOf1")
+        seqs = _desc(comp, "sequenceNumber")
+        if len(seqs) != 1 or not _attr(seqs[0], "value"):
+            fail("Exactly one componentOf1.sequenceNumber@value is required.", comp)
+    elif evaluator == "sequence_range":
+        comp = _first(unit, "componentOf1")
+        seqs = _desc(comp, "sequenceNumber")
+        raw = _attr(seqs[0], "value") if len(seqs) == 1 else None
+        try: value = int(raw or "")
+        except ValueError: value = 0
+        if not 1 <= value <= 999999: fail("Sequence number must be a whole number from 1 through 999999.", seqs[0] if seqs else comp)
+    elif evaluator == "priority_required":
+        for context in contexts:
+            parent = context.getparent()
+            priority = _first(parent, "priorityNumber") if parent is not None else None
+            if not priority or not _attr(priority, "value"):
+                fail("Each Context of Use requires a priorityNumber@value.", context)
+    elif evaluator == "priority_range":
+        for context in contexts:
+            parent = context.getparent()
+            priority = _first(parent, "priorityNumber") if parent is not None else None
+            raw = _attr(priority, "value")
+            try: value = int(raw or "")
+            except ValueError: value = 0
+            if not 1 <= value <= 999999:
+                fail("Context of Use priority number must be a whole number from 1 through 999999.", priority or context)
+    elif evaluator == "context_id_required":
+        for context in contexts:
+            if not _root_of_id(context): fail("Context of Use id@root is required.", context)
+    elif evaluator == "context_id_unique":
+        seen: set[str] = set()
+        for context in contexts:
+            value = _root_of_id(context)
+            if not value: continue
+            if value in seen: fail(f"Duplicate Context of Use id@root: {value}.", context)
+            seen.add(value)
+            if not (_uuid(value) or (_oid(value) and _attr(_first(context, "id"), "extension"))):
+                fail("Context of Use identifier must be a UUID or namespace OID with a local extension.", context)
+    elif evaluator == "context_status_required":
+        for context in contexts:
+            if _first(context, "statusCode") is None:
+                fail("Context of Use statusCode is required.", context)
+    elif evaluator == "context_status_value":
+        for context in contexts:
+            value = _attr(_first(context, "statusCode"), "code")
+            if value not in {"active", "suspended"}:
+                fail("Context of Use statusCode@code must be 'active' or 'suspended'.", context)
+    elif evaluator == "related_id_required":
+        for context in contexts:
+            for related in _desc(context, "relatedContextOfUse"):
+                if not _root_of_id(related): fail("relatedContextOfUse.id@root is required.", related)
+    elif evaluator == "active_document_reference":
+        for context in contexts:
+            if _attr(_first(context, "statusCode"), "code") == "active":
+                derived = _first(context, "derivedFrom")
+                reference = _first(derived, "documentReference") if derived is not None else None
+                if not _root_of_id(reference): fail("Active Context of Use requires a Document Reference identifier.", context)
+    elif evaluator == "suspended_no_document_reference":
+        for context in contexts:
+            if _attr(_first(context, "statusCode"), "code") == "suspended":
+                derived = _first(context, "derivedFrom")
+                reference = _first(derived, "documentReference") if derived is not None else None
+                if reference is not None: fail("Suspended Context of Use must not contain a Document Reference.", reference)
+    elif evaluator == "keyword_code_required":
+        for context in contexts:
+            for keyword in _desc(context, "keyword"):
+                if not _attr(_first(keyword, "code"), "code"): fail("Each Context of Use keyword requires code@code.", keyword)
+    elif evaluator == "keyword_codesystem_required":
+        for context in contexts:
+            for keyword in _desc(context, "keyword"):
+                if not _attr(_first(keyword, "code"), "codeSystem"): fail("Each Context of Use keyword requires code@codeSystem.", keyword)
+    elif evaluator == "keyword_codesystem_oid":
+        for context in contexts:
+            for keyword in _desc(context, "keyword"):
+                value = _attr(_first(keyword, "code"), "codeSystem")
+                if value and not _oid(value): fail("Keyword codeSystem must be a syntactically valid OID.", keyword)
+    elif evaluator == "submission_id_required":
+        if not _root_of_id(submission): fail("Submission id.item@root is required.", submission)
+    elif evaluator == "submission_id_uuid":
+        value = _root_of_id(submission)
+        if value and not _uuid(value): fail("Submission id.item@root must be a UUID.", submission)
+    elif evaluator == "submission_code_required":
+        if not _attr(_first(submission, "code"), "code"): fail("Submission code@code is required.", submission)
+    elif evaluator == "submission_codesystem_required":
+        if not _attr(_first(submission, "code"), "codeSystem"): fail("Submission code@codeSystem is required.", submission)
+    elif evaluator == "application_id_required":
+        if not _root_of_id(application): fail("Application id.item@root is required.", application)
+    elif evaluator == "application_code_required":
+        if not _attr(_first(application, "code"), "code"): fail("Application code@code is required.", application)
+    elif evaluator == "application_codesystem_required":
+        if not _attr(_first(application, "code"), "codeSystem"): fail("Application code@codeSystem is required.", application)
+    elif evaluator == "application_codesystem_oid":
+        value = _attr(_first(application, "code"), "codeSystem")
+        if value and not _oid(value): fail("Application codeSystem must be a syntactically valid OID.", application)
+    elif evaluator == "document_id_required":
+        for document in documents:
+            if not _root_of_id(document): fail("Document id@root is required.", document)
+    elif evaluator == "document_id_uuid":
+        for document in documents:
+            value = _root_of_id(document)
+            if value and not _uuid(value): fail("Document id@root must be a UUID.", document)
+    elif evaluator == "document_id_unique":
+        seen: set[str] = set()
+        for document in documents:
+            value = _root_of_id(document)
+            if not value: continue
+            if value in seen: fail(f"Duplicate Document id@root: {value}.", document)
+            seen.add(value)
+    elif evaluator == "document_title_required":
+        for document in documents:
+            title = _first(document, "title")
+            if not _attr(title, "value") and not (title is not None and "".join(title.itertext()).strip()):
+                fail("Document title@value is required.", document)
+    elif evaluator == "document_checksum_required":
+        for document in documents:
+            text_node = _first(document, "text")
+            if text_node is None: 
+                fail("Document text element with integrityCheck is required.", document); continue
+            integrity = _first(text_node, "integrityCheck")
+            if integrity is None or not (_attr(integrity, "value") or "".join(integrity.itertext()).strip()):
+                fail("Document text.integrityCheck checksum is required.", document)
+    elif evaluator == "document_path_required":
+        for document in documents:
+            text_node = _first(document, "text")
+            reference = _first(text_node, "reference") if text_node is not None else None
+            if not _attr(reference, "value"):
+                fail("Document text.reference@value path is required.", document)
+    elif evaluator == "document_path_exists":
+        if submission_root is not None:
+            base = submission_root.resolve()
+            for document in documents:
+                text_node = _first(document, "text")
+                reference = _first(text_node, "reference") if text_node is not None else None
+                raw = _attr(reference, "value")
+                if not raw: continue
+                candidate = (base / raw).resolve()
+                try: candidate.relative_to(base)
+                except ValueError:
+                    fail("Document path escapes the selected submission root.", reference); continue
+                if not candidate.is_file() or candidate.is_symlink():
+                    fail(f"Referenced document file does not exist as a regular local file: {raw}.", reference)
+    elif evaluator == "document_reference_resolves":
+        known = {_root_of_id(document) for document in documents}
+        for context in contexts:
+            derived = _first(context, "derivedFrom")
+            reference = _first(derived, "documentReference") if derived is not None else None
+            value = _root_of_id(reference)
+            if value and value not in known:
+                fail(f"Context of Use Document Reference does not resolve in this message: {value}.", reference)
+    else:
+        raise ValueError(f"Unknown v4 rule evaluator: {evaluator}")
+    return failures
+
+
+def load_v4_rule_catalog(path: str | Path | None = None) -> tuple[dict[str, Any], tuple[V4RuleDefinition, ...]]:
+    catalog_path = Path(path) if path else Path(__file__).resolve().parents[1] / "data" / "v4_ich_appendix2_rules.yaml"
+    try:
+        payload = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ValueError(f"Could not load ICH v4.0 rule catalogue: {exc}") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("rules"), list):
+        raise ValueError("ICH v4.0 rule catalogue must contain a rules list.")
+    rules: list[V4RuleDefinition] = []
+    seen: set[str] = set()
+    for item in payload["rules"]:
+        if not isinstance(item, dict):
+            raise ValueError("Each ICH v4.0 rule must be a mapping.")
+        rule_id = str(item.get("rule_id", "")).strip()
+        evaluator = str(item.get("evaluator", "")).strip()
+        if not rule_id or rule_id in seen:
+            raise ValueError(f"Missing or duplicate ICH v4.0 rule ID: {rule_id!r}.")
+        if item.get("status") not in {"implemented", "not_implemented", "requires_regional_data", "requires_history", "requires_submission_root"}:
+            raise ValueError(f"Invalid implementation status for {rule_id}.")
+        seen.add(rule_id)
+        rules.append(V4RuleDefinition(
+            rule_id=rule_id,
+            category=str(item.get("category", "Business Rule")),
+            title=str(item.get("title", rule_id)),
+            evaluator=evaluator,
+            source_page=int(item.get("source_page", 0)),
+            applicability=str(item.get("applicability", "harmonized")),
+            status=str(item["status"]),
+            description=str(item.get("description", "")),
+        ))
+    return payload, tuple(rules)
+
+
+def validate_v4_ich_rules(
+    xml_file: str | Path,
+    *,
+    target_implementation_guide_version: str,
+    submission_root: str | Path | None = None,
+    catalog_path: str | Path | None = None,
+) -> V4RuleEngineResult:
+    """Execute implemented ICH common checks from the selected rule catalogue.
+
+    This release executes rules transcribed from the accessible v1.5 Appendix 2
+    baseline. It reports the catalogue's release-verification status and does
+    not silently relabel those rules as v1.7.
+    """
+    payload, rules = load_v4_rule_catalog(catalog_path)
+    path = Path(xml_file)
+    try:
+        root = etree.parse(str(path), _xml_parser()).getroot()
+    except (OSError, etree.XMLSyntaxError) as exc:
+        finding = V4RuleFinding(
+            "eCTD4-001", "error", "Schema",
+            f"Message is not well-formed XML 1.0: {exc}", str(path),
+            str(payload.get("source_guide_version", "unknown")), "all messages",
+        )
+        return V4RuleEngineResult(
+            str(payload.get("rule_pack_id", "ICH-v4-Appendix-2")),
+            str(payload.get("source_guide_version", "unknown")),
+            target_implementation_guide_version,
+            str(payload.get("release_verification", "unverified")),
+            False, (finding,), ("eCTD4-001",), (),
+        )
+
+    units, submission, application = _message_components(root)
+    unit = units[0] if len(units) == 1 else (units[0] if units else None)
+    findings: list[V4RuleFinding] = []
+    executed: list[str] = []
+    skipped: list[str] = []
+    root_path = Path(submission_root).resolve() if submission_root is not None else None
+
+    for rule in rules:
+        if rule.status != "implemented":
+            skipped.append(rule.rule_id)
+            continue
+        if rule.rule_id == "eCTD4-005":
+            failures = _rule_check(rule.evaluator, root, unit, submission, application, root_path)
+        elif rule.rule_id == "eCTD4-051" and root_path is None:
+            skipped.append(rule.rule_id)
+            continue
+        else:
+            failures = _rule_check(rule.evaluator, root, unit, submission, application, root_path)
+        executed.append(rule.rule_id)
+        for message, xml_path in failures:
+            findings.append(V4RuleFinding(
+                rule.rule_id, "error", rule.category, message, xml_path,
+                str(payload.get("source_guide_version", "unknown")),
+                rule.applicability,
+            ))
+
+    return V4RuleEngineResult(
+        rule_pack_id=str(payload.get("rule_pack_id", "ICH-v4-Appendix-2")),
+        source_guide_version=str(payload.get("source_guide_version", "unknown")),
+        target_implementation_guide_version=target_implementation_guide_version,
+        release_verification=str(payload.get("release_verification", "unverified")),
+        schema_validated_separately=False,
+        findings=tuple(findings),
+        executed_rule_ids=tuple(executed),
+        skipped_rule_ids=tuple(skipped),
+    )
