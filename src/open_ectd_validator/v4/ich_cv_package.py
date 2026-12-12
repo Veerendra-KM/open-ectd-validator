@@ -292,6 +292,10 @@ def validate_ich_cv_message(root: etree._Element, package: ICHCVPackage) -> tupl
             if parent == "contextOfUse":
                 rule_id = "eCTD4-075"
                 expected_vocabulary = expected.get("ich-context-of-use")
+                study_order = expected.get("ich-study-group-order")
+                if study_order is not None and oid == study_order.code_system_oid:
+                    expected_vocabulary = study_order
+                    rule_id = "eCTD4-073"
             elif parent == "keywordDefinition":
                 rule_id = "eCTD4-053"
                 expected_vocabulary = expected.get("ich-keyword-definition-type")
