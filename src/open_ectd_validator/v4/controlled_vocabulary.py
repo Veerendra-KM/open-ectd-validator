@@ -21,6 +21,8 @@ class Vocabulary:
     labels: Mapping[str, str] = field(default_factory=dict)
     source_file: str | None = None
     source_sha256: str | None = None
+    code_system_oid: str | None = None
+    statuses: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +62,7 @@ def import_genericode(
 
     codes: set[str] = set()
     labels: dict[str, str] = {}
+    statuses: dict[str, str] = {}
     rows = root.xpath(".//*[local-name()='SimpleCodeList']/*[local-name()='Row']")
     if not rows:
         rows = root.xpath(".//*[local-name()='Row']")
@@ -84,6 +87,8 @@ def import_genericode(
         codes.add(code)
         if label_column_id and values.get(label_column_id):
             labels[code] = values[label_column_id]
+        if values.get("status"):
+            statuses[code] = values["status"]
 
     if not codes:
         raise ValueError(
@@ -97,6 +102,7 @@ def import_genericode(
         labels=labels,
         source_file=path.name,
         source_sha256=digest,
+        statuses=statuses,
     )
 
 
@@ -150,6 +156,13 @@ class V4VocabularyRegistry:
             return VocabularyFinding(
                 vocabulary_id, code,
                 f"Code is not present in loaded vocabulary version {vocabulary.version}.",
+                vocabulary.version,
+            )
+        status = vocabulary.statuses.get(code, "").strip().lower()
+        if status and status != "active":
+            return VocabularyFinding(
+                vocabulary_id, code,
+                f"Code is present but its status is '{vocabulary.statuses[code]}' in vocabulary version {vocabulary.version}.",
                 vocabulary.version,
             )
         return None
