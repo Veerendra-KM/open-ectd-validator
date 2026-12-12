@@ -14,6 +14,8 @@ from .models import (
     V4ContextOfUse,
     V4DocumentReference,
     V4Identifier,
+    V4KeywordDefinition,
+    V4KeywordValue,
     V4Message,
     V4SubmissionUnit,
 )
@@ -142,6 +144,38 @@ def _context_keywords(context: etree._Element) -> dict[str, str]:
     return values
 
 
+def _keyword_definition_records(application: etree._Element | None) -> tuple[V4KeywordDefinition, ...]:
+    if application is None:
+        return ()
+    records: list[V4KeywordDefinition] = []
+    for definition in _descendants(application, "keywordDefinition"):
+        code, code_system = _code(_first_child(definition, "code"))
+        status_node = _first_child(definition, "statusCode")
+        status = (status_node.get("code") or "").strip() if status_node is not None else None
+        value_node = _first_child(definition, "value")
+        values: list[V4KeywordValue] = []
+        if value_node is not None:
+            for item in _children(value_node, "item"):
+                item_code, item_system = _code(item)
+                display_node = _first_child(item, "displayName")
+                display = (
+                    (display_node.get("value") or "".join(display_node.itertext())).strip()
+                    if display_node is not None else None
+                )
+                values.append(V4KeywordValue(
+                    code=item_code,
+                    code_system=item_system,
+                    display_name=display or None,
+                ))
+        records.append(V4KeywordDefinition(
+            code=code,
+            code_system=code_system,
+            status_code=status,
+            values=tuple(values),
+        ))
+    return tuple(records)
+
+
 def _context_records(unit: etree._Element) -> tuple[V4ContextOfUse, ...]:
     records: list[V4ContextOfUse] = []
     for context in _descendants(unit, "contextOfUse"):
@@ -242,6 +276,7 @@ def parse_v4_message(
         source_xml=path,
         metadata=metadata,
         implementation_guide_version=implementation_guide_version,
+        keyword_definitions=_keyword_definition_records(application),
     )
 
 
