@@ -213,7 +213,12 @@ class V4MessageIntelligenceDialog(QDialog):
                 engine_result = validate_v4_ich_rules(
                     message.source_xml,
                     target_implementation_guide_version=version,
-                    submission_root=message.source_xml.parent,
+                    submission_root=(
+                        message.source_xml.parent.parent
+                        if message.submission_unit.sequence_number is not None
+                        and message.source_xml.parent.name == str(message.submission_unit.sequence_number)
+                        else message.source_xml.parent
+                    ),
                     schema_file=self.schema_picker.currentData(),
                     schema_package_root=self.package_root,
                 )
