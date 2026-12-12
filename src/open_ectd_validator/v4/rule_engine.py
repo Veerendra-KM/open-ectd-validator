@@ -179,17 +179,21 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
     elif evaluator == "submission_unit_context_required":
         if not contexts: fail("At least one Context of Use is required in the submission unit.", unit)
     elif evaluator == "sequence_required":
-        comp = _first(unit, "componentOf1")
-        seqs = _desc(comp, "sequenceNumber")
-        if len(seqs) != 1 or not _attr(seqs[0], "value"):
-            fail("Exactly one componentOf1.sequenceNumber@value is required.", comp)
+        components = _children(unit, "componentOf1")
+        if not components:
+            fail("At least one componentOf1 Submission relationship is required.", unit)
+        for comp in components:
+            seqs = _desc(comp, "sequenceNumber")
+            if len(seqs) != 1 or not _attr(seqs[0], "value"):
+                fail("Exactly one componentOf1.sequenceNumber@value is required for each Submission.", comp)
     elif evaluator == "sequence_range":
-        comp = _first(unit, "componentOf1")
-        seqs = _desc(comp, "sequenceNumber")
-        raw = _attr(seqs[0], "value") if len(seqs) == 1 else None
-        try: value = int(raw or "")
-        except ValueError: value = 0
-        if not 1 <= value <= 999999: fail("Sequence number must be a whole number from 1 through 999999.", seqs[0] if seqs else comp)
+        for comp in _children(unit, "componentOf1"):
+            seqs = _desc(comp, "sequenceNumber")
+            raw = _attr(seqs[0], "value") if len(seqs) == 1 else None
+            try: value = int(raw or "")
+            except ValueError: value = 0
+            if not 1 <= value <= 999999:
+                fail("Sequence number must be a whole number from 1 through 999999.", seqs[0] if seqs else comp)
     elif evaluator == "priority_required":
         for context in contexts:
             parent = context.getparent()
@@ -359,10 +363,10 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
                 if not candidate.is_file():
                     fail(f"Referenced document file does not exist as a regular local file: {raw}.", reference)
     elif evaluator == "sequence_single_value":
-        comp = _first(unit, "componentOf1")
-        sequence_numbers = _desc(comp, "sequenceNumber")
-        if len(sequence_numbers) != 1 or not _attr(sequence_numbers[0], "value"):
-            fail("Exactly one sequenceNumber value is required for the Submission.", comp)
+        for comp in _children(unit, "componentOf1"):
+            sequence_numbers = _desc(comp, "sequenceNumber")
+            if len(sequence_numbers) != 1 or not _attr(sequence_numbers[0], "value"):
+                fail("Exactly one sequenceNumber value is required for each Submission.", comp)
     elif evaluator == "priority_single_value":
         for context in contexts:
             parent = context.getparent()
@@ -434,6 +438,11 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
             if value:
                 referenced.add(value)
         for document in documents:
+            title_update = _attr(_first(document, "title"), "updateMode") == "R"
+            text_update = _attr(_first(document, "text"), "updateMode") == "R"
+            document_update = _attr(document, "updateMode") == "R"
+            if title_update or text_update or document_update:
+                continue
             value = _root_of_id(document)
             if value and value not in referenced:
                 fail(f"New Document {value} is not referenced by a Context of Use in this submission unit.", document)
