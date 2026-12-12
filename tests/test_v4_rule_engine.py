@@ -22,15 +22,15 @@ def _valid_message(document_path="m2/clinical.pdf", *, status="active", priority
         <id root="{unit_id}"/>
         <code code="regional_sub_unit_1" codeSystem="2.16.840.1.113883.3.989.1.1"/>
         <statusCode code="active"/>
-        <component><priorityNumber value="{priority}">
+        <component><priorityNumber value="{priority}"/>
           <contextOfUse>
             <id root="{context_id}"/>
             <code code="ich_2.5" codeSystem="2.16.840.1.113883.3.989.2.2.1.1.1"/>
             <statusCode code="{status}"/>
-            <keyword><code code="ich_keyword_type_1" codeSystem="2.16.840.1.113883.3.989.2.2.1.2.1"/></keyword>
+            <referencedBy typeCode="REFR"><keyword><code code="ich_keyword_type_1" codeSystem="2.16.840.1.113883.3.989.2.2.1.2.1"/></keyword></referencedBy>
             <derivedFrom><documentReference><id root="{document_id}"/></documentReference></derivedFrom>
           </contextOfUse>
-        </priorityNumber></component>
+        </component>
         <componentOf1>
           <sequenceNumber value="1"/>
           <submission>
@@ -57,10 +57,10 @@ def _valid_message(document_path="m2/clinical.pdf", *, status="active", priority
 def test_rule_catalog_records_source_version_and_explicit_release_boundary():
     payload, rules = load_v4_rule_catalog()
 
-    assert payload["source_guide_version"] == "1.5"
+    assert payload["source_guide_version"] == "1.7"
     assert payload["target_release_baseline"] == "1.7"
-    assert payload["release_verification"] == "pending_v1_7_appendix2_diff"
-    assert len(rules) >= 30
+    assert payload["release_verification"] == "verified_against_ich_v1_7_uploaded_official_package"
+    assert len(rules) == 85
     assert "eCTD4-051" in {rule.rule_id for rule in rules}
 
 
@@ -88,8 +88,8 @@ def test_ich_rule_engine_executes_core_rules_on_valid_message(tmp_path: Path):
 
     assert result.findings == ()
     assert result.passed
-    assert result.source_guide_version == "1.5"
-    assert result.release_verification == "pending_v1_7_appendix2_diff"
+    assert result.source_guide_version == "1.7"
+    assert result.release_verification == "verified_against_ich_v1_7_uploaded_official_package"
     assert "eCTD4-051" in result.executed_rule_ids
     assert "eCTD4-014" in result.skipped_rule_ids
     assert result.schema_validated_separately is False
@@ -189,3 +189,119 @@ def test_package_validator_enforces_ich_filename_and_folder_limits(tmp_path: Pat
 
     assert "eCTD4-065" in triggered
     assert "eCTD4-066" in triggered
+
+
+def test_v1_7_catalog_has_all_85_unique_appendix_rule_ids():
+    _payload, rules = load_v4_rule_catalog()
+    ids = [rule.rule_id for rule in rules]
+    assert len(ids) == 85
+    assert len(set(ids)) == 85
+    assert {f"eCTD4-{number:03d}" for number in range(1, 86)} - set(ids) == set()
+
+
+def test_v1_7_keyword_definition_rules_and_study_id_title_format(tmp_path: Path):
+    message = tmp_path / "keyword-definition.xml"
+    xml = _valid_message().replace(
+        "</application>",
+        """<referencedBy><keywordDefinition>
+          <code code="ich_keyword_type_8" codeSystem="2.16.840.1.113883.3.989.2.2.1.5.2"/>
+          <statusCode code="active"/>
+          <value><item code="STUDY1" codeSystem="2.16.840.1.113883.3">
+            <displayName value="Study001_$Title A"/>
+          </item></value>
+        </keywordDefinition></referencedBy></application>""",
+    )
+    message.write_text(xml, encoding="utf-8")
+    result = validate_v4_ich_rules(message, target_implementation_guide_version="1.7")
+    assert not {finding.rule_id for finding in result.findings} & {
+        "eCTD4-052", "eCTD4-054", "eCTD4-056", "eCTD4-057",
+        "eCTD4-058", "eCTD4-073", "eCTD4-083",
+    }
+
+
+def test_v1_7_keyword_definition_invalid_study_format_and_oid_are_reported(tmp_path: Path):
+    message = tmp_path / "bad-keyword-definition.xml"
+    xml = _valid_message().replace(
+        "</application>",
+        """<referencedBy><keywordDefinition>
+          <code code="ich_keyword_type_8" codeSystem="not-an-oid"/>
+          <statusCode code="active"/>
+          <value><item code="STUDY1" codeSystem="2.16.840.1.113883.3">
+            <displayName value="StudyWithoutSeparator"/>
+          </item></value>
+        </keywordDefinition></referencedBy></application>""",
+    )
+    message.write_text(xml, encoding="utf-8")
+    result = validate_v4_ich_rules(message, target_implementation_guide_version="1.7")
+    triggered = {finding.rule_id for finding in result.findings}
+    assert "eCTD4-073" in triggered
+    assert "eCTD4-083" in triggered
+
+
+def test_v1_7_detects_document_not_referenced_by_context(tmp_path: Path):
+    message = tmp_path / "orphan-document.xml"
+    xml = _valid_message().replace(
+        '<id root="', '<id root="', 1
+    )
+    # Change only the Document Reference identifier, not the Document id.
+    import re
+    xml = re.sub(
+        r'(<documentReference><id root=")[^"]+',
+        r'\\g<1>unreferenced-document',
+        xml,
+    )
+    message.write_text(xml, encoding="utf-8")
+    result = validate_v4_ich_rules(message, target_implementation_guide_version="1.7")
+    assert "eCTD4-082" in {finding.rule_id for finding in result.findings}
+
+
+def test_v1_7_detects_duplicate_keyword_types_and_document_update_conflict(tmp_path: Path):
+    message = tmp_path / "duplicate-keyword-update-conflict.xml"
+    xml = _valid_message().replace(
+        "</referencedBy>",
+        """<keyword><code code="ich_keyword_type_1" codeSystem="2.16.840.1.113883.3.989.2.2.1.2.1"/></keyword></referencedBy>""",
+        1,
+    )
+    xml = xml.replace(
+        "<document>",
+        '<document updateMode="R">',
+    )
+    message.write_text(xml, encoding="utf-8")
+    result = validate_v4_ich_rules(message, target_implementation_guide_version="1.7")
+    triggered = {finding.rule_id for finding in result.findings}
+    assert "eCTD4-072" in triggered
+    assert "eCTD4-085" in triggered
+
+
+def test_v1_7_checks_sequence_cardinality_and_priority_cardinality(tmp_path: Path):
+    message = tmp_path / "duplicate-cardinality.xml"
+    xml = _valid_message().replace(
+        '<priorityNumber value="1"/>',
+        '<priorityNumber value="1"/><priorityNumber value="2"/>',
+    ).replace(
+        '<sequenceNumber value="1"/>',
+        '<sequenceNumber value="1"/><sequenceNumber value="2"/>',
+    )
+    message.write_text(xml, encoding="utf-8")
+    result = validate_v4_ich_rules(message, target_implementation_guide_version="1.7")
+    triggered = {finding.rule_id for finding in result.findings}
+    assert "eCTD4-016" in triggered
+    assert "eCTD4-019" in triggered
+
+
+def test_v1_7_partial_oid_checks_are_executed_and_reported_as_partial(tmp_path: Path):
+    message = tmp_path / "invalid-oids.xml"
+    xml = _valid_message().replace(
+        'codeSystem="2.16.840.1.113883.3.989.1.1"',
+        'codeSystem="not-an-oid"',
+    ).replace(
+        'codeSystem="2.16.840.1.113883.3.989.1.2"',
+        'codeSystem="not-an-oid"',
+    )
+    message.write_text(xml, encoding="utf-8")
+    result = validate_v4_ich_rules(message, target_implementation_guide_version="1.7")
+    triggered = {finding.rule_id for finding in result.findings}
+    assert "eCTD4-009" in triggered
+    assert "eCTD4-037" in triggered
+    assert "eCTD4-009" in result.partial_rule_ids
+    assert result.coverage_status == "partial"
