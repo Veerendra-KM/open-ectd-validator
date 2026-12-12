@@ -56,6 +56,7 @@ class V4SubmissionUnit:
     sequence_number: int | None = None
     context_of_use: tuple[V4ContextOfUse, ...] = ()
     document_references: tuple[V4DocumentReference, ...] = ()
+    submission_unit_type_code_system: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
