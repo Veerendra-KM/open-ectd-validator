@@ -192,36 +192,39 @@ Rule statuses are explicit:
 
 The v3.2.2 FDA criterion 2 check verifies only the presence of `us-regional.xml`, not its XML validity, DTD conformance, or metadata. FDA's v3.2.2 criteria document states that error codes 2 through 7 are not validated by a commercial off-the-shelf product; this independent implementation must not be presented as an FDA-certified result.
 
-### eCTD v4.0 infrastructure milestone
+### eCTD v4.0 message intelligence and Appendix 2 rule engine
 
-The codebase now has an isolated `open_ectd_validator.v4` package containing:
+The isolated \`open_ectd_validator.v4\` package now includes:
 
-- A normalized v4.0 message, submission-unit, Context of Use, and Document Reference model.
-- A local-only schema package inspector that requires both ICH package directories (`coreschemas` and `schema`) and a loader for an explicitly selected XSD.
-- An explicit, versioned controlled-vocabulary registry.
-- An authority/region/specification-version rule registry, so EU, FDA, Australia, and Japan rules are registered and resolved independently.
-- Regression tests for model relationships, schema package structure, schema validation, vocabulary lookup, and authority isolation.
+- A parser for the HL7 RPS message hierarchy, mapping message, application, submission unit, sequence number, Context of Use, Document Reference, document metadata and selected identifiers into v4 domain models.
+- Local-only ICH schema package inspection and validation using an explicitly selected XSD entry point.
+- Versioned Genericode imports and exact-release vocabulary-to-field mappings.
+- Context of Use relationship checks and v4-specific lifecycle reconstruction, including suspension, replacement relationships and document reuse. Document entities are not assigned v3.2.2 New/Replace/Append/Delete operations.
+- A declarative ICH Appendix 2 rule catalogue and execution engine. The desktop **Analyze eCTD v4.0 messages and Context of Use** workspace now runs schema validation and the implemented harmonized checks and displays findings, executed rules and skipped rules.
 
-This is **infrastructure, not an executable regulatory v4.0 validator**. It does not yet parse the official ICH message into the normalized model, bundle schemas or controlled vocabularies, implement FDA/EU/TGA/PMDA criteria, or validate Context of Use lifecycle semantics. No v3.2.2 index.xml, sequence-folder, leaf-ID, or regional XML rules are imported into this package.
+**Important release-provenance boundary:** the ICH website lists Implementation Guide v1.7, endorsed June 2026, and CV package v1.0.3 / Code List v7.0. The current v1.7 ZIP could not be retrieved for a direct Appendix 2 text comparison during this implementation. Therefore, the initial executable rule catalogue records its source text as the publicly accessible ICH Implementation Guide v1.5 Appendix 2 and marks v1.7 verification as pending. The engine reports both the source rule-pack version and the operator-selected target version; it does not silently label v1.5 text as verified v1.7 rules.
 
-### eCTD v4.0 support status
+The initial executable catalogue covers selected message-level checks for submission-unit identity and status, sequence number, Context of Use identifiers/status/priority, related-context identifier presence, Document Reference presence, keyword code-system syntax, Submission and Application identifiers/codes, Document identifiers/title/checksum/path, and local document path resolution. Some rules remain deliberately skipped because they require an exact regional vocabulary, application history, forward-compatibility mapping, or further source verification. Rule failures are reported as errors because Appendix 2 states that a submission unit failing one or more message validation criteria is returned for correction and resubmission.
 
-The FDA v4.0 profile records these reference baselines (ICH package version updated to the June 2026 endorsement):
+The engine can optionally validate the message against the selected local ICH XSD before executing business checks. Schema validation is reported separately from business-rule execution. The current implementation is a partial independent validator, not complete ICH v4.0 validation and not a regulator-certified tool.
 
-| Specification | Version recorded |
+**Not yet implemented in this rule-engine milestone:** complete Appendix 2 v1.7 rule coverage; all application-history and forward-compatibility rules; full Context of Use code/keyword vocabulary applicability; regional Module 1 rules; all package-level checks (including \`sha256.txt\` parsing and verification, complete package inventory, path/name limits and unassociated-file detection); and all document checksum algorithms. Those must be implemented only after their exact source rules, conditions and applicable package versions are verified.
+
+The repository does not bundle ICH schemas or Genericode packages. Operators must download the official package and preserve the \`coreschemas\` and \`schema\` directory structure. The schema inventory fingerprint records the selected files but does not authenticate their official provenance.
+
+Current reference baseline recorded in \`profiles/ectd_v4_0_package_manifest.yaml\`:
+
+| Specification | Version |
 | --- | --- |
-| ICH eCTD v4.0 Implementation Guide Package | 1.7 |
-| ICH Controlled Vocabulary package | CV ReadMe 1.0.3; Code List 7.0 |
-| FDA Regional eCTD v4.0 Module 1 Implementation Guide | 1.9 |
+| ICH eCTD v4.0 Implementation Guide | 1.7 |
+| ICH Controlled Vocabulary package | 1.0.3 |
+| ICH Code List | 7.0 |
+| FDA Regional eCTD v4.0 Module 1 IG | 1.9 |
 | FDA Regional Controlled Vocabulary package | 1.2 |
-| FDA eCTD v4.0 Technical Conformance Guide | 1.5 |
-| FDA eCTD v4.0 Validation Criteria | 1.7 |
+| EMA Regional eCTD v4.0 IG | Draft 1.3 |
+| EMA Regional Controlled Vocabulary | 4 |
 
-The v4.0 profile is a specification inventory and implementation boundary, not proof of support. The current engine's four-digit sequence-folder, `index.xml`, leaf-ID, checksum, and `us-regional.xml` assumptions belong to its existing v3.2.2-oriented checks. They must not be applied as v4.0 validation rules.
-
-A real v4.0 implementation needs a separate message-model parser and schema-validation path using the official ICH v4.0 schema package, plus FDA Regional Module 1 rules, controlled-vocabulary checks, and criterion-by-criterion tests against the matching FDA v4.0 validation criteria and Technical Conformance Guide. The official ICH schema archive contains both `coreschemas` and `schema` directories; preserve the complete directory structure when configuring local schema validation. Regulatory schema packages are not bundled in this repository.
-
-FDA currently accepts new applications in eCTD v4.0 and supports forward compatibility for existing v3.2.2 applications. Confirm current agency and application-specific requirements before use.
+Regional requirements remain separate from the harmonized ICH message rules. The current ICH guide itself states that the harmonized implementation guide must be used with the relevant Regional/Module 1 guidance.
 
 ### Regional profile baselines checked on 2026-12-10
 
