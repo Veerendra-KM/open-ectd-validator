@@ -792,6 +792,39 @@ To run it, select the **ICH STF DTD v2.2** separately in the desktop application
 
 **Limitations:** the current STF adapter targets DTD 2.2 and the documented filename convention. It does not implement every FDA STF validation criterion, all regional applicability rules, the STF controlled-vocabulary catalogue, or a complete cross-document study-tag consistency engine. The leaf-version comparison is a conservative metadata pre-check, not a complete implementation of FDA criteria 1765/1782. No submission content is changed.
 
+
+### ICH v4.0 Appendix 2 rule execution and v1.7 verification
+
+The repository now includes a declarative catalogue of all **85 unique validation rule identifiers** in Appendix 2 of the ICH Implementation Guide v1.7. The catalogue records each rule's category, title, printed guide page, evaluator, applicability and implementation status. See [the full rule-by-rule coverage matrix](docs/ICH_V4_0_V1_7_APPENDIX_2_COVERAGE.md).
+
+Current catalogue distribution:
+- 45 implemented checks.
+- 6 partial checks, where executable syntax/pre-check logic does not establish the complete normative condition.
+- 11 checks requiring regional vocabulary or implementation configuration.
+- 8 checks requiring application or cross-sequence history.
+- 11 package checks that execute when the complete submission package root is supplied.
+- 1 check requiring a selected local ICH schema package.
+- 3 not yet implemented checks.
+
+The desktop v4.0 message workspace reports executed, skipped and partial rule IDs. The write_v4_rule_coverage_reports API exports JSON, Markdown and CSV coverage reports. Rule failures are reported as errors because Appendix 2 states that a submission unit failing one or more message validation criteria is returned for correction and resubmission.
+
+The supplied official ICH-linked v1.7 ZIP was inspected on 2026-12-12:
+- Implementation Guide PDF v1.7, 139 pages.
+- 21 XSD files in the schema package.
+- multicacheschemas/PORP_IN000001UV.xsd compiled successfully with the local-only schema loader.
+- A schema-valid XML fixture passed; a negative fixture with an invalid fixed ITSVersion value was rejected.
+- Archive, PDF and schema-inventory SHA-256 fingerprints are recorded in profiles/ectd_v4_0_package_manifest.yaml.
+
+The archive itself is not bundled in this repository. To rerun the real-package integration test, extract the official ICH v1.7 ZIP, set OPEN_ECTD_ICH_V4_SCHEMA_ROOT to the extracted ICH_eCTD_v4_SchemaFiles directory, and run the test suite. Without that environment variable, the integration test is skipped; CI continues to use controlled test schemas for its normal regression suite. The local fingerprints document the inspected artefact but do not independently authenticate its provenance.
+
+History-dependent rule execution now includes:
+- eCTD4-014 and eCTD4-015: initial sequence and sequence uniqueness within an application.
+- eCTD4-025 and eCTD4-026: Context of Use group matching and prior-active relationship checks.
+- eCTD4-080: suspension requires a previously submitted active Context of Use.
+- Multi-message regression manifests can test valid replacement, invalid Context Group changes, unresolved links and sequence collisions against a selected schema release.
+
+Rules requiring full regional code inventories, v3.2.2 transition history, keyword-definition history and complete message-header regional OID configuration remain conditional or unsupported. The Appendix 2 catalogue is harmonized ICH scope only; regional Module 1 requirements remain separate.
+
 Primary references:
 - ICH, [Study Tagging File Specification and Related Files](https://admin.ich.org/page/study-tagging-file-specification-and-related-files) (published DTD checksum and package files).
 - ICH, [The eCTD Backbone Files Specification for Study Tagging Files v2.6.1](https://admin.ich.org/sites/default/files/inline-files/STFV2-6-1_0.pdf) (STF structure and naming convention).
@@ -817,7 +850,7 @@ The v4.0 path is deliberately separate from v3.2.2. It does not parse v3 `index.
 
 ### Local ICH message schema package
 
-The **eCTD v4.0 Package Workbench** is available from the desktop application. Select the extracted official ICH schema package, preserving the required `coreschemas/` and `schema/` folders. The workbench inventories local XSD files, allows the operator to select the appropriate message entry-point schema, and validates a selected XML message against it.
+The **eCTD v4.0 Package Workbench** is available from the desktop application. Select the extracted official ICH schema package, preserving the directory names in the archive. The v1.7 archive inspected here contains `coreschemas/` and `multicacheschemas/`; the package inspector accepts either `schema/` or `multicacheschemas/` as the message-schema directory. The workbench inventories local XSD files, allows the operator to select the appropriate message entry-point schema, and validates a selected XML message against it.
 
 Schema imports and includes are resolved locally within the selected package directory. Network references, absolute paths, missing dependencies, and paths escaping the package are rejected. The validator does not guess which XSD is the correct entry point: that selection must be made using the official package documentation and message type. A successful result means only that the selected XML message validates against the selected harmonized XSD. It does not validate regional Module 1, all business rules, controlled-vocabulary semantics, document references, or a complete eCTD submission.
 
@@ -834,7 +867,7 @@ The initial ICH reference baseline is tracked in [`profiles/ectd_v4_0_package_ma
 
 ### Regulatory boundaries and version management
 
-ICH publishes the harmonized schema files with the Implementation Guide Package and requires the original `coreschemas` and `schema` folder structure to be preserved. The ICH Controlled Vocabulary Package is separate and includes Genericode files. Use the exact package release that applies to the target authority and submission date.
+ICH publishes the harmonized schema files with the Implementation Guide Package and requires the original schema folder structure to be preserved. The v1.7 ZIP inspected for this project uses `coreschemas/` and `multicacheschemas/`, although the ICH webpage describes the second directory generically as `schema`. The ICH Controlled Vocabulary Package is separate and includes Genericode files. Use the exact package release that applies to the target authority and submission date.
 
 As of the checked baseline:
 - ICH Implementation Guide v1.7 and Controlled Vocabulary Package v1.0.3 were endorsed in June 2026; the ICH Code List is v7.0.
@@ -859,7 +892,7 @@ The relationship analyser checks:
 
 The lifecycle analyser is v4-specific. It treats lifecycle operations as changes to Context of Use, not to Document entities:
 - A Context of Use can be suspended by submitting its existing identifier with statusCode="suspended".
-- A replacement Context of Use identifies the prior Context of Use through relatedContextOfUse. Active and previously suspended contexts can be replaced; obsolete contexts cannot.
+- A replacement Context of Use identifies a previously submitted active Context of Use through relatedContextOfUse. Suspended and obsolete Context of Use identifiers are not valid replacement targets.
 - Replacement preserves the Context of Use code/codeSystem and keyword combination.
 - One-to-one, one-to-many and many-to-one replacement relationships are represented by explicit related identifiers; the engine also supports many-to-many references.
 - Suspended or obsolete Context of Use identifiers cannot be reactivated.
