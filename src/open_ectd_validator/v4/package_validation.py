@@ -56,8 +56,16 @@ def validate_v4_submission_package(
     The package root is the region-specific folder containing the sequence
     folder. The message is expected at <package-root>/<sequence>/submissionunit.xml.
     """
-    root = Path(submission_root).resolve()
-    message = Path(message_file).resolve()
+    raw_root = Path(submission_root)
+    raw_message = Path(message_file)
+    if raw_root.is_symlink() or raw_message.is_symlink():
+        return (V4PackageFinding(
+            "eCTD4-063", "error", "Business Rule",
+            "The selected package root and submissionunit.xml must not be symbolic links.",
+            str(raw_message),
+        ),)
+    root = raw_root.resolve()
+    message = raw_message.resolve()
     findings: list[V4PackageFinding] = []
 
     def fail(rule_id: str, message_text: str, path: Path | None = None) -> None:
@@ -128,11 +136,6 @@ def validate_v4_submission_package(
                 expected = match.group(1).lower()
         if expected is None or expected != _sha256(message):
             fail("eCTD4-062", "sha256.txt must contain the matching SHA-256 checksum for submissionunit.xml.", checksum_file)
-
-    try:
-        package_files = [path for path in root.rglob("*") if path.is_file() and not path.is_symlink()]
-    except OSError:
-        package_files = []
 
     for document in _desc(xml_root, "document"):
         text_node = next((child for child in document if _local(child) == "text"), None)
