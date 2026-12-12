@@ -332,6 +332,104 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
                     fail("Document path escapes the selected submission root.", reference); continue
                 if not candidate.is_file():
                     fail(f"Referenced document file does not exist as a regular local file: {raw}.", reference)
+    elif evaluator == "sequence_single_value":
+        comp = _first(unit, "componentOf1")
+        sequence_numbers = _desc(comp, "sequenceNumber")
+        if len(sequence_numbers) != 1 or not _attr(sequence_numbers[0], "value"):
+            fail("Exactly one sequenceNumber value is required for the Submission.", comp)
+    elif evaluator == "priority_single_value":
+        for context in contexts:
+            parent = context.getparent()
+            priorities = _children(parent, "priorityNumber")
+            if len(priorities) != 1 or not _attr(priorities[0], "value"):
+                fail("Each Context of Use must have exactly one priorityNumber value.", context)
+    elif evaluator == "keyword_definition_code_required":
+        for definition in _desc(application, "keywordDefinition"):
+            code = _first(definition, "code")
+            if not _attr(code, "code"):
+                fail("Keyword Definition code@code is required.", definition)
+    elif evaluator == "keyword_definition_value_code_required":
+        for definition in _desc(application, "keywordDefinition"):
+            value = _first(definition, "value")
+            items = _children(value, "item") if value is not None else []
+            if not items or any(not _attr(item, "code") for item in items):
+                fail("Each Keyword Definition value.item requires code@code.", definition)
+    elif evaluator == "keyword_definition_value_required":
+        for definition in _desc(application, "keywordDefinition"):
+            if _first(definition, "value") is None:
+                fail("Keyword Definition value is required.", definition)
+    elif evaluator == "keyword_definition_single_item":
+        for definition in _desc(application, "keywordDefinition"):
+            value = _first(definition, "value")
+            items = _children(value, "item") if value is not None else []
+            if len(items) != 1:
+                fail(f"Keyword Definition value must contain exactly one item; found {len(items)}.", definition)
+    elif evaluator == "keyword_definition_display_name_required":
+        for definition in _desc(application, "keywordDefinition"):
+            value = _first(definition, "value")
+            items = _children(value, "item") if value is not None else []
+            for item in items:
+                display = _first(item, "displayName")
+                if not _attr(display, "value"):
+                    fail("Keyword Definition value.item.displayName@value is required.", item)
+    elif evaluator == "context_keyword_type_unique":
+        for context in contexts:
+            seen: set[str] = set()
+            for keyword in _desc(context, "keyword"):
+                code = _attr(_first(keyword, "code"), "code")
+                if not code:
+                    continue
+                if code in seen:
+                    fail(f"Keyword Type {code} is repeated for one Context of Use.", keyword)
+                seen.add(code)
+    elif evaluator == "study_id_title_format":
+        for definition in _desc(application, "keywordDefinition"):
+            code = _attr(_first(definition, "code"), "code")
+            if code != "ich_keyword_type_8":
+                continue
+            value = _first(definition, "value")
+            items = _children(value, "item") if value is not None else []
+            for item in items:
+                display = _attr(_first(item, "displayName"), "value")
+                if display and not re.fullmatch(r".+_\\$.+", display):
+                    fail("Study Id and Study Title displayName must follow studyID_$studyTitle.", item)
+    elif evaluator == "context_codesystem_oid":
+        for context in contexts:
+            code = _first(context, "code")
+            value = _attr(code, "codeSystem")
+            if value and not _oid(value):
+                fail("Context of Use codeSystem must be a syntactically valid OID.", context)
+    elif evaluator == "document_referenced_by_context":
+        referenced = set()
+        for context in contexts:
+            derived = _first(context, "derivedFrom")
+            reference = _first(derived, "documentReference") if derived is not None else None
+            value = _root_of_id(reference)
+            if value:
+                referenced.add(value)
+        for document in documents:
+            value = _root_of_id(document)
+            if value and value not in referenced:
+                fail(f"New Document {value} is not referenced by a Context of Use in this submission unit.", document)
+    elif evaluator == "keyword_definition_codesystem_oid":
+        for definition in _desc(application, "keywordDefinition"):
+            code = _first(definition, "code")
+            value = _attr(code, "codeSystem")
+            if value and not _oid(value):
+                fail("Keyword Definition codeSystem must be a syntactically valid OID.", definition)
+    elif evaluator == "document_replace_update_exclusive":
+        for document in documents:
+            if _attr(document, "updateMode") != "R":
+                continue
+            text_node = _first(document, "text")
+            if text_node is None:
+                continue
+            if (
+                _attr(text_node, "integrityCheckAlgorithm")
+                or _first(text_node, "integrityCheck") is not None
+                or _first(text_node, "reference") is not None
+            ):
+                fail("Document updateMode='R' must not include concurrent text integrity or reference updates.", document)
     elif evaluator == "document_reference_resolves":
         known = {_root_of_id(document) for document in documents}
         for context in contexts:
