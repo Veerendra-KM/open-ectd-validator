@@ -411,6 +411,14 @@ def validate_v4_history_rules(messages: Iterable[V4Message]) -> tuple[V4Finding,
         "ICH4-LC-002": "eCTD4-080",
     }
     for history in applications.values():
+        relationships = analyze_v4_relationships(history)
+        for finding in relationships.findings:
+            if finding.rule_id == "ICH4-COU-007":
+                findings.append(V4Finding(
+                    "eCTD4-076", finding.severity, finding.message,
+                    context_of_use_id=finding.context_of_use_id,
+                    document_id=finding.document_id,
+                ))
         lifecycle = analyze_v4_lifecycle(history)
         for finding in lifecycle.findings:
             rule_id = mapping.get(finding.rule_id)
