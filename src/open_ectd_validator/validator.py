@@ -565,6 +565,183 @@ def validate_v3_index_dtd(
     return findings
 
 
+
+def validate_stf_documents(
+    submission_root: str | Path,
+    stf_dtd_path: str | Path,
+) -> list[Finding]:
+    """Validate conventionally named ICH STF XML documents with local STF DTD 2.2.
+
+    Only files named stf-*.xml beneath detected four-digit sequence folders
+    are considered. The ICH STF DTD is distinct from the eCTD backbone DTD.
+    """
+    import os
+
+    root = Path(submission_root).expanduser().resolve()
+    schema_file = Path(stf_dtd_path).expanduser().resolve()
+    if not root.is_dir():
+        raise NotADirectoryError(str(root))
+    if not schema_file.is_file():
+        return [Finding(
+            rule_id="STF-DTD-001", severity="ERROR",
+            message="The selected ICH STF DTD file does not exist.",
+            path=str(schema_file),
+            recommendation="Select the official local ICH STF DTD v2.2 package and retain its companion modules.",
+            category="STF DTD validation",
+            source="ICH Study Tagging File Specification",
+        )]
+
+    findings: list[Finding] = []
+    official_digest = "0972c10a4dadf3df5d2f41b2026a4a5c"
+    try:
+        digest = hashlib.md5(schema_file.read_bytes()).hexdigest()
+    except OSError as exc:
+        return [Finding(
+            rule_id="STF-DTD-001", severity="ERROR",
+            message=f"The selected STF DTD could not be read: {exc}",
+            path=str(schema_file),
+            recommendation="Check local file permissions and reselect the official STF DTD.",
+            category="STF DTD package",
+        )]
+    if digest == official_digest:
+        findings.append(Finding(
+            rule_id="STF-DTD-003", severity="INFO",
+            message="The selected STF DTD MD5 matches the published ICH STF DTD checksum.",
+            path=str(schema_file),
+            category="STF DTD package provenance",
+            source="ICH Study Tagging File Specification and Related Files",
+            technical_detail=f"md5={digest}; version=2.2",
+        ))
+    else:
+        findings.append(Finding(
+            rule_id="STF-DTD-004", severity="WARNING",
+            message="The selected STF DTD MD5 does not match the published ICH STF DTD checksum.",
+            path=str(schema_file),
+            recommendation="Verify that the selected file is the official ICH STF DTD v2.2 and that its package has not been altered.",
+            category="STF DTD package provenance",
+            source="ICH Study Tagging File Specification and Related Files",
+            technical_detail=f"selected_md5={digest}; published_ich_md5={official_digest}",
+        ))
+
+    try:
+        _load_local_dtd(schema_file)
+    except (etree.DTDParseError, etree.XMLSyntaxError, OSError) as exc:
+        findings.append(Finding(
+            rule_id="STF-DTD-001", severity="ERROR",
+            message=f"The selected local STF DTD could not be loaded: {exc}",
+            path=str(schema_file),
+            recommendation="Check the DTD syntax and retain all companion modules at their relative paths.",
+            category="STF DTD package",
+            source="Selected local STF DTD",
+            technical_detail=str(exc),
+        ))
+        return findings
+
+    sequences = sorted(
+        (item for item in root.iterdir()
+         if item.is_dir() and not item.is_symlink()
+         and SEQUENCE_NAME.fullmatch(item.name)),
+        key=lambda item: int(item.name),
+    )
+    stf_files: list[Path] = []
+    for sequence in sequences:
+        for current, directories, filenames in os.walk(sequence, followlinks=False):
+            current_path = Path(current)
+            directories[:] = [
+                name for name in directories
+                if not (current_path / name).is_symlink()
+            ]
+            for filename in filenames:
+                candidate = current_path / filename
+                if (filename.lower().startswith("stf-")
+                        and filename.lower().endswith(".xml")
+                        and not candidate.is_symlink()):
+                    try:
+                        candidate.resolve().relative_to(root)
+                    except ValueError:
+                        findings.append(Finding(
+                            rule_id="STF-DTD-002", severity="ERROR",
+                            message="STF XML path resolves outside the selected submission package.",
+                            path=str(candidate),
+                            recommendation="Keep STF files inside the relevant sequence package and remove unsafe path links.",
+                            category="STF package reference",
+                        ))
+                        continue
+                    stf_files.append(candidate)
+
+    if not stf_files:
+        findings.append(Finding(
+            rule_id="STF-DTD-005", severity="INFO",
+            message="No conventionally named stf-*.xml files were detected; STF DTD validation was not performed.",
+            path=".",
+            recommendation="If this submission contains study-tagging files, confirm their names and locations against the ICH STF specification and regional guidance.",
+            category="STF DTD validation coverage",
+            source="ICH Study Tagging File Specification v2.6.1",
+        ))
+        return findings
+
+    for stf_file in sorted(stf_files):
+        findings.extend(validate_xml_against_dtd(stf_file, schema_file, root))
+        relative = _relative_path(stf_file, root)
+        try:
+            document = etree.parse(str(stf_file), _safe_xml_parser())
+        except (etree.XMLSyntaxError, OSError):
+            continue
+        dtd_version = (document.getroot().get("dtd-version") or "").strip()
+        if dtd_version != "2.2":
+            findings.append(Finding(
+                rule_id="STF-DTD-006", severity="WARNING",
+                message=f"STF document declares DTD version {dtd_version or '(missing)'}, while this execution pack supports STF DTD 2.2.",
+                path=relative,
+                recommendation="Confirm the STF DTD version and select a matching, supported local DTD package.",
+                category="STF version metadata",
+                source="ICH STF DTD v2.6.1",
+            ))
+
+        sequence_root = next(
+            (sequence for sequence in sequences if stf_file.is_relative_to(sequence)),
+            None,
+        )
+        index_file = sequence_root / "index.xml" if sequence_root else None
+        if index_file is None or not index_file.is_file():
+            continue
+        try:
+            index_document = etree.parse(str(index_file), _safe_xml_parser())
+        except (etree.XMLSyntaxError, OSError):
+            continue
+        for leaf in index_document.xpath("//*[local-name()='leaf']"):
+            href = leaf.get("{http://www.w3.org/1999/xlink}href") or ""
+            if not href:
+                continue
+            parsed_href = urlsplit(href)
+            if parsed_href.scheme or parsed_href.netloc:
+                continue
+            target = (index_file.parent / unquote(parsed_href.path)).resolve()
+            if target != stf_file.resolve():
+                continue
+            leaf_version = " ".join((leaf.get("version") or "").casefold().split())
+            expected_version = f"stf version {dtd_version}".casefold()
+            if leaf_version and leaf_version != expected_version:
+                findings.append(Finding(
+                    rule_id="STF-DTD-007", severity="WARNING",
+                    message="The STF leaf version attribute does not match the STF XML dtd-version.",
+                    path=_relative_path(index_file, root),
+                    recommendation="Align the leaf version metadata with the STF DTD version declared in the referenced STF XML, using the exact version terminology required by FDA guidance.",
+                    category="STF version metadata",
+                    source="FDA eCTD Validation Criteria 4.7, criteria 1765 and 1782",
+                    technical_detail=f"leaf_version={leaf.get('version')}; stf_dtd_version={dtd_version}",
+                ))
+            elif not leaf_version:
+                findings.append(Finding(
+                    rule_id="STF-DTD-008", severity="WARNING",
+                    message="The leaf referencing this STF does not declare its STF version.",
+                    path=_relative_path(index_file, root),
+                    recommendation="Confirm the required STF version attribute against the applicable regional specification.",
+                    category="STF version metadata",
+                ))
+    return findings
+
+
 def validate_eu_module_1(
     submission_root: str | Path,
     dtd_path: str | Path | None = None,
@@ -782,6 +959,7 @@ def validate_submission(
     include_eu_m1_precheck: bool = False,
     eu_dtd_path: str | Path | None = None,
     v3_dtd_path: str | Path | None = None,
+    stf_dtd_path: str | Path | None = None,
     profile_path: str | Path | None = None,
     execution_log: list[dict[str, str | int]] | None = None,
 ) -> list[Finding]:
@@ -820,6 +998,8 @@ def validate_submission(
         findings.extend(validate_v3_package(inventory.root))
         if v3_dtd_path is not None:
             findings.extend(validate_v3_index_dtd(inventory.root, v3_dtd_path))
+        if stf_dtd_path is not None:
+            findings.extend(validate_stf_documents(inventory.root, stf_dtd_path))
         for index_file in inventory.files:
             if index_file.name.lower() == "index.xml":
                 findings.extend(_check_leaf_references(index_file, inventory.root))
