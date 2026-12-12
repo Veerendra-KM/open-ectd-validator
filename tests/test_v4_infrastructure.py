@@ -73,3 +73,122 @@ def test_v4_rule_registry_keeps_authority_tracks_separate() -> None:
     assert [rule.rule_id for rule in registry.get_rules("EMA", "EU", "4.0")] == ["EU4-001"]
     assert [rule.rule_id for rule in registry.get_rules("FDA", "US", "4.0")] == ["FDA4-001"]
     assert registry.get_rules("EMA", "EU", "3.2.2") == ()
+
+
+def test_v4_schema_package_discovers_real_xsd_inventory_and_validates_include(tmp_path: Path) -> None:
+    core = tmp_path / "coreschemas"
+    schema_dir = tmp_path / "schema"
+    core.mkdir()
+    schema_dir.mkdir()
+    (core / "types.xsd").write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+        '<xs:simpleType name="MessageText"><xs:restriction base="xs:string">'
+        '<xs:minLength value="1"/></xs:restriction></xs:simpleType></xs:schema>',
+        encoding="utf-8",
+    )
+    entry = schema_dir / "message.xsd"
+    entry.write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+        '<xs:include schemaLocation="../coreschemas/types.xsd"/>'
+        '<xs:element name="message" type="MessageText"/></xs:schema>',
+        encoding="utf-8",
+    )
+    xml = tmp_path / "message.xml"
+    xml.write_text("<message>valid</message>", encoding="utf-8")
+
+    package = inspect_schema_package(tmp_path)
+    assert len(package.xsd_files) == 2
+    schema = load_v4_schema(entry, package_root=package.root)
+    assert validate_v4_message(xml, schema) == []
+
+
+def test_v4_schema_package_rejects_dependency_escape(tmp_path: Path) -> None:
+    core = tmp_path / "coreschemas"
+    schema_dir = tmp_path / "schema"
+    core.mkdir()
+    schema_dir.mkdir()
+    outside = tmp_path.parent / "outside-v4-types.xsd"
+    outside.write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>',
+        encoding="utf-8",
+    )
+    entry = schema_dir / "message.xsd"
+    entry.write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+        f'<xs:include schemaLocation="{outside.as_posix()}"/>'
+        '</xs:schema>',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="outside|Absolute|prohibited|escapes"):
+        load_v4_schema(entry, package_root=tmp_path)
+
+
+def test_v4_schema_package_rejects_network_schema_dependency(tmp_path: Path) -> None:
+    core = tmp_path / "coreschemas"
+    schema_dir = tmp_path / "schema"
+    core.mkdir()
+    schema_dir.mkdir()
+    entry = schema_dir / "message.xsd"
+    entry.write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+        '<xs:include schemaLocation="https://example.invalid/types.xsd"/>'
+        '</xs:schema>',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="Network|prohibited|Could not load"):
+        load_v4_schema(entry, package_root=tmp_path)
+
+
+def test_genericode_import_preserves_version_codes_labels_and_fingerprint(tmp_path: Path) -> None:
+    from open_ectd_validator.v4.controlled_vocabulary import import_genericode
+
+    source = tmp_path / "submission-type.gc"
+    source.write_text(
+        '''<CodeList xmlns="http://docs.oasis-open.org/codelist/ns/genericode/1.0/">
+          <Identification><ShortName>Submission Type</ShortName></Identification>
+          <SimpleCodeList>
+            <Row><Value ColumnRef="code"><SimpleValue>original</SimpleValue></Value>
+              <Value ColumnRef="label"><SimpleValue>Original Submission</SimpleValue></Value></Row>
+            <Row><Value ColumnRef="code"><SimpleValue>response</SimpleValue></Value>
+              <Value ColumnRef="label"><SimpleValue>Response</SimpleValue></Value></Row>
+          </SimpleCodeList>
+        </CodeList>''',
+        encoding="utf-8",
+    )
+    vocabulary = import_genericode(
+        source, vocabulary_id="submission-type", version="7.0",
+        code_column_id="code", label_column_id="label",
+    )
+
+    assert vocabulary.codes == frozenset({"original", "response"})
+    assert vocabulary.labels["original"] == "Original Submission"
+    assert vocabulary.source_file == source.name
+    assert len(vocabulary.source_sha256 or "") == 64
+
+
+def test_genericode_import_requires_explicit_column_mapping_and_rejects_duplicates(tmp_path: Path) -> None:
+    from open_ectd_validator.v4.controlled_vocabulary import import_genericode
+
+    source = tmp_path / "duplicate.gc"
+    source.write_text(
+        '''<CodeList><SimpleCodeList>
+          <Row><Value ColumnRef="code"><SimpleValue>A</SimpleValue></Value></Row>
+          <Row><Value ColumnRef="code"><SimpleValue>A</SimpleValue></Value></Row>
+        </SimpleCodeList></CodeList>''',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Duplicate code"):
+        import_genericode(source, "example", "1.0", "code")
+
+
+def test_v4_vocabulary_registry_keeps_multiple_versions_without_fallback() -> None:
+    registry = V4VocabularyRegistry([
+        Vocabulary("submission-type", "7.0", frozenset({"original"})),
+        Vocabulary("submission-type", "6.0", frozenset({"legacy"})),
+    ])
+    assert registry.validate("submission-type", "original", version="7.0") is None
+    assert registry.validate("submission-type", "legacy", version="6.0") is None
+    assert registry.validate("submission-type", "legacy", version="7.0") is not None
+    assert "Multiple versions" in registry.validate("submission-type", "original").message
