@@ -35,6 +35,14 @@ These checks run automatically for generic/v3.2.2 validation and are deliberatel
 
 **Important boundary:** this is an incremental structural/lifecycle layer, not complete eCTD v3.2.2 validation. It does not replace validation against the authoritative ICH v3.2.2 DTD and companion modules, and it does not yet cover every technical specification requirement, file-format restriction, checksum convention, or regional criterion. A user-supplied schema/DTD is only as authoritative and version-matched as the package selected by the user.
 
+### Local ICH eCTD v3.2.2 DTD validation
+
+The desktop application can select a local ICH eCTD v3.2.2 DTD and validate every detected sequence `index.xml` against it. Keep the DTD and all referenced companion modules in their expected relative locations. No DTD package is downloaded automatically, so the workflow remains offline and the operator controls package provenance.
+
+The selected DTD's MD5 is compared with the checksum published on the [official ICH eCTD v3.2.2 specification page](https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/) (`1d6f631cc6b6357f0f4fe378e5f79a27`). A mismatch is a provenance warning, not an automatic declaration that the DTD is invalid; verify the selected release and package. A matching digest confirms only that the selected DTD file matches that published digest. It does not establish that every regional module, validation rule, or companion resource is current.
+
+This DTD validation is opt-in. It is distinct from FDA's US Regional DTD 3.3 and the EU regional DTD, which validate separate Module 1 structures. It does not implement all technical conformance guidance or regional criteria.
+
 ## Error identification and triage
 
 Each report finding receives a deterministic diagnostic fingerprint derived from its rule ID, normalized path, parser coordinates, message, and technical detail. Existing validator categories are retained; other findings receive a broad category inferred from the rule family. Reports include category distribution and exact-duplicate summaries. Duplicate grouping is conservative and requires matching diagnostic signatures. Every occurrence remains in the detailed findings and CSV/JSON exports. A duplicate group is not a root-cause assertion. The current engine does not infer causal relationships between separate findings. Reviewer dispositions, comments, and resolution states are managed separately in the reviewer workflow below.
