@@ -422,7 +422,7 @@ def validate_xml_against_dtd(
             rule_id="DTD-002", severity="ERROR",
             message=entry.message,
             path=relative_path,
-            recommendation="Compare the XML document with the selected DTD version and verify all companion DTD modules."
+            recommendation="Compare the XML document with the selected DTD version and verify all companion DTD modules.",
             line=entry.line or None,
             column=entry.column or None,
             category="DTD validation",
