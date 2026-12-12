@@ -401,7 +401,7 @@ def validate_xml_against_dtd(
             rule_id="DTD-001", severity="ERROR",
             message=f"The selected DTD could not be loaded: {exc}",
             path=str(schema_file),
-            recommendation="Check the DTD syntax and ensure required local modules, such as eu-envelope.mod and eu-leaf.mod, are present beside it.",
+            recommendation="Check the DTD syntax and ensure all required companion modules are present at their expected relative paths.",
         )]
 
     try:
@@ -422,15 +422,85 @@ def validate_xml_against_dtd(
             rule_id="DTD-002", severity="ERROR",
             message=entry.message,
             path=relative_path,
-            recommendation="Compare the EU regional backbone with the selected EU M1 DTD version and verify all companion DTD modules.",
+            recommendation="Compare the XML document with the selected DTD version and verify all companion DTD modules."
             line=entry.line or None,
             column=entry.column or None,
             category="DTD validation",
-            source="Selected local EU DTD",
+            source="Selected local DTD",
             technical_detail=f"domain={entry.domain_name}; type={entry.type_name}; level={entry.level_name}",
         )
         for entry in dtd.error_log
     ]
+
+
+def validate_v3_index_dtd(
+    submission_root: str | Path,
+    dtd_path: str | Path,
+) -> list[Finding]:
+    """Validate every detected v3.2.2 sequence index.xml against a local ICH DTD.
+
+    The DTD and any companion modules must be supplied locally. The official
+    ICH DTD MD5 is reported as a separate provenance check; a mismatch does
+    not prevent validation because repackaging or a different DTD revision
+    may be intentional and must be assessed by the operator.
+    """
+    root = Path(submission_root).resolve()
+    schema_file = Path(dtd_path).expanduser().resolve()
+    if not root.is_dir():
+        raise NotADirectoryError(str(root))
+    findings: list[Finding] = []
+    try:
+        sequences = sorted(
+            (item for item in root.iterdir()
+             if item.is_dir() and not item.is_symlink()
+             and SEQUENCE_NAME.fullmatch(item.name)),
+            key=lambda item: int(item.name),
+        )
+    except OSError as exc:
+        return [Finding(
+            rule_id="V3-DTD-001", severity="WARNING",
+            message=f"Could not enumerate sequence folders for DTD validation: {exc}",
+            path=".", recommendation="Check package folder permissions and retry.",
+        )]
+
+    if not schema_file.is_file():
+        return [Finding(
+            rule_id="V3-DTD-001", severity="ERROR",
+            message="The selected ICH v3.2.2 DTD file does not exist.",
+            path=str(schema_file),
+            recommendation="Select the official ICH eCTD v3.2.2 DTD from a trusted local package.",
+        )]
+
+    digest = hashlib.md5(schema_file.read_bytes()).hexdigest()
+    official_digest = "1d6f631cc6b6357f0f4fe378e5f79a27"
+    if digest != official_digest:
+        findings.append(Finding(
+            rule_id="V3-DTD-003", severity="WARNING",
+            message="The selected DTD MD5 does not match the published ICH eCTD DTD checksum.",
+            path=str(schema_file),
+            recommendation="Verify the DTD package, version and provenance against the official ICH download before relying on validation results.",
+            category="DTD package provenance",
+            source="ICH eCTD v3.2.2 Specification and Related Files",
+            technical_detail=f"selected_md5={digest}; published_ich_md5={official_digest}",
+        ))
+    else:
+        findings.append(Finding(
+            rule_id="V3-DTD-004", severity="INFO",
+            message="The selected DTD MD5 matches the published ICH eCTD DTD checksum.",
+            path=str(schema_file),
+            category="DTD package provenance",
+            source="ICH eCTD v3.2.2 Specification and Related Files",
+            technical_detail=f"md5={digest}",
+        ))
+
+    for sequence in sequences:
+        index_file = sequence / "index.xml"
+        if not index_file.is_file() or index_file.is_symlink():
+            continue
+        findings.extend(validate_xml_against_dtd(
+            index_file, schema_file, root,
+        ))
+    return findings
 
 
 def validate_eu_module_1(
@@ -649,6 +719,7 @@ def validate_submission(
     include_fda_criterion_2: bool = False,
     include_eu_m1_precheck: bool = False,
     eu_dtd_path: str | Path | None = None,
+    v3_dtd_path: str | Path | None = None,
     profile_path: str | Path | None = None,
     execution_log: list[dict[str, str | int]] | None = None,
 ) -> list[Finding]:
@@ -685,6 +756,8 @@ def validate_submission(
     )
     if use_v3_package_checks:
         findings.extend(validate_v3_package(inventory.root))
+        if v3_dtd_path is not None:
+            findings.extend(validate_v3_index_dtd(inventory.root, v3_dtd_path))
         for index_file in inventory.files:
             if index_file.name.lower() == "index.xml":
                 findings.extend(_check_leaf_references(index_file, inventory.root))
