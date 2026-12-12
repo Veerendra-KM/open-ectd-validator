@@ -91,6 +91,9 @@ verification:
     inventory_sha256: 1c42902cc25661521e78079cb577bdceffb9f3d55d67e2de25beb93cb7f32eea
     message_entry_point: multicacheschemas/PORP_IN000001UV.xsd
     compilation: passed
+    local_dependency_preflight: passed
+    schema_dependencies_followed: 41
+    unique_schema_files_reached: 20
   schema_fixture_checks:
     valid_message: passed
     invalid_message: rejected_for_ITSVersion_fixed_value
