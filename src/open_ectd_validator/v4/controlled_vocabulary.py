@@ -69,10 +69,13 @@ def import_genericode(
     for row in rows:
         values: dict[str, str] = {}
         for value in row.xpath("./*[local-name()='Value']"):
-            refs = value.xpath("./*[local-name()='ColumnRef']/@Ref")
+            column_ref = value.get("ColumnRef")
+            if not column_ref:
+                refs = value.xpath("./*[local-name()='ColumnRef']/@Ref")
+                column_ref = str(refs[0]) if refs else None
             texts = value.xpath("./*[local-name()='SimpleValue']/text()")
-            if refs and texts:
-                values[str(refs[0])] = str(texts[0]).strip()
+            if column_ref and texts:
+                values[str(column_ref)] = str(texts[0]).strip()
         code = values.get(code_column_id, "")
         if not code:
             continue
