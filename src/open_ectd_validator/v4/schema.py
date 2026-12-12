@@ -5,6 +5,7 @@ The official ICH package must retain its coreschemas and schema directories.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -17,6 +18,7 @@ class V4SchemaPackage:
     core_schemas: Path
     schemas: Path
     xsd_files: tuple[Path, ...]
+    package_sha256: str
 
 
 class _PackageResolver(etree.Resolver):
@@ -103,7 +105,13 @@ def inspect_schema_package(package_root: str | Path) -> V4SchemaPackage:
             path.resolve().relative_to(root)
         except ValueError as exc:
             raise ValueError(f"Schema file escapes package root: {path}") from exc
-    return V4SchemaPackage(root, core, schema, xsd_files)
+    digest = hashlib.sha256()
+    for path in xsd_files:
+        digest.update(path.relative_to(root).as_posix().encode("utf-8"))
+        digest.update(b"\\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\\0")
+    return V4SchemaPackage(root, core, schema, xsd_files, digest.hexdigest())
 
 
 def load_v4_schema(
