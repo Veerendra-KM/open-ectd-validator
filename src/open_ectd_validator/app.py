@@ -50,6 +50,7 @@ from .impact_review_ui import ImpactReviewWorkspaceDialog
 from .impact_portfolio_ui import RegulatoryImpactPortfolioDialog
 from .regulatory_traceability_ui import RegulatoryTraceabilityDialog
 from .v4_workbench_ui import V4PackageWorkbenchDialog
+from .v4_message_ui import V4MessageIntelligenceDialog
 from .remediation import (
     add_remediation_evidence, approve_remediation_plan, create_remediation_plan,
     record_verification, update_remediation_plan,
@@ -149,6 +150,8 @@ class MainWindow(QMainWindow):
         traceability_button.clicked.connect(self.show_regulatory_traceability)
         v4_workbench_button = QPushButton("Open eCTD v4.0 package workbench")
         v4_workbench_button.clicked.connect(self.show_v4_workbench)
+        v4_message_button = QPushButton("Analyze eCTD v4.0 messages and Context of Use")
+        v4_message_button.clicked.connect(self.show_v4_message_intelligence)
         self.finding_context_picker = QComboBox()
         self.finding_context_picker.setPlaceholderText("Select a finding to inspect its regulatory context")
         finding_context_button = QPushButton("Explain selected finding")
@@ -190,6 +193,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(impact_portfolio_button)
         layout.addWidget(traceability_button)
         layout.addWidget(v4_workbench_button)
+        layout.addWidget(v4_message_button)
         layout.addWidget(QLabel("Finding knowledge drill-down"))
         layout.addWidget(self.finding_context_picker)
         layout.addWidget(finding_context_button)
@@ -201,6 +205,10 @@ class MainWindow(QMainWindow):
 
     def show_v4_workbench(self) -> None:
         dialog = V4PackageWorkbenchDialog(self)
+        dialog.exec()
+
+    def show_v4_message_intelligence(self) -> None:
+        dialog = V4MessageIntelligenceDialog(self)
         dialog.exec()
 
     def choose_folder(self) -> None:
