@@ -1,9 +1,8 @@
 """Declarative ICH eCTD v4.0 Appendix 2 validation engine.
 
-The initial executable catalogue is explicitly based on the publicly accessible
-ICH Implementation Guide v1.5 Appendix 2 text. It is a provisional common-rule
-baseline pending a line-by-line v1.7 source diff; it must not be represented as
-a verified v1.7 rule pack. Regional-only code values are not guessed.
+The declarative rule catalogue is reconciled against Appendix 2 of ICH
+Implementation Guide v1.7. Rules that require regional vocabularies, prior
+application history or additional package context remain explicitly conditional.
 """
 from __future__ import annotations
 
