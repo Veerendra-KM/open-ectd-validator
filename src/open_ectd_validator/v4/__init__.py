@@ -23,6 +23,7 @@ from .lifecycle import (
     V4RelationshipResult,
     analyze_v4_lifecycle,
     analyze_v4_relationships,
+    validate_v4_history_rules,
 )
 from .package_validation import (
     V4PackageFinding,
@@ -72,6 +73,8 @@ __all__ = [
     "V4DocumentReference",
     "V4Finding",
     "V4Identifier",
+    "V4KeywordDefinition",
+    "V4KeywordValue",
     "V4LifecycleEvent",
     "V4LifecycleResult",
     "V4Message",
