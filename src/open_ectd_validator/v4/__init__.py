@@ -23,6 +23,11 @@ from .message_parser import (
     parse_v4_message,
     validate_and_parse_v4_message,
 )
+from .regression import (
+    V4RegressionCaseResult,
+    V4RegressionSuiteResult,
+    run_v4_regression_suite,
+)
 from .models import (
     V4ContextOfUse,
     V4DocumentReference,
@@ -53,6 +58,8 @@ __all__ = [
     "V4LifecycleResult",
     "V4Message",
     "V4RelationshipResult",
+    "V4RegressionCaseResult",
+    "V4RegressionSuiteResult",
     "V4SchemaPackage",
     "V4SubmissionUnit",
     "V4VocabularyFieldMapping",
@@ -67,6 +74,7 @@ __all__ = [
     "load_v4_schema",
     "load_v4_vocabulary_field_mappings",
     "parse_v4_message",
+    "run_v4_regression_suite",
     "validate_and_parse_v4_message",
     "validate_v4_message",
     "validate_v4_message_vocabularies",
