@@ -361,9 +361,48 @@ def _check_sequence_structure(root: Path, directories: tuple[Path, ...]) -> list
     return findings
 
 
+def _check_local_dtd_dependencies(dtd_file: Path, package_root: Path,
+                                  visited: set[Path] | None = None) -> None:
+    """Reject network or out-of-package external DTD modules before libxml loads them."""
+    visited = visited or set()
+    resolved = dtd_file.resolve()
+    if resolved in visited:
+        return
+    visited.add(resolved)
+    try:
+        source = resolved.read_text(encoding="latin-1")
+    except OSError as exc:
+        raise etree.DTDParseError(f"Could not read local DTD dependency {resolved}: {exc}") from exc
+
+    pattern = re.compile(
+        r"""\\bSYSTEM\\s+["']([^"']+)["']|\\bPUBLIC\\s+["'][^"']*["']\\s+["']([^"']+)["']""",
+        re.IGNORECASE,
+    )
+    for match in pattern.finditer(source):
+        system_id = match.group(1) or match.group(2)
+        parsed = urlsplit(system_id)
+        if parsed.scheme or parsed.netloc or system_id.startswith("//"):
+            raise etree.DTDParseError(
+                f"Network DTD dependency is not permitted: {system_id}"
+            )
+        dependency = (resolved.parent / unquote(parsed.path)).resolve()
+        try:
+            dependency.relative_to(package_root.resolve())
+        except ValueError as exc:
+            raise etree.DTDParseError(
+                f"DTD dependency escapes the selected local package: {system_id}"
+            ) from exc
+        if not dependency.is_file():
+            raise etree.DTDParseError(
+                f"Required local DTD dependency is missing: {system_id}"
+            )
+        _check_local_dtd_dependencies(dependency, package_root, visited)
+
+
 def _load_local_dtd(dtd_path: str | Path) -> etree.DTD:
     """Load a DTD with network access disabled and relative local modules enabled."""
     schema_file = Path(dtd_path).expanduser().resolve()
+    _check_local_dtd_dependencies(schema_file, schema_file.parent)
     doctype_url = schema_file.as_uri().replace("&", "&amp;").replace('"', "%22")
     wrapper = f'<!DOCTYPE __dtd_probe__ SYSTEM "{doctype_url}"><__dtd_probe__/>'.encode("utf-8")
     parser = etree.XMLParser(
@@ -371,6 +410,12 @@ def _load_local_dtd(dtd_path: str | Path) -> etree.DTD:
         recover=False, huge_tree=False,
     )
     document = etree.fromstring(wrapper, parser)
+    network_errors = [
+        entry.message for entry in parser.error_log
+        if "network" in entry.message.lower()
+    ]
+    if network_errors:
+        raise etree.DTDParseError("; ".join(network_errors))
     dtd = document.getroottree().docinfo.externalDTD
     if dtd is None:
         raise etree.DTDParseError("The selected local DTD did not load.")
