@@ -221,7 +221,7 @@ class V4MessageIntelligenceDialog(QDialog):
                     "message_id": message.message_id,
                     "rule_pack_id": engine_result.rule_pack_id,
                     "source_guide_version": engine_result.source_guide_version,
-                    "target_guide_version": engine_result.target_implementation_guide_version,
+                    "target_guide_version": engine_result.target_guide_version,
                     "release_verification": engine_result.release_verification,
                     "schema_validated_separately": engine_result.schema_validated_separately,
                     "executed_rule_ids": list(engine_result.executed_rule_ids),
