@@ -615,7 +615,7 @@ def validate_v4_ich_rules(
         cv_findings = validate_ich_cv_message(root, cv_package)
         for rule_id in ("eCTD4-032", "eCTD4-053", "eCTD4-055", "eCTD4-075", "eCTD4-079", "eCTD4-081", "eCTD4-083"):
             executed.append(rule_id)
-        partial.extend(("eCTD4-032", "eCTD4-081", "eCTD4-083"))
+        partial.extend(("eCTD4-032", "eCTD4-055", "eCTD4-079", "eCTD4-081", "eCTD4-083"))
         for item in cv_findings:
             findings.append(V4RuleFinding(
                 item.rule_id, "error", "Controlled Vocabulary", item.message,
