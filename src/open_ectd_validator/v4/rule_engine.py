@@ -168,6 +168,12 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
         if not _attr(_first(unit, "code"), "code"): fail("submissionUnit.code@code is required.", unit)
     elif evaluator == "submission_unit_codesystem_required":
         if not _attr(_first(unit, "code"), "codeSystem"): fail("submissionUnit.code@codeSystem is required.", unit)
+    elif evaluator == "submission_unit_codesystem_oid":
+        value = _attr(_first(unit, "code"), "codeSystem")
+        if value and not _oid(value): fail("submissionUnit.code@codeSystem must be a syntactically valid OID.", unit)
+    elif evaluator == "submission_codesystem_oid":
+        value = _attr(_first(submission, "code"), "codeSystem")
+        if value and not _oid(value): fail("Submission.code@codeSystem must be a syntactically valid OID.", submission)
     elif evaluator == "submission_unit_status_active":
         if _attr(_first(unit, "statusCode"), "code") != "active": fail("submissionUnit.statusCode@code must be 'active'.", unit)
     elif evaluator == "submission_unit_context_required":
@@ -298,13 +304,15 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
             if text_node is None: 
                 fail("Document text element with integrityCheck is required.", document); continue
             integrity = _first(text_node, "integrityCheck")
-            if (integrity is None or not (_attr(integrity, "value") or "".join(integrity.itertext()).strip())) and not _attr(document, "updateMode"):
+            title_update = _attr(_first(document, "title"), "updateMode") == "R"
+            if (integrity is None or not (_attr(integrity, "value") or "".join(integrity.itertext()).strip())) and not title_update:
                 fail("Document text.integrityCheck checksum is required unless this is a title-only update.", document)
     elif evaluator == "document_path_required":
         for document in documents:
             text_node = _first(document, "text")
             reference = _first(text_node, "reference") if text_node is not None else None
-            if not _attr(reference, "value") and not _attr(document, "updateMode"):
+            title_update = _attr(_first(document, "title"), "updateMode") == "R"
+            if not _attr(reference, "value") and not title_update:
                 fail("Document text.reference@value path is required unless this is a title-only update.", document)
     elif evaluator == "document_path_exists":
         if submission_root is not None:
@@ -391,7 +399,7 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
             items = _children(value, "item") if value is not None else []
             for item in items:
                 display = _attr(_first(item, "displayName"), "value")
-                if display and not re.fullmatch(r".+_\\$.+", display):
+                if display and not re.fullmatch(r".+_\$.+", display):
                     fail("Study Id and Study Title displayName must follow studyID_$studyTitle.", item)
     elif evaluator == "context_codesystem_oid":
         for context in contexts:
