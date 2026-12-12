@@ -32,12 +32,12 @@ sources:
 rules:
   - rule_id: EU-ECTD4-MSG-001
     title: ICH v4.0 message and schema validation
-    status: not_implemented
+    status: partial_infrastructure
     regulatory_criterion: true
     description: >
-      Implement the ICH v4.0 message model and schema validation using
-      the official schema package. Preserve its full schema directory
-      structure. Not implemented.
+      Local ICH v4.0 schema-package inspection and selected message XSD
+      validation are available in the desktop workbench. Full message
+      semantics and EU regional requirements remain unimplemented.
     source_ids: [ich_v4, eu_v4_guide]
   - rule_id: EU-ECTD4-REG-001
     title: EU regional v4.0 metadata and controlled vocabulary
