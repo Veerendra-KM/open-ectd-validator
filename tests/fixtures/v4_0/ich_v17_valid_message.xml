@@ -22,7 +22,7 @@
           <priorityNumber value="1"/>
           <contextOfUse>
             <id root="d5a7e9e5-85d4-43c5-83e2-70c48a3f9f80"/>
-            <code code="ich_2.5" codeSystem="2.16.840.1.113883.3.989.2.2.1.1.1"/>
+            <code code="ich_2.5" codeSystem="2.16.840.1.113883.3.989.2.2.1.1.6"/>
             <statusCode code="active"/>
             <derivedFrom><documentReference><id root="f8c20b85-4b31-4c54-91f8-cf8e3f5b72b0"/></documentReference></derivedFrom>
           </contextOfUse>
