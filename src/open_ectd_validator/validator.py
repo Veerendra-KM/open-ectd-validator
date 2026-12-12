@@ -136,7 +136,7 @@ def validate_xml_against_xsd(
 
 
 def _check_leaf_references(index_file: Path, submission_root: Path) -> list[Finding]:
-    """Check local xlink:href references in an eCTD index.xml."""
+    """Check sequence-local leaf references and declared file checksums."""
     findings: list[Finding] = []
     sequence_root = index_file.parent.resolve()
     xlink_href = "{http://www.w3.org/1999/xlink}href"
@@ -152,38 +152,96 @@ def _check_leaf_references(index_file: Path, submission_root: Path) -> list[Find
             continue
 
         parsed = urlsplit(href)
-        if parsed.scheme or parsed.netloc:
+        if parsed.scheme or parsed.netloc or href.startswith("//"):
+            findings.append(Finding(
+                rule_id="REF-003", severity="ERROR",
+                message=f"Leaf reference is not a package-relative path: {href}",
+                path=_relative_path(index_file, submission_root),
+                recommendation="Use a package-relative href for the document in this sequence.",
+                category="eCTD leaf reference",
+            ))
             continue
 
         raw_path = unquote(parsed.path).replace("\\", "/")
         if not raw_path:
             continue
 
-        target = (sequence_root / Path(raw_path)).resolve()
+        candidate = sequence_root / Path(raw_path)
+        target = candidate.resolve()
         try:
-            target.relative_to(submission_root.resolve())
+            target.relative_to(sequence_root)
+            # Symlinks are not accepted as package references, even when
+            # their destination happens to remain inside the sequence.
+            current = sequence_root
+            symlink_component = False
+            for part in Path(raw_path).parts:
+                current = current / part
+                if current.is_symlink():
+                    symlink_component = True
+                    break
+            if symlink_component:
+                raise ValueError("Leaf reference traverses a symbolic link.")
         except ValueError:
-            findings.append(
-                Finding(
-                    rule_id="REF-002",
-                    severity="ERROR",
-                    message=f"Leaf reference resolves outside the submission package: {href}",
-                    path=_relative_path(index_file, submission_root),
-                    recommendation="Review the href and keep referenced content within the submission package.",
-                )
-            )
+            findings.append(Finding(
+                rule_id="REF-002", severity="ERROR",
+                message=f"Leaf reference escapes its sequence folder or traverses a symbolic link: {href}",
+                path=_relative_path(index_file, submission_root),
+                recommendation="Keep the referenced file within the current sequence folder and avoid symbolic links.",
+                category="eCTD leaf reference",
+            ))
             continue
 
         if not target.is_file():
-            findings.append(
-                Finding(
-                    rule_id="REF-001",
-                    severity="ERROR",
-                    message=f"Referenced leaf file does not exist: {href}",
-                    path=_relative_path(index_file, submission_root),
-                    recommendation="Restore the referenced file or correct the leaf href.",
-                )
-            )
+            findings.append(Finding(
+                rule_id="REF-001", severity="ERROR",
+                message=f"Referenced leaf file does not exist: {href}",
+                path=_relative_path(index_file, submission_root),
+                recommendation="Restore the referenced file or correct the leaf href.",
+                category="eCTD leaf reference",
+            ))
+            continue
+
+        checksum = (leaf.get("checksum") or "").strip()
+        checksum_type = (leaf.get("checksum-type") or "").strip().upper()
+        if not checksum or not checksum_type:
+            findings.append(Finding(
+                rule_id="CHK-001", severity="WARNING",
+                message=f"Leaf does not contain both checksum and checksum-type attributes: {href}",
+                path=_relative_path(index_file, submission_root),
+                recommendation="Confirm the applicable eCTD version and regional specification, then include the required file-integrity metadata.",
+                category="eCTD file integrity",
+            ))
+            continue
+        if checksum_type != "MD5":
+            findings.append(Finding(
+                rule_id="CHK-002", severity="WARNING",
+                message=f"Checksum algorithm {checksum_type!r} is not supported by this v3.2.2 checksum verifier.",
+                path=_relative_path(index_file, submission_root),
+                recommendation="Verify the checksum algorithm against the governing specification. This verifier currently computes MD5 only.",
+                category="eCTD file integrity",
+                technical_detail=f"href={href}; checksum_type={checksum_type}",
+            ))
+            continue
+        if not re.fullmatch(r"[0-9a-fA-F]{32}", checksum):
+            findings.append(Finding(
+                rule_id="CHK-003", severity="ERROR",
+                message=f"Leaf contains a malformed MD5 checksum: {href}",
+                path=_relative_path(index_file, submission_root),
+                recommendation="Provide a 32-character hexadecimal MD5 digest for the referenced file.",
+                category="eCTD file integrity",
+            ))
+            continue
+        actual = hashlib.md5(target.read_bytes()).hexdigest()
+        if actual != checksum.lower():
+            findings.append(Finding(
+                rule_id="CHK-004", severity="ERROR",
+                message=f"Leaf file checksum does not match the referenced file: {href}",
+                path=_relative_path(index_file, submission_root),
+                recommendation="Restore the intended document or regenerate its checksum using the applicable publishing workflow.",
+                category="eCTD file integrity",
+                source="ICH eCTD v3.2.2 leaf checksum",
+                technical_detail=f"expected_md5={checksum.lower()}; actual_md5={actual}",
+            ))
 
     return findings
 
