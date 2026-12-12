@@ -431,8 +431,8 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
         for context in contexts:
             code = _first(context, "code")
             value = _attr(code, "codeSystem")
-            if value and not _oid(value):
-                fail("Context of Use codeSystem must be a syntactically valid OID.", context)
+            if not value or not _oid(value):
+                fail("Context of Use codeSystem must be present and be a syntactically valid OID.", context)
     elif evaluator == "document_referenced_by_context":
         referenced = set()
         for context in contexts:
@@ -454,8 +454,8 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
         for definition in _desc(application, "keywordDefinition"):
             code = _first(definition, "code")
             value = _attr(code, "codeSystem")
-            if value and not _oid(value):
-                fail("Keyword Definition codeSystem must be a syntactically valid OID.", definition)
+            if not value or not _oid(value):
+                fail("Keyword Definition codeSystem must be present and be a syntactically valid OID.", definition)
     elif evaluator == "document_replace_update_exclusive":
         for document in documents:
             if _attr(document, "updateMode") != "R":
