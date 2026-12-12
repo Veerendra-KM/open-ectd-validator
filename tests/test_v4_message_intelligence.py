@@ -402,6 +402,8 @@ def test_v4_regression_runner_checks_schema_and_relationship_expectations(tmp_pa
     assert result.passed_count == 3
     assert result.failed_count == 0
     assert len(result.schema_package_sha256) == 64
+    negative = next(case for case in result.cases if case.fixture_id == "invalid-schema")
+    assert negative.schema_diagnostics
 
 
 def test_v4_regression_runner_rejects_implementation_guide_release_mismatch(tmp_path: Path):
