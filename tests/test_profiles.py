@@ -37,7 +37,11 @@ def test_fda_v4_profile_loads_as_reference_catalogue_only() -> None:
     assert profile.ectd_version == "4.0"
     assert profile.module_1_version == "FDA Regional eCTD v4.0 IG 1.9"
     assert profile.sources["fda_validation_criteria"]["version"].startswith("1.7")
-    assert all(rule.status == "not_implemented" for rule in profile.rules)
+    statuses = {rule.rule_id: rule.status for rule in profile.rules}
+    assert statuses["ICH-ECTD4-MSG-001"] == "partial_infrastructure"
+    assert statuses["ICH-ECTD4-CV-001"] == "partial_infrastructure"
+    assert statuses["FDA-ECTD4-M1-001"] == "not_implemented"
+    assert statuses["FDA-ECTD4-VAL-001"] == "not_implemented"
     assert all(
         rule.regulatory_criterion or rule.status == "implemented_generic"
         for rule in profile.rules
@@ -103,7 +107,7 @@ def test_regional_profiles_load_and_keep_regulatory_rules_unimplemented(profile_
     assert profile.ectd_version in {"3.2.2", "4.0"}
     assert profile.sources
     assert profile.rules
-    assert all(rule.status in {"not_implemented", "planned", "implemented_generic", "implemented_independent_precheck"} for rule in profile.rules)
+    assert all(rule.status in {"not_implemented", "planned", "partial_infrastructure", "implemented_generic", "implemented_independent_precheck"} for rule in profile.rules)
     assert all(
         rule.regulatory_criterion or rule.status == "implemented_generic"
         for rule in profile.rules
