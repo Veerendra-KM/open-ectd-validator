@@ -806,3 +806,36 @@ The manifest is a traceable reference snapshot, not an automatic regulatory upda
 
 
 The sequence integrity layer also reports missing `index-md5.txt` files as review warnings, verifies leaf-declared MD5 checksums where supplied, and identifies unreferenced files in CTD module folders as **informational orphan candidates**. Orphan candidates are not errors: some support files or region-specific artefacts may require contextual review. The inventory deliberately does not label every unreferenced file in the entire sequence as invalid, and it does not claim that MD5 provides authenticity or tamper-proof security.
+
+
+## eCTD v4.0 harmonized message schema and controlled-vocabulary workbench
+
+The v4.0 path is deliberately separate from v3.2.2. It does not parse v3 `index.xml`, leaf elements, four-digit sequence folders, STF files, or v3 lifecycle attributes.
+
+### Local ICH message schema package
+
+The **eCTD v4.0 Package Workbench** is available from the desktop application. Select the extracted official ICH schema package, preserving the required `coreschemas/` and `schema/` folders. The workbench inventories local XSD files, allows the operator to select the appropriate message entry-point schema, and validates a selected XML message against it.
+
+Schema imports and includes are resolved locally within the selected package directory. Network references, absolute paths, missing dependencies, and paths escaping the package are rejected. The validator does not guess which XSD is the correct entry point: that selection must be made using the official package documentation and message type. A successful result means only that the selected XML message validates against the selected harmonized XSD. It does not validate regional Module 1, all business rules, controlled-vocabulary semantics, document references, or a complete eCTD submission.
+
+### Versioned Genericode controlled vocabularies
+
+The workbench can import a local OASIS Genericode CodeList file. The operator explicitly supplies:
+- Vocabulary identifier and release version.
+- The exact Genericode `ColumnRef` used for codes.
+- An optional `ColumnRef` used for labels.
+
+The importer preserves codes and labels, rejects duplicate codes, blocks external entity/network resolution, and records the source filename and SHA-256 fingerprint. Multiple versions of the same vocabulary can coexist. Code validation must specify the required version when more than one is loaded; the registry never silently substitutes a different release. Imported vocabularies remain in the current workbench session and source packages are not modified.
+
+The initial ICH reference baseline is tracked in [`profiles/ectd_v4_0_package_manifest.yaml`](profiles/ectd_v4_0_package_manifest.yaml): ICH Implementation Guide Package v1.7, ICH Controlled Vocabulary Package v1.0.3, and ICH Code List v7.0. The manifest also records separate FDA and EU regional package versions for planning. Those regional packages are not loaded as if they were harmonized ICH resources.
+
+### Regulatory boundaries and version management
+
+ICH publishes the harmonized schema files with the Implementation Guide Package and requires the original `coreschemas` and `schema` folder structure to be preserved. The ICH Controlled Vocabulary Package is separate and includes Genericode files. Use the exact package release that applies to the target authority and submission date.
+
+As of the checked baseline:
+- ICH Implementation Guide v1.7 and Controlled Vocabulary Package v1.0.3 were endorsed in June 2026; the ICH Code List is v7.0.
+- FDA Regional eCTD v4.0 Module 1 IG v1.9 and Regional CV package v1.2 have support beginning 2026-09-28.
+- EU eCTD v4.0 IG v1.3 (December 2026) is identified by EMA as a draft; EU Controlled Vocabularies v4 were published in December 2026. EU validation criteria v1.1 are final.
+
+The harmonized ICH schema and CV packages are not a substitute for authority-specific regional requirements. The current workbench provides executable local schema validation and explicit Genericode code-list loading; it does not yet implement Context of Use graph semantics, complete message-level business validation, FDA Regional M1 rules, EU Regional M1 rules, or full eCTD v4.0 validation criteria. See the versioned reference profiles for their implementation status.
