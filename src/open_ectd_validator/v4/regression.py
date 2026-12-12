@@ -87,7 +87,10 @@ def run_v4_regression_suite(
         relative_path = str(fixture.get("path", "")).strip()
         if not fixture_id or not relative_path:
             raise ValueError("Each regression fixture requires id and path.")
-        fixture_path = (manifest_root / relative_path).resolve()
+        candidate_path = manifest_root / relative_path
+        if candidate_path.is_symlink():
+            raise ValueError(f"Fixture must not be a symbolic link: {relative_path}")
+        fixture_path = candidate_path.resolve()
         try:
             fixture_path.relative_to(manifest_root)
         except ValueError as exc:
