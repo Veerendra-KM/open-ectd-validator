@@ -1,0 +1,95 @@
+package:
+  authority: ICH
+  standard: eCTD v4.0
+  package_name: ICH eCTD v4.0 Controlled Vocabulary Package
+  package_version: "1.0.3"
+  publication_month: "2026-05"
+  workbook:
+    filename: ICH_eCTDv4_0_CV_v7.xlsx
+    version: "7.0"
+    sha256: 5f54a6786580d379f7324d0cfd7d70feaabf78409b67bbf7a4d3b270d434687f
+  genericode_archive:
+    filename: Genericode.zip
+    sha256: 5bc3d4bfc3e2d9afe8384b5b1ea02a429e03639344e155ec535f00da9ca9ca7f
+  readme:
+    filename: ReadMe_eCTD v4_0_CV_Package_v1.0.3.pdf
+    sha256: a41a2ffb64413162cd3633a3b230f78228e4fdb6a53fc7ca37f708ec63a9606b
+  uploaded_package_fingerprint:
+    sha256: bdc39e678bac43385fb4f39343f92fba0e27650ee498bfc8e92aeaf978796f44
+    note: Fingerprint of the user-provided ZIP bytes, not an ICH-published checksum.
+  inventory:
+    genericode_code_lists: 10
+    workbook_sheets: 11
+    active_codes: 379
+    retired_codes: 2
+    code_lists:
+      - id: ich-context-of-use
+        version: "6"
+        oid: "2.16.840.1.113883.3.989.2.2.1.1.6"
+        codes: 143
+        active: 142
+        retired: 1
+        sha256: bc17f6d8db8edc20427261637fb48d5408873f93cb8e54459e6496419a78a78e
+      - id: ich-document
+        version: "4"
+        oid: "2.16.840.1.113883.3.989.2.2.1.3.4"
+        codes: 93
+        active: 92
+        retired: 1
+        sha256: 19d31bf208acf108d3dda08e3fc6cf40632f7241aef4f27f7782e4eec5f800cb
+      - id: ich-duration
+        version: "2"
+        oid: "2.16.840.1.113883.3.989.2.2.1.4.2"
+        codes: 3
+        active: 3
+        retired: 0
+        sha256: ba4b5a5b84f771f9dfbae7d46eeaa33b2ca33198cdaf2f849dc6dc0c84e9bdbd
+      - id: ich-keyword-definition-type
+        version: "4"
+        oid: "2.16.840.1.113883.3.989.2.2.1.5.4"
+        codes: 13
+        active: 13
+        retired: 0
+        sha256: 0379b3c78bc69e26af943142c91027ca084b88daa7d1af5a01cf8a6dd830da8b
+      - id: ich-route-of-administration-for-non-clinical-study
+        version: "2"
+        oid: "2.16.840.1.113883.3.989.2.2.1.6.2"
+        codes: 8
+        active: 8
+        retired: 0
+        sha256: 69c9d360ef0d39ecbc08e75c47c1b6ae77ba5f3601991f50f597ba3665892d35
+      - id: ich-species-for-non-clinical-study
+        version: "2"
+        oid: "2.16.840.1.113883.3.989.2.2.1.7.2"
+        codes: 9
+        active: 9
+        retired: 0
+        sha256: e5f40365a6f16fbfd18bbf5a85e45aa14c1ff5752c210615543591bfc802027e
+      - id: ich-type-of-control
+        version: "2"
+        oid: "2.16.840.1.113883.3.989.2.2.1.10.2"
+        codes: 5
+        active: 5
+        retired: 0
+        sha256: 4be26312acf07a66a949d0980e3b6eee20b4b13a762518e9ca20bf4cc03e1085
+      - id: ich-study-group-order
+        version: "2"
+        oid: "2.16.840.1.113883.3.989.2.2.1.12.2"
+        codes: 99
+        active: 99
+        retired: 0
+        sha256: 3586532109082ec5d7d1badbf086edb073efecad2c4d2141005b4955f9d2538d
+      - id: ich-context-of-use-status
+        version: "2"
+        oid: null
+        codes: 3
+        active: 3
+        retired: 0
+        sha256: 2aa795816b6f14119045e3588667b72b9d0e22b6e309bdfd16109241661ad49a
+      - id: ich-xml-types
+        version: "2"
+        oid: null
+        codes: 5
+        active: 5
+        retired: 0
+        sha256: 0cc61769b226e50299d3bda2b497096de567a6e79a25d4038227321eccd3c0ed
