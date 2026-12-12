@@ -358,7 +358,7 @@ def load_v4_rule_catalog(path: str | Path | None = None) -> tuple[dict[str, Any]
         evaluator = str(item.get("evaluator", "")).strip()
         if not rule_id or rule_id in seen:
             raise ValueError(f"Missing or duplicate ICH v4.0 rule ID: {rule_id!r}.")
-        if item.get("status") not in {"implemented", "not_implemented", "requires_regional_data", "requires_history", "requires_submission_root"}:
+        if item.get("status") not in {"implemented", "not_implemented", "requires_regional_data", "requires_history", "requires_submission_root", "requires_schema_package"}:
             raise ValueError(f"Invalid implementation status for {rule_id}.")
         seen.add(rule_id)
         rules.append(V4RuleDefinition(
