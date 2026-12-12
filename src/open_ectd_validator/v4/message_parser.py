@@ -50,8 +50,13 @@ def _descendants(element: etree._Element, name: str) -> list[etree._Element]:
 def _identifier(element: etree._Element | None) -> V4Identifier | None:
     if element is None:
         return None
-    root = (element.get("root") or "").strip()
-    extension = (element.get("extension") or "").strip() or None
+    # HL7 identifiers may be represented directly as id@root or as
+    # id/item@root. Application identifiers commonly use the latter form.
+    value = element
+    if not (element.get("root") or "").strip():
+        value = _first_child(element, "item") or element
+    root = (value.get("root") or "").strip()
+    extension = (value.get("extension") or "").strip() or None
     return V4Identifier(root=root, extension=extension) if root else None
 
 
@@ -198,7 +203,9 @@ def parse_v4_message(
     unit = unit_nodes[0]
     unit_identifier = _element_identifier(unit)
     unit_id = unit_identifier.key if unit_identifier else ""
-    sequence_number = _number_value(next(iter(_descendants(unit, "sequenceNumber")), None))
+    component_of1 = _first_child(unit, "componentOf1")
+    sequence_element = _first_child(component_of1, "sequenceNumber") if component_of1 is not None else None
+    sequence_number = _number_value(sequence_element)
 
     application_nodes = _descendants(unit, "application")
     application = application_nodes[0] if application_nodes else None
