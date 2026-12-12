@@ -204,10 +204,13 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
             if not priority or not _attr(priority, "value"):
                 parent_name = _local(parent) if parent is not None else "none"
                 child_names = [_local(node) for node in parent] if parent is not None else []
-                unit_priorities = [_local(node) for node in unit.iter() if _local(node) == "priorityNumber"]
+                unit_priorities = [
+                    {"name": _local(node), "attributes": dict(node.attrib)}
+                    for node in unit.iter() if _local(node) == "priorityNumber"
+                ]
                 fail(
                     "Each Context of Use requires a priorityNumber@value "
-                    f"(parent={parent_name}, children={child_names}, unit_priority_count={len(unit_priorities)}).",
+                    f"(parent={parent_name}, children={child_names}, unit_priorities={unit_priorities}, selected_value={_attr(priority, 'value') if priority is not None else None}).",
                     context,
                 )
     elif evaluator == "priority_range":
