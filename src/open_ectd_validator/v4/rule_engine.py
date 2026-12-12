@@ -197,37 +197,19 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
     elif evaluator == "priority_required":
         for context in contexts:
             parent = context.getparent()
-            if parent is not None and _local(parent) == "priorityNumber":
-                priority = parent
-            else:
-                priority = next(
-                    (child for child in parent if isinstance(child.tag, str)
-                     and etree.QName(child).localname == "priorityNumber"),
-                    None,
-                ) if parent is not None else None
-                if priority is None:
-                    previous = context.getprevious()
-                    while previous is not None and _local(previous) != "priorityNumber":
-                        previous = previous.getprevious()
-                    priority = previous
+            priority = next(
+                (node for node in parent.iter() if _local(node) == "priorityNumber"),
+                None,
+            ) if parent is not None else None
             if not priority or not _attr(priority, "value"):
                 fail("Each Context of Use requires a priorityNumber@value.", context)
     elif evaluator == "priority_range":
         for context in contexts:
             parent = context.getparent()
-            if parent is not None and _local(parent) == "priorityNumber":
-                priority = parent
-            else:
-                priority = next(
-                    (child for child in parent if isinstance(child.tag, str)
-                     and etree.QName(child).localname == "priorityNumber"),
-                    None,
-                ) if parent is not None else None
-                if priority is None:
-                    previous = context.getprevious()
-                    while previous is not None and _local(previous) != "priorityNumber":
-                        previous = previous.getprevious()
-                    priority = previous
+            priority = next(
+                (node for node in parent.iter() if _local(node) == "priorityNumber"),
+                None,
+            ) if parent is not None else None
             raw = _attr(priority, "value")
             try: value = int(raw or "")
             except ValueError: value = 0
@@ -390,7 +372,7 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
     elif evaluator == "priority_single_value":
         for context in contexts:
             parent = context.getparent()
-            priorities = _children(parent, "priorityNumber")
+            priorities = [node for node in parent.iter() if _local(node) == "priorityNumber"] if parent is not None else []
             if len(priorities) != 1 or not _attr(priorities[0], "value"):
                 fail("Each Context of Use must have exactly one priorityNumber value.", context)
     elif evaluator == "keyword_definition_code_required":
