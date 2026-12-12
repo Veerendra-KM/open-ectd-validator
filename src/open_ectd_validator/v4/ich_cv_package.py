@@ -319,17 +319,28 @@ def validate_ich_cv_message(root: etree._Element, package: ICHCVPackage) -> tupl
                         path, code, oid, expected_vocabulary.vocabulary_id, expected_vocabulary.version,
                     ))
                 continue
-            result = package.registry.validate(expected_vocabulary.vocabulary_id, code, expected_vocabulary.version) if expected_vocabulary is not None else None
-            if result is not None:
+            if expected_vocabulary is not None and code not in expected_vocabulary.codes:
                 findings.append(ICHCVFinding(
                     rule_id=rule_id,
-                    message=result.message,
+                    message=f"Code is not present in ICH vocabulary {expected_vocabulary.vocabulary_id} version {expected_vocabulary.version}.",
                     path=path,
                     code=code,
                     code_system_oid=oid,
-                    vocabulary_id=vocabulary.vocabulary_id,
-                    vocabulary_version=vocabulary.version,
+                    vocabulary_id=expected_vocabulary.vocabulary_id,
+                    vocabulary_version=expected_vocabulary.version,
                 ))
+            elif expected_vocabulary is not None:
+                code_status = expected_vocabulary.statuses.get(code, "").strip().lower()
+                if code_status and code_status != "active":
+                    findings.append(ICHCVFinding(
+                        rule_id="eCTD4-079",
+                        message=f"Code is present but its status is '{expected_vocabulary.statuses[code]}' in vocabulary version {expected_vocabulary.version}.",
+                        path=path,
+                        code=code,
+                        code_system_oid=oid,
+                        vocabulary_id=expected_vocabulary.vocabulary_id,
+                        vocabulary_version=expected_vocabulary.version,
+                    ))
 
         elif name == "statusCode":
             parent = node.getparent()
