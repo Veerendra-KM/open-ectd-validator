@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import uuid
 from pathlib import Path
 
@@ -65,10 +66,19 @@ def test_rule_catalog_records_source_version_and_explicit_release_boundary():
 
 def test_ich_rule_engine_executes_core_rules_on_valid_message(tmp_path: Path):
     package = tmp_path / "package"
-    (package / "m2").mkdir(parents=True)
-    (package / "m2" / "clinical.pdf").write_bytes(b"%PDF-1.7 test")
-    message = package / "submissionunit.xml"
-    message.write_text(_valid_message(), encoding="utf-8")
+    sequence_folder = package / "1"
+    (sequence_folder / "m2").mkdir(parents=True)
+    document_bytes = b"%PDF-1.7 test"
+    (sequence_folder / "m2" / "clinical.pdf").write_bytes(document_bytes)
+    message = sequence_folder / "submissionunit.xml"
+    xml = _valid_message().replace(
+        "0123456789abcdef", hashlib.sha256(document_bytes).hexdigest()
+    )
+    message.write_text(xml, encoding="utf-8")
+    (sequence_folder / "sha256.txt").write_text(
+        f"{hashlib.sha256(message.read_bytes()).hexdigest()}  submissionunit.xml\n",
+        encoding="utf-8",
+    )
 
     result = validate_v4_ich_rules(
         message,
@@ -101,12 +111,17 @@ def test_ich_rule_engine_identifies_core_business_rule_failures(tmp_path: Path):
 
 def test_ich_rule_engine_checks_local_document_path_and_rejects_escape(tmp_path: Path):
     package = tmp_path / "package"
-    package.mkdir()
+    sequence_folder = package / "1"
+    sequence_folder.mkdir(parents=True)
     outside = tmp_path / "outside.pdf"
     outside.write_bytes(b"not in package")
-    message = package / "submissionunit.xml"
+    message = sequence_folder / "submissionunit.xml"
     message.write_text(
-        _valid_message(document_path="../outside.pdf"), encoding="utf-8"
+        _valid_message(document_path="../../outside.pdf"), encoding="utf-8"
+    )
+    (sequence_folder / "sha256.txt").write_text(
+        f"{hashlib.sha256(message.read_bytes()).hexdigest()}  submissionunit.xml\n",
+        encoding="utf-8",
     )
 
     result = validate_v4_ich_rules(
