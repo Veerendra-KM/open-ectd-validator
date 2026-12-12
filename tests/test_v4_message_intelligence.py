@@ -27,6 +27,7 @@ def _xml_message(
     status="active",
     related_id=None,
     include_document=True,
+    sequence=1,
 ):
     related = (
         f"<replacementOf><relatedContextOfUse><id root='{related_id}'/>"
@@ -61,7 +62,7 @@ def _xml_message(
             {reference}
           </contextOfUse>
         </component>
-        <componentOf1><sequenceNumber value="1"/><submission><componentOf><application>
+        <componentOf1><sequenceNumber value="{sequence}"/><submission><componentOf><application>
           <id><item root="application-1" extension="APP-001"/></id>
           {document}
         </application></componentOf></submission></componentOf1>
@@ -601,11 +602,11 @@ def test_v4_regression_runner_executes_multi_sequence_history_fixtures(tmp_path:
     )
     (fixtures / "seq2-valid.xml").write_text(
         _xml_message(context_id="cou-new", document_id="doc-new",
-                     related_id="cou-old"), encoding="utf-8"
+                     related_id="cou-old", sequence=2), encoding="utf-8"
     )
     (fixtures / "seq2-wrong-group.xml").write_text(
         _xml_message(context_id="cou-new", document_id="doc-new",
-                     related_id="cou-old", code="ich_2.4"), encoding="utf-8"
+                     related_id="cou-old", code="ich_2.4", sequence=2), encoding="utf-8"
     )
     manifest = fixtures / "manifest.yaml"
     manifest.write_text(yaml.safe_dump({
