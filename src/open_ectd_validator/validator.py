@@ -361,6 +361,22 @@ def _check_sequence_structure(root: Path, directories: tuple[Path, ...]) -> list
     return findings
 
 
+def _load_local_dtd(dtd_path: str | Path) -> etree.DTD:
+    """Load a DTD with network access disabled and relative local modules enabled."""
+    schema_file = Path(dtd_path).expanduser().resolve()
+    doctype_url = schema_file.as_uri().replace("&", "&amp;").replace('"', "%22")
+    wrapper = f'<!DOCTYPE ectd SYSTEM "{doctype_url}"><ectd/>'.encode("utf-8")
+    parser = etree.XMLParser(
+        load_dtd=True, resolve_entities=False, no_network=True,
+        recover=False, huge_tree=False,
+    )
+    document = etree.fromstring(wrapper, parser)
+    dtd = document.getroottree().docinfo.externalDTD
+    if dtd is None:
+        raise etree.DTDParseError("The selected local DTD did not load.")
+    return dtd
+
+
 def validate_xml_against_dtd(
     xml_path: str | Path,
     dtd_path: str | Path,
@@ -395,7 +411,7 @@ def validate_xml_against_dtd(
         )]
 
     try:
-        dtd = etree.DTD(str(schema_file))
+        dtd = _load_local_dtd(schema_file)
     except (etree.DTDParseError, OSError) as exc:
         return [Finding(
             rule_id="DTD-001", severity="ERROR",
@@ -787,7 +803,7 @@ def validate_submission(
             if selected_dtd is None:
                 return None
             try:
-                etree.DTD(str(selected_dtd))
+                _load_local_dtd(selected_dtd)
             except (etree.DTDParseError, OSError) as exc:
                 return [Finding(
                     rule_id=rule_id, severity="WARNING",
