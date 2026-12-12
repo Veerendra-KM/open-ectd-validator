@@ -79,7 +79,7 @@ def _text_child(element: etree._Element, name: str) -> str | None:
     child = _first_child(element, name)
     if child is None:
         return None
-    value = "".join(child.itertext()).strip()
+    value = (child.get("value") or "".join(child.itertext())).strip()
     return value or None
 
 
@@ -118,7 +118,7 @@ def _document_records(application: etree._Element | None, unit_id: str) -> tuple
                     file_path = Path(location)
             integrity = _first_child(text_node, "integrityCheck")
             if integrity is not None:
-                checksum = "".join(integrity.itertext()).strip() or None
+                checksum = (integrity.get("value") or "".join(integrity.itertext())).strip() or None
         records.append(V4DocumentReference(
             document_id=identifier.key,
             file_path=file_path,
@@ -208,6 +208,7 @@ def parse_v4_message(
     component_of1 = _first_child(unit, "componentOf1")
     sequence_element = _first_child(component_of1, "sequenceNumber") if component_of1 is not None else None
     sequence_number = _number_value(sequence_element)
+    unit_code, _unit_code_system = _code(_first_child(unit, "code"))
 
     application_nodes = _descendants(unit, "application")
     application = application_nodes[0] if application_nodes else None
@@ -227,6 +228,7 @@ def parse_v4_message(
         application_id=application_id,
         submission_unit=V4SubmissionUnit(
             submission_unit_id=unit_id,
+            submission_unit_type=unit_code,
             sequence_number=sequence_number,
             context_of_use=_context_records(unit),
             document_references=_document_records(application, unit_id),
