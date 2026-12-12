@@ -22,15 +22,18 @@ class V4SchemaPackage:
 class _PackageResolver(etree.Resolver):
     """Resolve schema imports/includes within one trusted local package root."""
 
-    def __init__(self, package_root: Path) -> None:
+    def __init__(self, package_root: Path, entry_file: Path | None = None) -> None:
         super().__init__()
         self.package_root = package_root.resolve()
+        self.entry_file = entry_file.resolve() if entry_file is not None else None
 
     def resolve(self, url, pubid, context):
         parsed = urlsplit(url)
         if parsed.scheme or parsed.netloc:
             raise OSError(f"Network schema dependency is prohibited: {url}")
         raw_path = unquote(parsed.path)
+        if self.entry_file is not None and Path(raw_path).resolve() == self.entry_file:
+            return self.resolve_filename(str(self.entry_file), context)
         if not raw_path or Path(raw_path).is_absolute():
             raise OSError(f"Absolute or empty schema dependency is prohibited: {url}")
         base_url = getattr(context, "url", None)
@@ -52,13 +55,16 @@ class _PackageResolver(etree.Resolver):
         return self.resolve_filename(str(candidate), context)
 
 
-def _local_parser(package_root: Path | None = None) -> etree.XMLParser:
+def _local_parser(
+    package_root: Path | None = None,
+    entry_file: Path | None = None,
+) -> etree.XMLParser:
     parser = etree.XMLParser(
         resolve_entities=False, no_network=True, load_dtd=False,
         recover=False, huge_tree=False,
     )
     if package_root is not None:
-        parser.resolvers.add(_PackageResolver(package_root))
+        parser.resolvers.add(_PackageResolver(package_root, entry_file))
     return parser
 
 
@@ -105,7 +111,7 @@ def load_v4_schema(
     except ValueError as exc:
         raise ValueError("Selected schema is outside the permitted package root.") from exc
     try:
-        document = etree.parse(str(path), _local_parser(root))
+        document = etree.parse(str(path), _local_parser(root, entry_file=path))
         return etree.XMLSchema(document)
     except (OSError, etree.XMLSyntaxError, etree.XMLSchemaParseError) as exc:
         raise ValueError(f"Could not load the local v4.0 schema: {exc}") from exc
