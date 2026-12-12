@@ -37,6 +37,8 @@ class V4PackageWorkbenchDialog(QDialog):
         layout = QVBoxLayout(widget)
         form = QFormLayout()
         self.package_label = QLabel("ICH schema package: not selected")
+        self.schema_package_version = QLineEdit()
+        self.schema_package_version.setPlaceholderText("Enter the official ICH IG package version, e.g. 1.7")
         self.schema_picker = QComboBox()
         self.schema_picker.setMinimumWidth(500)
         self.message_label = QLabel("Message XML: not selected")
@@ -47,6 +49,7 @@ class V4PackageWorkbenchDialog(QDialog):
         self.schema_result = QPlainTextEdit()
         self.schema_result.setReadOnly(True)
         form.addRow("Package", self.package_label)
+        form.addRow("Official package version", self.schema_package_version)
         form.addRow("Package folder", choose_package)
         form.addRow("Entry-point XSD", self.schema_picker)
         form.addRow("Message", self.message_label)
@@ -121,8 +124,10 @@ class V4PackageWorkbenchDialog(QDialog):
         self.schema_result.setPlainText(
             f"Package inspected successfully.\n"
             f"XSD files discovered: {len(package.xsd_files)}\n"
-            "No schema has been assumed as the message entry point. Select the "
-            "appropriate schema from the official package."
+            f"Schema inventory SHA-256: {package.package_sha256}\n"
+            "Record the exact official package version. No schema has been "
+            "assumed as the message entry point; select the schema appropriate "
+            "to the message type."
         )
 
     def _choose_message(self) -> None:
@@ -137,6 +142,10 @@ class V4PackageWorkbenchDialog(QDialog):
         if self.package_root is None or not self.schema_picker.currentData():
             QMessageBox.information(self, "Schema package required", "Select a complete ICH schema package and an entry-point XSD.")
             return
+        package_version = self.schema_package_version.text().strip()
+        if not package_version:
+            QMessageBox.information(self, "Package version required", "Enter the version printed in the official ICH Implementation Guide Package documentation.")
+            return
         message = getattr(self, "message_path", None)
         if message is None:
             QMessageBox.information(self, "Message required", "Select a v4.0 message XML file.")
@@ -146,12 +155,14 @@ class V4PackageWorkbenchDialog(QDialog):
         )
         if diagnostics:
             self.schema_result.setPlainText(
+                f"Declared ICH package version: {package_version}\n"
                 "Schema validation reported diagnostics:\n\n"
                 + "\n".join(diagnostics)
             )
         else:
             self.schema_result.setPlainText(
-                "The selected XML message is valid against the selected local XSD. "
+                f"The selected XML message is valid against the selected local XSD "
+                f"from declared ICH package version {package_version}. "
                 "This result does not establish regional Module 1 or complete submission conformance."
             )
 
