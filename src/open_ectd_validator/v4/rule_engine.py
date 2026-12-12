@@ -292,7 +292,7 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
         for document in documents:
             text_node = _first(document, "text")
             reference = _first(text_node, "reference") if text_node is not None else None
-                if not _attr(reference, "value") and not _attr(document, "updateMode"):
+            if not _attr(reference, "value") and not _attr(document, "updateMode"):
                 fail("Document text.reference@value path is required unless this is a title-only update.", document)
     elif evaluator == "document_path_exists":
         if submission_root is not None:
