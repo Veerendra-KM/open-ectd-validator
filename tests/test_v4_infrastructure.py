@@ -36,6 +36,10 @@ def test_v4_schema_package_requires_both_ich_directories(tmp_path: Path) -> None
     with pytest.raises(ValueError, match="schema"):
         inspect_schema_package(tmp_path)
     (tmp_path / "schema").mkdir()
+    (tmp_path / "schema" / "placeholder.xsd").write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>',
+        encoding="utf-8",
+    )
     package = inspect_schema_package(tmp_path)
     assert package.core_schemas.name == "coreschemas"
     assert package.schemas.name == "schema"
