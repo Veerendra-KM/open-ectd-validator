@@ -1,6 +1,6 @@
 """Hardened local eCTD v4.0 ICH schema-package inspection and validation.
 
-The official ICH package must retain its coreschemas and schema directories.
+The official ICH package must retain its coreschemas and message-schema directory (published archives may name it schema/ or multicacheschemas/).
 """
 from __future__ import annotations
 
@@ -96,11 +96,16 @@ def inspect_schema_package(package_root: str | Path) -> V4SchemaPackage:
         raise ValueError("The schema package root must not be a symbolic link.")
     root = supplied_root.resolve()
     core = root / "coreschemas"
-    schema = root / "schema"
-    missing = [
-        name for name, path in (("coreschemas", core), ("schema", schema))
-        if not path.is_dir() or path.is_symlink()
-    ]
+    schema_candidates = (root / "schema", root / "multicacheschemas")
+    schema = next(
+        (candidate for candidate in schema_candidates if candidate.is_dir() and not candidate.is_symlink()),
+        None,
+    )
+    missing = []
+    if not core.is_dir() or core.is_symlink():
+        missing.append("coreschemas")
+    if schema is None:
+        missing.append("schema or multicacheschemas")
     if missing:
         raise ValueError(
             "The v4.0 schema package is incomplete; missing or unsafe directory: "
@@ -112,7 +117,7 @@ def inspect_schema_package(package_root: str | Path) -> V4SchemaPackage:
         if path.is_file() and not path.is_symlink()
     ))
     if not xsd_files:
-        raise ValueError("No local XSD files were found in coreschemas/ or schema/.")
+        raise ValueError("No local XSD files were found in coreschemas/ or the message-schema directory.")
     for path in xsd_files:
         try:
             path.resolve().relative_to(root)
