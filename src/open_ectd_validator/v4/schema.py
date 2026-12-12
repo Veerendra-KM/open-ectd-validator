@@ -1,7 +1,12 @@
-"""Local-only eCTD v4.0 schema package loading and validation."""
+"""Hardened local eCTD v4.0 ICH schema-package inspection and validation.
+
+The official ICH package must retain its coreschemas and schema directories.
+"""
+from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from lxml import etree
 
@@ -11,46 +16,98 @@ class V4SchemaPackage:
     root: Path
     core_schemas: Path
     schemas: Path
+    xsd_files: tuple[Path, ...]
+
+
+class _PackageResolver(etree.Resolver):
+    """Resolve schema imports/includes within one trusted local package root."""
+
+    def __init__(self, package_root: Path) -> None:
+        super().__init__()
+        self.package_root = package_root.resolve()
+
+    def resolve(self, url, pubid, context):
+        parsed = urlsplit(url)
+        if parsed.scheme or parsed.netloc:
+            raise OSError(f"Network schema dependency is prohibited: {url}")
+        raw_path = unquote(parsed.path)
+        if not raw_path or Path(raw_path).is_absolute():
+            raise OSError(f"Absolute or empty schema dependency is prohibited: {url}")
+        base_url = getattr(context, "url", None)
+        base_dir = Path(base_url).parent if base_url else self.package_root
+        candidate = (base_dir / raw_path).resolve()
+        try:
+            candidate.relative_to(self.package_root)
+        except ValueError as exc:
+            raise OSError(f"Schema dependency escapes package root: {url}") from exc
+        if not candidate.is_file():
+            raise OSError(f"Local schema dependency is missing: {url}")
+        if candidate.is_symlink():
+            raise OSError(f"Symlinked schema dependency is prohibited: {url}")
+        return self.resolve_filename(str(candidate), context)
+
+
+def _local_parser(package_root: Path | None = None) -> etree.XMLParser:
+    parser = etree.XMLParser(
+        resolve_entities=False, no_network=True, load_dtd=False,
+        recover=False, huge_tree=False,
+    )
+    if package_root is not None:
+        parser.resolvers.add(_PackageResolver(package_root))
+    return parser
 
 
 def inspect_schema_package(package_root: str | Path) -> V4SchemaPackage:
-    """Require both official ICH package directories without renaming them."""
+    """Inspect an extracted ICH package and preserve its required directory layout."""
     root = Path(package_root).resolve()
     core = root / "coreschemas"
     schema = root / "schema"
-    missing = [name for name, path in (("coreschemas", core), ("schema", schema)) if not path.is_dir()]
+    missing = [
+        name for name, path in (("coreschemas", core), ("schema", schema))
+        if not path.is_dir() or path.is_symlink()
+    ]
     if missing:
         raise ValueError(
-            "The v4.0 schema package is incomplete; missing directory: "
+            "The v4.0 schema package is incomplete; missing or unsafe directory: "
             + ", ".join(missing)
         )
-    return V4SchemaPackage(root=root, core_schemas=core, schemas=schema)
+    xsd_files = tuple(sorted(
+        path for folder in (core, schema)
+        for path in folder.rglob("*.xsd")
+        if path.is_file() and not path.is_symlink()
+    ))
+    if not xsd_files:
+        raise ValueError("No local XSD files were found in coreschemas/ or schema/.")
+    for path in xsd_files:
+        try:
+            path.resolve().relative_to(root)
+        except ValueError as exc:
+            raise ValueError(f"Schema file escapes package root: {path}") from exc
+    return V4SchemaPackage(root, core, schema, xsd_files)
 
 
-def _local_parser() -> etree.XMLParser:
-    return etree.XMLParser(
-        resolve_entities=False,
-        no_network=True,
-        load_dtd=False,
-        recover=False,
-        huge_tree=False,
-    )
-
-
-def load_v4_schema(schema_file: str | Path) -> etree.XMLSchema:
-    """Load an explicitly selected local v4.0 XSD and its local dependencies."""
+def load_v4_schema(
+    schema_file: str | Path,
+    package_root: str | Path | None = None,
+) -> etree.XMLSchema:
+    """Load one explicitly selected XSD and its local dependencies."""
     path = Path(schema_file).resolve()
     if not path.is_file() or path.suffix.lower() != ".xsd":
         raise ValueError("Select an existing local .xsd schema file.")
+    root = Path(package_root).resolve() if package_root is not None else path.parent
     try:
-        document = etree.parse(str(path), _local_parser())
+        path.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("Selected schema is outside the permitted package root.") from exc
+    try:
+        document = etree.parse(str(path), _local_parser(root))
         return etree.XMLSchema(document)
     except (OSError, etree.XMLSyntaxError, etree.XMLSchemaParseError) as exc:
         raise ValueError(f"Could not load the local v4.0 schema: {exc}") from exc
 
 
 def validate_v4_message(xml_file: str | Path, schema: etree.XMLSchema) -> list[str]:
-    """Return schema diagnostics for one v4.0 message; never reads v3.2.2 indexes."""
+    """Validate one v4.0 XML message; no v3.2.2 index assumptions are applied."""
     path = Path(xml_file).resolve()
     try:
         document = etree.parse(str(path), _local_parser())
@@ -59,3 +116,16 @@ def validate_v4_message(xml_file: str | Path, schema: etree.XMLSchema) -> list[s
     if schema.validate(document):
         return []
     return [entry.message for entry in schema.error_log]
+
+
+def validate_v4_message_with_package(
+    xml_file: str | Path,
+    schema_file: str | Path,
+    package_root: str | Path,
+) -> list[str]:
+    """Load the selected package schema securely, then validate a message."""
+    try:
+        schema = load_v4_schema(schema_file, package_root=package_root)
+    except ValueError as exc:
+        return [str(exc)]
+    return validate_v4_message(xml_file, schema)
