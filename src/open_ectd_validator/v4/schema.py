@@ -34,7 +34,12 @@ class _PackageResolver(etree.Resolver):
         if not raw_path or Path(raw_path).is_absolute():
             raise OSError(f"Absolute or empty schema dependency is prohibited: {url}")
         base_url = getattr(context, "url", None)
-        base_dir = Path(base_url).parent if base_url else self.package_root
+        if base_url and base_url.startswith("file://"):
+            base_dir = Path(unquote(urlsplit(base_url).path)).parent
+        elif base_url:
+            base_dir = Path(base_url).parent
+        else:
+            base_dir = self.package_root
         candidate = (base_dir / raw_path).resolve()
         try:
             candidate.relative_to(self.package_root)
