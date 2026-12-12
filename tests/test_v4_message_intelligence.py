@@ -419,3 +419,31 @@ def test_v4_regression_runner_rejects_implementation_guide_release_mismatch(tmp_
             manifest, tmp_path / "message.xsd", tmp_path,
             selected_implementation_guide_version="1.6",
         )
+
+
+def test_v4_forward_compatibility_leaf_reference_is_reported_not_misparsed_as_unknown():
+    legacy_id = (
+        "2.16.840.1.113883.3.989.2.2.1.13.1#0000.ich#LEAF123"
+    )
+    first = _message(
+        [_context("cou-v4", "doc-v4", related=(legacy_id,))],
+        [V4DocumentReference("doc-v4")], "m-v4", 1,
+    )
+
+    result = analyze_v4_lifecycle([first])
+
+    assert result.final_context_status["cou-v4"] == "active"
+    assert "ICH4-LC-010" in {finding.rule_id for finding in result.findings}
+    assert "ICH4-LC-005" not in {finding.rule_id for finding in result.findings}
+
+
+def test_v4_relationship_checker_does_not_require_legacy_leaf_document_entity():
+    legacy_document_id = (
+        "2.16.840.1.113883.3.989.2.2.1.13.1#0000.ich#LEAF123"
+    )
+    context = _context("cou-v4", legacy_document_id)
+    message = _message([context])
+
+    result = analyze_v4_relationships([message])
+
+    assert "ICH4-COU-007" not in {finding.rule_id for finding in result.findings}
