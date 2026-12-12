@@ -66,3 +66,15 @@ def test_v4_profile_does_not_run_v3_dtd(tmp_path):
     findings = validate_submission(tmp_path, v3_dtd_path=dtd, profile_path=profile)
     assert not [item for item in findings if item.rule_id.startswith("V3-DTD-")]
     assert not [item for item in findings if item.rule_id == "DTD-002"]
+
+
+def test_local_dtd_loader_rejects_network_external_module(tmp_path):
+    _index(tmp_path / "0000", "")
+    dtd = tmp_path / "remote.dtd"
+    dtd.write_text(
+        '<!ENTITY % remote SYSTEM "https://example.invalid/remote.mod">\\n'
+        '%remote;\\n',
+        encoding="utf-8",
+    )
+    findings = validate_v3_index_dtd(tmp_path, dtd)
+    assert any(item.rule_id == "DTD-001" for item in findings)
