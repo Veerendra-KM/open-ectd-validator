@@ -19,6 +19,10 @@ from .lifecycle import (
     analyze_v4_lifecycle,
     analyze_v4_relationships,
 )
+from .package_validation import (
+    V4PackageFinding,
+    validate_v4_submission_package,
+)
 from .message_parser import (
     parse_v4_message,
     validate_and_parse_v4_message,
@@ -64,6 +68,7 @@ __all__ = [
     "V4LifecycleEvent",
     "V4LifecycleResult",
     "V4Message",
+    "V4PackageFinding",
     "V4RelationshipResult",
     "V4RegressionCaseResult",
     "V4RuleDefinition",
@@ -91,4 +96,5 @@ __all__ = [
     "validate_v4_ich_rules",
     "validate_v4_message_vocabularies",
     "validate_v4_message_with_package",
+    "validate_v4_submission_package",
 ]
