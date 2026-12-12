@@ -3,9 +3,9 @@
 # Support Documentation v1.6, section 6 (Controlled Vocabularies).
 # The current ICH IG/CV package baseline is tracked in
 # profiles/ectd_v4_0_package_manifest.yaml.
-# Only the ICH Context of Use code list is pre-mapped here. Regional, HL7,
-# sender-defined and other ICH fields must be added from the matching
-# implementation guide and official code-list package before validation.
+# The current ICH Context of Use and Keyword Definition Type fields are
+# mapped to their exact v1.0.3 Genericode releases. Other keyword families
+# require OID-selected mappings and are handled by ich_cv_package.py.
 mapping_release: "1.0"
 implementation_guide: "ICH eCTD v4.0"
 implementation_guide_version: "1.7"
@@ -15,8 +15,16 @@ mappings:
   - mapping_id: "ICH4-COU-CODE"
     field_name: "Context of Use code"
     xpath: "//*[local-name()='contextOfUse']/*[local-name()='code']"
-    vocabulary_id: "ICH-COU"
-    version: "7.0"
-    code_system: "2.16.840.1.113883.3.989.2.2.1.1.1"
+    vocabulary_id: "ich-context-of-use"
+    version: "6"
+    code_system: "2.16.840.1.113883.3.989.2.2.1.1.6"
+    code_attribute: "code"
+    code_system_attribute: "codeSystem"
+  - mapping_id: "ICH4-KWD-TYPE"
+    field_name: "Keyword Definition Type code"
+    xpath: "//*[local-name()='keywordDefinition']/*[local-name()='code']"
+    vocabulary_id: "ich-keyword-definition-type"
+    version: "4"
+    code_system: "2.16.840.1.113883.3.989.2.2.1.5.4"
     code_attribute: "code"
     code_system_attribute: "codeSystem"
