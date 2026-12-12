@@ -16,6 +16,8 @@ severity_policy:
   failure: error
   rationale: Appendix 2 states that submission units failing one or more message validation criteria are returned for correction and resubmission.
 rules:
+  - {rule_id: eCTD4-001, category: Schema, title: Message is well-formed XML 1.0, evaluator: xml_well_formed, source_page: 107, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-002, category: Schema, title: Message validates against selected ICH RPS schema, evaluator: selected_ich_schema, source_page: 107, applicability: selected official local ICH schema package, status: requires_schema_package}
   - {rule_id: eCTD4-005, category: Business Rule, title: One submissionUnit per message, evaluator: submission_unit_count, source_page: 107, applicability: all messages, status: implemented}
   - {rule_id: eCTD4-003, category: Schema, title: Submission Unit identifier required, evaluator: submission_unit_id_required, source_page: 107, applicability: all messages, status: implemented}
   - {rule_id: eCTD4-004, category: Business Rule, title: Submission Unit root is UUID, evaluator: submission_unit_id_uuid, source_page: 107, applicability: all messages, status: implemented}
