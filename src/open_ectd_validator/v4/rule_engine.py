@@ -286,14 +286,14 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
             if text_node is None: 
                 fail("Document text element with integrityCheck is required.", document); continue
             integrity = _first(text_node, "integrityCheck")
-            if integrity is None or not (_attr(integrity, "value") or "".join(integrity.itertext()).strip()):
-                fail("Document text.integrityCheck checksum is required.", document)
+            if (integrity is None or not (_attr(integrity, "value") or "".join(integrity.itertext()).strip())) and not _attr(document, "updateMode"):
+                fail("Document text.integrityCheck checksum is required unless this is a title-only update.", document)
     elif evaluator == "document_path_required":
         for document in documents:
             text_node = _first(document, "text")
             reference = _first(text_node, "reference") if text_node is not None else None
-            if not _attr(reference, "value"):
-                fail("Document text.reference@value path is required.", document)
+                if not _attr(reference, "value") and not _attr(document, "updateMode"):
+                fail("Document text.reference@value path is required unless this is a title-only update.", document)
     elif evaluator == "document_path_exists":
         if submission_root is not None:
             base = submission_root.resolve()
@@ -302,11 +302,14 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
                 reference = _first(text_node, "reference") if text_node is not None else None
                 raw = _attr(reference, "value")
                 if not raw: continue
-                candidate = (base / raw).resolve()
+                unresolved = base / raw
+                if unresolved.is_symlink():
+                    fail("Referenced document path must not be a symbolic link.", reference); continue
+                candidate = unresolved.resolve()
                 try: candidate.relative_to(base)
                 except ValueError:
                     fail("Document path escapes the selected submission root.", reference); continue
-                if not candidate.is_file() or candidate.is_symlink():
+                if not candidate.is_file():
                     fail(f"Referenced document file does not exist as a regular local file: {raw}.", reference)
     elif evaluator == "document_reference_resolves":
         known = {_root_of_id(document) for document in documents}
@@ -314,8 +317,8 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
             derived = _first(context, "derivedFrom")
             reference = _first(derived, "documentReference") if derived is not None else None
             value = _root_of_id(reference)
-            if value and value not in known:
-                fail(f"Context of Use Document Reference does not resolve in this message: {value}.", reference)
+            if value and value not in known and not value.startswith("2.16.840.1.113883.3.989.2.2.1.13.1#"):
+                fail(f"Context of Use Document Reference does not resolve in this message or recognised forward-compatibility namespace: {value}.", reference)
     else:
         raise ValueError(f"Unknown v4 rule evaluator: {evaluator}")
     return failures
@@ -360,6 +363,8 @@ def validate_v4_ich_rules(
     target_implementation_guide_version: str,
     submission_root: str | Path | None = None,
     catalog_path: str | Path | None = None,
+    schema_file: str | Path | None = None,
+    schema_package_root: str | Path | None = None,
 ) -> V4RuleEngineResult:
     """Execute implemented ICH common checks from the selected rule catalogue.
 
@@ -385,9 +390,26 @@ def validate_v4_ich_rules(
             False, (finding,), ("eCTD4-001",), (),
         )
 
+    schema_validated = False
+    schema_findings: list[V4RuleFinding] = []
+    if (schema_file is None) != (schema_package_root is None):
+        raise ValueError("Provide both schema_file and schema_package_root, or neither.")
+    if schema_file is not None and schema_package_root is not None:
+        from .schema import load_v4_schema, validate_v4_message
+        schema = load_v4_schema(schema_file, package_root=schema_package_root)
+        schema_errors = validate_v4_message(path, schema)
+        schema_validated = True
+        for detail in schema_errors:
+            schema_findings.append(V4RuleFinding(
+                "eCTD4-002", "error", "Schema",
+                f"Message is not valid against the selected ICH RPS schema: {detail}",
+                str(path), str(payload.get("source_guide_version", "unknown")),
+                "selected local ICH schema package",
+            ))
+
     units, submission, application = _message_components(root)
     unit = units[0] if len(units) == 1 else (units[0] if units else None)
-    findings: list[V4RuleFinding] = []
+    findings: list[V4RuleFinding] = list(schema_findings)
     executed: list[str] = []
     skipped: list[str] = []
     root_path = Path(submission_root).resolve() if submission_root is not None else None
@@ -416,7 +438,7 @@ def validate_v4_ich_rules(
         source_guide_version=str(payload.get("source_guide_version", "unknown")),
         target_implementation_guide_version=target_implementation_guide_version,
         release_verification=str(payload.get("release_verification", "unverified")),
-        schema_validated_separately=False,
+        schema_validated_separately=schema_validated,
         findings=tuple(findings),
         executed_rule_ids=tuple(executed),
         skipped_rule_ids=tuple(skipped),
