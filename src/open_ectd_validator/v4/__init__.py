@@ -10,6 +10,12 @@ from .coverage import (
     render_v4_rule_coverage_markdown,
     write_v4_rule_coverage_reports,
 )
+from .ich_cv_package import (
+    ICHCVFinding,
+    ICHCVPackage,
+    load_ich_cv_package,
+    validate_ich_cv_message,
+)
 from .controlled_vocabulary import (
     V4VocabularyRegistry,
     Vocabulary,
@@ -69,6 +75,10 @@ from .vocabulary_mapping import (
 )
 
 __all__ = [
+    "ICHCVFinding",
+    "ICHCVPackage",
+    "load_ich_cv_package",
+    "validate_ich_cv_message",
     "V4ContextOfUse",
     "V4DocumentReference",
     "V4Finding",
