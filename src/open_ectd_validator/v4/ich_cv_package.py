@@ -283,47 +283,54 @@ def validate_ich_cv_message(root: etree._Element, package: ICHCVPackage) -> tupl
         name = etree.QName(node).localname
         if name == "code" and node.get("code") and node.get("codeSystem"):
             oid = node.get("codeSystem", "").strip()
-            vocabulary = by_oid.get(oid)
-            if vocabulary is None:
-                continue
-            code = node.get("code", "").strip()
             ancestors = [etree.QName(item).localname for item in node.iterancestors() if isinstance(item.tag, str)]
             parent = ancestors[0] if ancestors else ""
+            code = node.get("code", "").strip()
+            path = "/" + "/".join(reversed(ancestors)) + "/" + name
+
             if parent == "contextOfUse":
-                rule_id = "eCTD4-075"
                 expected_vocabulary = expected.get("ich-context-of-use")
+                rule_id = "eCTD4-075"
                 study_order = expected.get("ich-study-group-order")
                 if study_order is not None and oid == study_order.code_system_oid:
                     expected_vocabulary = study_order
                     rule_id = "eCTD4-073"
+                if expected_vocabulary is None or oid != expected_vocabulary.code_system_oid:
+                    expected_oid = expected_vocabulary.code_system_oid if expected_vocabulary else "unavailable"
+                    findings.append(ICHCVFinding(
+                        "eCTD4-081",
+                        f"Context of Use codeSystem OID must be {expected_oid}.",
+                        path, code, oid,
+                        expected_vocabulary.vocabulary_id if expected_vocabulary else None,
+                        expected_vocabulary.version if expected_vocabulary else None,
+                    ))
+                    continue
             elif parent == "keywordDefinition":
                 rule_id = "eCTD4-053"
                 expected_vocabulary = expected.get("ich-keyword-definition-type")
-            elif "keywordDefinition" in ancestors:
-                rule_id = "eCTD4-055"
-                expected_vocabulary = vocabulary
-            elif parent == "keyword":
-                rule_id = "eCTD4-032"
-                expected_vocabulary = vocabulary
-            else:
-                rule_id = "eCTD4-079"
-                expected_vocabulary = vocabulary
-            path = "/" + "/".join(reversed(ancestors)) + "/" + name
-            if expected_vocabulary is not None and expected_vocabulary.code_system_oid and oid != expected_vocabulary.code_system_oid:
-                if rule_id == "eCTD4-075":
-                    findings.append(ICHCVFinding(
-                        "eCTD4-081",
-                        f"Context of Use codeSystem OID must be {expected_vocabulary.code_system_oid}.",
-                        path, code, oid, expected_vocabulary.vocabulary_id, expected_vocabulary.version,
-                    ))
-                elif rule_id == "eCTD4-053":
+                if expected_vocabulary is None or oid != expected_vocabulary.code_system_oid:
+                    expected_oid = expected_vocabulary.code_system_oid if expected_vocabulary else "unavailable"
                     findings.append(ICHCVFinding(
                         "eCTD4-083",
-                        f"Keyword Definition codeSystem OID must be {expected_vocabulary.code_system_oid}.",
-                        path, code, oid, expected_vocabulary.vocabulary_id, expected_vocabulary.version,
+                        f"Keyword Definition codeSystem OID must be {expected_oid}.",
+                        path, code, oid,
+                        expected_vocabulary.vocabulary_id if expected_vocabulary else None,
+                        expected_vocabulary.version if expected_vocabulary else None,
                     ))
-                continue
-            if expected_vocabulary is not None and code not in expected_vocabulary.codes:
+                    continue
+            else:
+                expected_vocabulary = by_oid.get(oid)
+                if expected_vocabulary is None:
+                    # Unknown OIDs may belong to regional or sender-defined vocabularies.
+                    continue
+                if "keywordDefinition" in ancestors:
+                    rule_id = "eCTD4-055"
+                elif parent == "keyword":
+                    rule_id = "eCTD4-032"
+                else:
+                    rule_id = "eCTD4-079"
+
+            if code not in expected_vocabulary.codes:
                 findings.append(ICHCVFinding(
                     rule_id=rule_id,
                     message=f"Code is not present in ICH vocabulary {expected_vocabulary.vocabulary_id} version {expected_vocabulary.version}.",
@@ -333,7 +340,7 @@ def validate_ich_cv_message(root: etree._Element, package: ICHCVPackage) -> tupl
                     vocabulary_id=expected_vocabulary.vocabulary_id,
                     vocabulary_version=expected_vocabulary.version,
                 ))
-            elif expected_vocabulary is not None:
+            else:
                 code_status = expected_vocabulary.statuses.get(code, "").strip().lower()
                 if code_status and code_status != "active":
                     findings.append(ICHCVFinding(
