@@ -634,3 +634,14 @@ def test_v4_regression_runner_executes_multi_sequence_history_fixtures(tmp_path:
     assert result.passed_count == 3
     assert result.failed_count == 0
     assert len(result.history_cases) == 2
+
+
+def test_v4_history_rules_report_unresolved_document_reference_as_rule_076():
+    from open_ectd_validator.v4.lifecycle import validate_v4_history_rules
+
+    message = _message(
+        [_context("cou-1", "missing-document")],
+        [], "m1", 1,
+    )
+    findings = validate_v4_history_rules([message])
+    assert "eCTD4-076" in {finding.rule_id for finding in findings}
