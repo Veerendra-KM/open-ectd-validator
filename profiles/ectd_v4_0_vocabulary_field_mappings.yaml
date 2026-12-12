@@ -10,7 +10,7 @@ mapping_release: "1.0"
 implementation_guide: "ICH eCTD v4.0"
 implementation_guide_version: "1.7"
 controlled_vocabulary_package_version: "1.0.3"
-code_list_version: "7.0"
+workbook_version: "7.0"
 mappings:
   - mapping_id: "ICH4-COU-CODE"
     field_name: "Context of Use code"
