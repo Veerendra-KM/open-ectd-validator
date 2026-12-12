@@ -54,7 +54,14 @@ def _context_signature(context: V4ContextOfUse) -> tuple[str | None, str | None,
 
 
 def _status(context: V4ContextOfUse) -> str:
-    return (context.status_code or "active").strip().lower()
+    return (context.status_code or "").strip().lower()
+
+
+_LEGACY_LEAF_OID = "2.16.840.1.113883.3.989.2.2.1.13.1"
+
+
+def _is_legacy_leaf_reference(identifier: str | None) -> bool:
+    return bool(identifier and identifier.startswith(_LEGACY_LEAF_OID + "#"))
 
 
 def analyze_v4_relationships(messages: Iterable[V4Message]) -> V4RelationshipResult:
@@ -114,9 +121,13 @@ def analyze_v4_relationships(messages: Iterable[V4Message]) -> V4RelationshipRes
                     document_id=document_id,
                 ))
             if status not in {"active", "suspended"}:
+                severity = "error" if not status else "warning"
+                message_text = (
+                    "Context of Use is missing its statusCode."
+                    if not status else f"Unrecognized Context of Use status code: {status}"
+                )
                 findings.append(V4Finding(
-                    "ICH4-COU-005", "warning",
-                    f"Unrecognized Context of Use status code: {status}",
+                    "ICH4-COU-005", severity, message_text,
                     context_of_use_id=context_id,
                 ))
             if status == "active" and (not context.code or not context.code_system):
@@ -131,7 +142,7 @@ def analyze_v4_relationships(messages: Iterable[V4Message]) -> V4RelationshipRes
                 usage.setdefault(document_id, []).append(
                     f"{message.message_id}:{context_id or 'unidentified'}"
                 )
-                if document_id not in known_documents:
+                if document_id not in known_documents and not _is_legacy_leaf_reference(document_id):
                     findings.append(V4Finding(
                         "ICH4-COU-007", "error",
                         "Context of Use references a Document identifier not present "
@@ -211,6 +222,19 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
                 reuse.setdefault(doc_id, []).append(f"{message.message_id}:{context_id}")
 
             if status == "suspended":
+                if _is_legacy_leaf_reference(context_id) and context_id not in history:
+                    findings.append(V4Finding(
+                        "ICH4-LC-010", "warning",
+                        "Suspension targets a v3.2.2 forward-compatibility Leaf Reference. "
+                        "The external v3.2.2 history is not loaded, so prior state cannot "
+                        "be independently confirmed.",
+                        context_of_use_id=context_id,
+                    ))
+                    events.append(V4LifecycleEvent(
+                        message.message_id, unit.sequence_number, context_id,
+                        "suspended_external_legacy_reference", (), None,
+                    ))
+                    continue
                 prior = history.get(context_id)
                 prior_status = beginning_statuses.get(context_id)
                 if prior is None:
@@ -268,6 +292,15 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
                     invalid_link = True
                 for related_id in related_ids:
                     target = history.get(related_id)
+                    if target is None and _is_legacy_leaf_reference(related_id):
+                        findings.append(V4Finding(
+                            "ICH4-LC-010", "warning",
+                            "Replacement references a v3.2.2 forward-compatibility Leaf "
+                            "Reference. The external context group cannot be verified "
+                            "without the originating v3.2.2 dossier history.",
+                            context_of_use_id=context_id,
+                        ))
+                        continue
                     if target is None:
                         findings.append(V4Finding(
                             "ICH4-LC-005", "error",
@@ -299,10 +332,14 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
                     ))
                     invalid_link = True
 
-                if invalid_link or not targets:
+                if invalid_link:
+                    continue
+                if not targets and not all(_is_legacy_leaf_reference(value) for value in related_ids):
                     continue
                 pending_replacements.append((context, related_ids))
-                targets_to_obsolete.update(related_ids)
+                targets_to_obsolete.update(
+                    value for value in related_ids if value in history
+                )
             else:
                 history[context_id] = context
                 statuses[context_id] = "active"
