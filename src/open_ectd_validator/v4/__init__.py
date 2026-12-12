@@ -5,6 +5,11 @@ Authority-specific regulatory rules remain separate from the harmonized
 ICH message schema and controlled-vocabulary packages.
 """
 
+from .coverage import (
+    build_v4_rule_coverage_report,
+    render_v4_rule_coverage_markdown,
+    write_v4_rule_coverage_reports,
+)
 from .controlled_vocabulary import (
     V4VocabularyRegistry,
     Vocabulary,
@@ -68,6 +73,9 @@ __all__ = [
     "V4LifecycleEvent",
     "V4LifecycleResult",
     "V4Message",
+    "build_v4_rule_coverage_report",
+    "render_v4_rule_coverage_markdown",
+    "write_v4_rule_coverage_reports",
     "V4PackageFinding",
     "V4RelationshipResult",
     "V4RegressionCaseResult",
