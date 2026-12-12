@@ -798,13 +798,13 @@ To run it, select the **ICH STF DTD v2.2** separately in the desktop application
 The repository now includes a declarative catalogue of all **85 unique validation rule identifiers** in Appendix 2 of the ICH Implementation Guide v1.7. The catalogue records each rule's category, title, printed guide page, evaluator, applicability and implementation status. See [the full rule-by-rule coverage matrix](docs/ICH_V4_0_V1_7_APPENDIX_2_COVERAGE.md).
 
 Current catalogue distribution:
-- 45 implemented checks.
-- 6 partial checks, where executable syntax/pre-check logic does not establish the complete normative condition.
+- 44 implemented checks.
+- 9 partial checks, where executable pre-check logic does not establish the complete normative condition or full package context.
 - 11 checks requiring regional vocabulary or implementation configuration.
 - 8 checks requiring application or cross-sequence history.
-- 11 package checks that execute when the complete submission package root is supplied.
+- 10 package checks that execute when the complete submission package root is supplied.
 - 1 check requiring a selected local ICH schema package.
-- 3 not yet implemented checks.
+- 2 not yet implemented checks.
 
 The desktop v4.0 message workspace reports executed, skipped and partial rule IDs. The write_v4_rule_coverage_reports API exports JSON, Markdown and CSV coverage reports. Rule failures are reported as errors because Appendix 2 states that a submission unit failing one or more message validation criteria is returned for correction and resubmission.
 
