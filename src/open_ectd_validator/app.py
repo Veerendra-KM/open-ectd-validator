@@ -65,6 +65,7 @@ class MainWindow(QMainWindow):
         self.selected_xsd: Path | None = None
         self.selected_eu_dtd: Path | None = None
         self.selected_v3_dtd: Path | None = None
+        self.selected_stf_dtd: Path | None = None
         self.selected_xml_target: Path | None = None
         self.last_report: dict | None = None
         self.profile_selector = QComboBox()
@@ -85,6 +86,7 @@ class MainWindow(QMainWindow):
         self.schema_label = QLabel("XSD: not selected")
         self.eu_dtd_label = QLabel("EU regional DTD: not selected")
         self.v3_dtd_label = QLabel("ICH eCTD v3.2.2 DTD: not selected")
+        self.stf_dtd_label = QLabel("ICH STF DTD v2.2: not selected")
         self.eu_m1_precheck = QCheckBox("Run EU eCTD v3.2.2 / M1 v3.1.1 pre-check")
         self.eu_m1_precheck.setToolTip("Checks eu-regional.xml in each detected sequence and validates it against a selected local EU regional DTD when provided. This is not full EU Validation Criteria v8.2 validation.")
         self.target_label = QLabel("XML target: not selected")
@@ -106,6 +108,8 @@ class MainWindow(QMainWindow):
         eu_dtd_button.clicked.connect(self.choose_eu_dtd)
         v3_dtd_button = QPushButton("Choose local ICH eCTD v3.2.2 DTD")
         v3_dtd_button.clicked.connect(self.choose_v3_dtd)
+        stf_dtd_button = QPushButton("Choose local ICH STF DTD v2.2")
+        stf_dtd_button.clicked.connect(self.choose_stf_dtd)
 
         validate_button = QPushButton("Run available checks")
         validate_button.clicked.connect(self.run_validation)
@@ -162,6 +166,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(eu_dtd_button)
         layout.addWidget(self.v3_dtd_label)
         layout.addWidget(v3_dtd_button)
+        layout.addWidget(self.stf_dtd_label)
+        layout.addWidget(stf_dtd_button)
         layout.addWidget(self.eu_m1_precheck)
         layout.addWidget(validate_button)
         layout.addWidget(export_html_button)
@@ -241,6 +247,17 @@ class MainWindow(QMainWindow):
             self.selected_v3_dtd = Path(dtd_file)
             self.v3_dtd_label.setText(f"ICH eCTD v3.2.2 DTD: {self.selected_v3_dtd}")
 
+    def choose_stf_dtd(self) -> None:
+        dtd_file, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select ICH Study Tagging File DTD v2.2",
+            "",
+            "DTD files (*.dtd);;All files (*)",
+        )
+        if dtd_file:
+            self.selected_stf_dtd = Path(dtd_file)
+            self.stf_dtd_label.setText(f"ICH STF DTD v2.2: {self.selected_stf_dtd}")
+
     def run_validation(self) -> None:
         if self.selected_folder is None:
             QMessageBox.information(self, "Select a folder", "Choose a submission folder first.")
@@ -261,6 +278,7 @@ class MainWindow(QMainWindow):
                 ),
                 eu_dtd_path=self.selected_eu_dtd,
                 v3_dtd_path=self.selected_v3_dtd,
+                stf_dtd_path=self.selected_stf_dtd,
                 profile_path=selected_profile,
                 execution_log=execution_log,
             )
