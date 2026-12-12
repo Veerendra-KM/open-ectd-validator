@@ -1,0 +1,305 @@
+"""ICH eCTD v4.0 Context of Use relationship and lifecycle intelligence.
+
+Lifecycle is applied to Context of Use identities. Document entities have no
+New/Replace/Append/Delete lifecycle state in this model.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Iterable, Mapping
+
+from .models import V4ContextOfUse, V4Message
+
+
+@dataclass(frozen=True, slots=True)
+class V4Finding:
+    rule_id: str
+    severity: str
+    message: str
+    context_of_use_id: str | None = None
+    document_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class V4RelationshipResult:
+    findings: tuple[V4Finding, ...]
+    document_usage: Mapping[str, tuple[str, ...]]
+    known_document_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class V4LifecycleEvent:
+    message_id: str
+    sequence_number: int | None
+    context_of_use_id: str
+    event: str
+    related_context_ids: tuple[str, ...] = ()
+    document_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class V4LifecycleResult:
+    events: tuple[V4LifecycleEvent, ...]
+    findings: tuple[V4Finding, ...]
+    final_context_status: Mapping[str, str]
+    document_reuse: Mapping[str, tuple[str, ...]]
+
+
+def _context_signature(context: V4ContextOfUse) -> tuple[str | None, str | None, tuple[tuple[str, str], ...]]:
+    return (
+        context.code,
+        context.code_system,
+        tuple(sorted((str(key), str(value)) for key, value in context.keywords.items())),
+    )
+
+
+def _status(context: V4ContextOfUse) -> str:
+    return (context.status_code or "active").strip().lower()
+
+
+def analyze_v4_relationships(messages: Iterable[V4Message]) -> V4RelationshipResult:
+    """Resolve CoU-to-document links across an ordered set of submission units."""
+    findings: list[V4Finding] = []
+    known_documents: dict[str, object] = {}
+    usage: dict[str, list[str]] = {}
+
+    for message in messages:
+        unit = message.submission_unit
+        unit_context_ids: set[str] = set()
+        for document in unit.document_references:
+            if not document.document_id:
+                findings.append(V4Finding(
+                    "ICH4-DOC-001", "error", "Document element has no usable identifier."
+                ))
+                continue
+            if document.document_id in unit_context_ids:
+                findings.append(V4Finding(
+                    "ICH4-DOC-002", "error",
+                    f"Duplicate Document identifier in submission unit: {document.document_id}",
+                    document_id=document.document_id,
+                ))
+            known_documents[document.document_id] = document
+            unit_context_ids.add(document.document_id)
+
+        context_ids: set[str] = set()
+        referenced_in_unit: set[str] = set()
+        for context in unit.context_of_use:
+            context_id = context.context_of_use_id or None
+            if not context_id:
+                findings.append(V4Finding(
+                    "ICH4-COU-001", "error", "Context of Use has no usable identifier."
+                ))
+            elif context_id in context_ids:
+                findings.append(V4Finding(
+                    "ICH4-COU-002", "error",
+                    f"Duplicate Context of Use identifier in submission unit: {context_id}",
+                    context_of_use_id=context_id,
+                ))
+            else:
+                context_ids.add(context_id)
+
+            status = _status(context)
+            document_id = context.document_reference_id
+            if status == "active" and not document_id:
+                findings.append(V4Finding(
+                    "ICH4-COU-003", "error",
+                    "An active Context of Use must reference a Document.",
+                    context_of_use_id=context_id,
+                ))
+            if status == "suspended" and document_id:
+                findings.append(V4Finding(
+                    "ICH4-COU-004", "error",
+                    "A suspended Context of Use should not include a Document Reference.",
+                    context_of_use_id=context_id,
+                    document_id=document_id,
+                ))
+            if status not in {"active", "suspended"}:
+                findings.append(V4Finding(
+                    "ICH4-COU-005", "warning",
+                    f"Unrecognized Context of Use status code: {status}",
+                    context_of_use_id=context_id,
+                ))
+            if status == "active" and (not context.code or not context.code_system):
+                findings.append(V4Finding(
+                    "ICH4-COU-006", "warning",
+                    "Active Context of Use is missing code or codeSystem metadata.",
+                    context_of_use_id=context_id,
+                ))
+
+            if document_id:
+                referenced_in_unit.add(document_id)
+                usage.setdefault(document_id, []).append(
+                    f"{message.message_id}:{context_id or 'unidentified'}"
+                )
+                if document_id not in known_documents:
+                    findings.append(V4Finding(
+                        "ICH4-COU-007", "error",
+                        "Context of Use references a Document identifier not present "
+                        "in this or an earlier message in the supplied history.",
+                        context_of_use_id=context_id,
+                        document_id=document_id,
+                    ))
+
+            related = context.related_context_of_use_ids
+            if len(set(related)) != len(related):
+                findings.append(V4Finding(
+                    "ICH4-COU-008", "error",
+                    "Context of Use contains duplicate Related Context of Use references.",
+                    context_of_use_id=context_id,
+                ))
+            if context_id and context_id in related:
+                findings.append(V4Finding(
+                    "ICH4-COU-009", "error",
+                    "Context of Use cannot relate to itself.",
+                    context_of_use_id=context_id,
+                ))
+
+        for document in unit.document_references:
+            if document.document_id not in referenced_in_unit:
+                findings.append(V4Finding(
+                    "ICH4-DOC-003", "warning",
+                    "Document is declared in this submission unit but is not referenced "
+                    "by an active Context of Use in that unit.",
+                    document_id=document.document_id,
+                ))
+
+    return V4RelationshipResult(
+        findings=tuple(findings),
+        document_usage={key: tuple(values) for key, values in usage.items()},
+        known_document_ids=tuple(sorted(known_documents)),
+    )
+
+
+def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
+    """Reconstruct Context of Use lifecycle across messages in chronological order.
+
+    ICH v4.0 rules represented here:
+    * suspension uses the same CoU identifier and statusCode=suspended;
+    * replacement uses relatedContextOfUse references to prior CoU identifiers;
+    * replacement is permitted only when CoU code/codeSystem and keyword
+      combination remains identical;
+    * replacement may be one-to-one, one-to-many, many-to-one or many-to-many;
+    * a suspended or replaced CoU cannot be reactivated.
+    """
+    history: dict[str, V4ContextOfUse] = {}
+    statuses: dict[str, str] = {}
+    events: list[V4LifecycleEvent] = []
+    findings: list[V4Finding] = []
+    reuse: dict[str, list[str]] = {}
+
+    for message in messages:
+        unit = message.submission_unit
+        for context in unit.context_of_use:
+            context_id = context.context_of_use_id
+            if not context_id:
+                continue
+            status = _status(context)
+            related_ids = tuple(context.related_context_of_use_ids)
+            doc_id = context.document_reference_id
+            if doc_id:
+                reuse.setdefault(doc_id, []).append(
+                    f"{message.message_id}:{context_id}"
+                )
+
+            if status == "suspended":
+                prior = history.get(context_id)
+                prior_status = statuses.get(context_id)
+                if prior is None:
+                    findings.append(V4Finding(
+                        "ICH4-LC-001", "error",
+                        "Suspension references a Context of Use identifier not found "
+                        "in earlier messages.",
+                        context_of_use_id=context_id,
+                    ))
+                elif prior_status != "active":
+                    findings.append(V4Finding(
+                        "ICH4-LC-002", "error",
+                        "A suspended or obsolete Context of Use cannot be reactivated "
+                        "or suspended again.",
+                        context_of_use_id=context_id,
+                    ))
+                else:
+                    if context.priority_number and prior.priority_number and (
+                        context.priority_number != prior.priority_number
+                    ):
+                        findings.append(V4Finding(
+                            "ICH4-LC-003", "warning",
+                            "Suspension priorityNumber differs from the prior value; "
+                            "the prior priority is retained.",
+                            context_of_use_id=context_id,
+                        ))
+                    statuses[context_id] = "suspended"
+                    events.append(V4LifecycleEvent(
+                        message.message_id, unit.sequence_number, context_id,
+                        "suspended", (), None,
+                    ))
+                continue
+
+            if status != "active":
+                continue
+
+            if context_id in history:
+                findings.append(V4Finding(
+                    "ICH4-LC-004", "error",
+                    "Context of Use identifier was reused; a suspended or replaced "
+                    "identifier cannot be reactivated.",
+                    context_of_use_id=context_id,
+                ))
+                continue
+
+            if related_ids:
+                targets: list[V4ContextOfUse] = []
+                for related_id in related_ids:
+                    target = history.get(related_id)
+                    if target is None:
+                        findings.append(V4Finding(
+                            "ICH4-LC-005", "error",
+                            f"Related Context of Use does not resolve in prior history: {related_id}",
+                            context_of_use_id=context_id,
+                        ))
+                        continue
+                    if statuses.get(related_id) != "active":
+                        findings.append(V4Finding(
+                            "ICH4-LC-006", "error",
+                            f"Related Context of Use is not active and cannot be replaced: {related_id}",
+                            context_of_use_id=context_id,
+                        ))
+                        continue
+                    targets.append(target)
+
+                if targets and any(
+                    _context_signature(target) != _context_signature(context)
+                    for target in targets
+                ):
+                    findings.append(V4Finding(
+                        "ICH4-LC-007", "error",
+                        "Context of Use replacement changes the CoU code/codeSystem "
+                        "or keyword combination. Suspend the prior CoU and create a "
+                        "new context instead.",
+                        context_of_use_id=context_id,
+                    ))
+                    continue
+
+                for related_id in related_ids:
+                    if related_id in history and statuses.get(related_id) == "active":
+                        statuses[related_id] = "obsolete"
+                history[context_id] = context
+                statuses[context_id] = "active"
+                events.append(V4LifecycleEvent(
+                    message.message_id, unit.sequence_number, context_id,
+                    "replaced", related_ids, doc_id,
+                ))
+            else:
+                history[context_id] = context
+                statuses[context_id] = "active"
+                events.append(V4LifecycleEvent(
+                    message.message_id, unit.sequence_number, context_id,
+                    "created", (), doc_id,
+                ))
+
+    return V4LifecycleResult(
+        events=tuple(events),
+        findings=tuple(findings),
+        final_context_status=dict(statuses),
+        document_reuse={key: tuple(values) for key, values in reuse.items()},
+    )
