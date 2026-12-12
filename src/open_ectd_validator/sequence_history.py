@@ -51,6 +51,59 @@ def _canonical_reference(value: str) -> str:
     return "/".join(parts)
 
 
+def _resolve_modified_file_leaf(
+    raw_reference: str,
+    current_sequence: str,
+    current_folder: Path,
+    submission_root: Path,
+) -> tuple[str | None, str | None]:
+    """Resolve the v3.2.2 modified-file index.xml#leaf-id form safely."""
+    from urllib.parse import unquote, urlsplit
+
+    parsed = urlsplit(raw_reference)
+    if parsed.scheme or parsed.netloc or not parsed.path or not parsed.fragment:
+        return None, "invalid_modified_file_index_reference"
+    raw_path = unquote(parsed.path).replace("\\", "/")
+    if raw_path.startswith("/") or re.match(r"^[A-Za-z]:", raw_path):
+        return None, "unsafe_modified_file_index_reference"
+
+    candidate = current_folder / Path(raw_path)
+    cursor = current_folder
+    for part in Path(raw_path).parts:
+        if part in {"", "."}:
+            continue
+        cursor = cursor / part
+        if cursor.is_symlink():
+            return None, "unsafe_modified_file_index_reference"
+    target_index = candidate.resolve()
+    try:
+        target_index.relative_to(submission_root.resolve())
+    except ValueError:
+        return None, "unsafe_modified_file_index_reference"
+    target_sequence = target_index.parent.name
+    if (target_index.name.lower() != "index.xml"
+            or not _SEQUENCE.fullmatch(target_sequence)
+            or int(target_sequence) >= int(current_sequence)
+            or not target_index.is_file()):
+        return None, "invalid_modified_file_index_reference"
+    try:
+        target_document = etree.parse(str(target_index), _parser())
+    except (OSError, etree.XMLSyntaxError):
+        return None, "unreadable_modified_file_index_reference"
+
+    matches = [
+        leaf for leaf in target_document.xpath("//*[local-name()='leaf']")
+        if (leaf.get("ID") or leaf.get("id")) == unquote(parsed.fragment)
+    ]
+    if len(matches) != 1:
+        return None, (
+            "ambiguous_modified_file_index_reference"
+            if matches else "unresolved_modified_file_index_reference"
+        )
+    href = matches[0].get(f"{{{_XLINK}}}href") or matches[0].get("href")
+    return _safe_relative(href), None if href else "target_leaf_has_no_href"
+
+
 def _sequence_directories(root: Path) -> list[tuple[str, Path]]:
     return sorted(
         ((path.name, path) for path in root.iterdir()
@@ -164,6 +217,24 @@ def build_sequence_history(submission_root: str | Path, *,
 
             resolved_document = None
             if operation in {"replace", "append", "delete"}:
+                target_resolution_issue = None
+                if raw_target and "#" in raw_target:
+                    target, target_resolution_issue = _resolve_modified_file_leaf(
+                        raw_target, sequence, folder, root
+                    )
+                    if target is None:
+                        event["status"] = "unresolved_modified_file"
+                        issues.append({
+                            "code": "MODIFIED_FILE_UNRESOLVED", "severity": "WARNING",
+                            "sequence": sequence, "leaf_id": leaf_id,
+                            "modified_file": raw_target,
+                            "detail_code": target_resolution_issue,
+                            "message": "modified-file does not resolve to one valid leaf in an earlier sequence index.",
+                        })
+                        events.append(event)
+                        continue
+                else:
+                    target = _safe_relative(raw_target)
                 if not target:
                     event["status"] = "missing_modified_file"
                     issues.append({
