@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from .v4.controlled_vocabulary import V4VocabularyRegistry, import_genericode
+from .v4.ich_cv_package import load_ich_cv_package
 from .v4.lifecycle import (
     analyze_v4_lifecycle,
     analyze_v4_relationships,
@@ -33,6 +34,7 @@ class V4MessageIntelligenceDialog(QDialog):
         self.package_root: Path | None = None
         self.message_paths: list[Path] = []
         self.cv_path: Path | None = None
+        self.cv_package_path: Path | None = None
         self.mapping_path = (
             Path(__file__).resolve().parents[2]
             / "profiles" / "ectd_v4_0_vocabulary_field_mappings.yaml"
@@ -47,10 +49,11 @@ class V4MessageIntelligenceDialog(QDialog):
         self.message_label = QLabel("No message XML files selected")
         self.mapping_label = QLabel(str(self.mapping_path) if self.mapping_path.is_file() else "Mapping YAML: not selected")
         self.cv_label = QLabel("Genericode file: not selected")
-        self.cv_id = QLineEdit("ICH-COU")
-        self.cv_version = QLineEdit("7.0")
-        self.cv_code_column = QLineEdit()
-        self.cv_label_column = QLineEdit()
+        self.cv_package_label = QLabel("ICH CV package ZIP: not selected")
+        self.cv_id = QLineEdit("ich-context-of-use")
+        self.cv_version = QLineEdit("6")
+        self.cv_code_column = QLineEdit("code")
+        self.cv_label_column = QLineEdit("description")
         self.cv_code_column.setPlaceholderText("Exact code ColumnRef from Genericode")
         self.cv_label_column.setPlaceholderText("Optional label ColumnRef")
         form.addRow("Official ICH package version", self.version_input)
@@ -58,7 +61,8 @@ class V4MessageIntelligenceDialog(QDialog):
         form.addRow("Entry-point XSD", self.schema_picker)
         form.addRow("Message XML files", self.message_label)
         form.addRow("Vocabulary field mapping", self.mapping_label)
-        form.addRow("Genericode source", self.cv_label)
+        form.addRow("ICH CV package ZIP (recommended)", self.cv_package_label)
+        form.addRow("Genericode source (manual import)", self.cv_label)
         form.addRow("Vocabulary ID / version", self._pair(self.cv_id, self.cv_version))
         form.addRow("Code ColumnRef", self.cv_code_column)
         form.addRow("Label ColumnRef", self.cv_label_column)
@@ -71,11 +75,13 @@ class V4MessageIntelligenceDialog(QDialog):
         choose_messages.clicked.connect(self._choose_messages)
         choose_mapping = QPushButton("Choose field mapping YAML")
         choose_mapping.clicked.connect(self._choose_mapping)
-        choose_cv = QPushButton("Choose Genericode")
+        choose_cv_package = QPushButton("Choose ICH CV package ZIP")
+        choose_cv_package.clicked.connect(self._choose_cv_package)
+        choose_cv = QPushButton("Choose single Genericode")
         choose_cv.clicked.connect(self._choose_cv)
-        import_cv = QPushButton("Import vocabulary")
+        import_cv = QPushButton("Import single vocabulary")
         import_cv.clicked.connect(self._import_cv)
-        for button in (choose_package, choose_messages, choose_mapping, choose_cv, import_cv):
+        for button in (choose_package, choose_messages, choose_mapping, choose_cv_package, choose_cv, import_cv):
             actions.addWidget(button)
         layout.addLayout(actions)
 
@@ -136,6 +142,25 @@ class V4MessageIntelligenceDialog(QDialog):
         if filename:
             self.mapping_path = Path(filename)
             self.mapping_label.setText(str(self.mapping_path))
+
+    def _choose_cv_package(self) -> None:
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Select official ICH CV Package v1.0.3", "",
+            "ZIP archives (*.zip);;All files (*)",
+        )
+        if not filename:
+            return
+        try:
+            package = load_ich_cv_package(filename)
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "ICH CV package import failed", str(exc))
+            return
+        self.cv_package_path = Path(filename)
+        self.cv_package_label.setText(
+            f"ICH CV v{package.package_version} / workbook v{package.workbook_version}; "
+            f"{len(package.vocabularies)} code lists; SHA-256 {package.package_sha256[:16]}…"
+        )
+        self.output.setPlainText(json.dumps(package.manifest(), indent=2))
 
     def _choose_cv(self) -> None:
         filename, _ = QFileDialog.getOpenFileName(
@@ -226,6 +251,7 @@ class V4MessageIntelligenceDialog(QDialog):
                     ),
                     schema_file=self.schema_picker.currentData(),
                     schema_package_root=self.package_root,
+                    cv_package_file=self.cv_package_path,
                 )
                 rule_engine_results.append({
                     "message_id": message.message_id,
@@ -239,6 +265,8 @@ class V4MessageIntelligenceDialog(QDialog):
                     "executed_rule_ids": list(engine_result.executed_rule_ids),
                     "skipped_rule_ids": list(engine_result.skipped_rule_ids),
                     "partial_rule_ids": list(engine_result.partial_rule_ids),
+                    "cv_package_version": engine_result.cv_package_version,
+                    "cv_package_sha256": engine_result.cv_package_sha256,
                     "findings": [{
                         "rule_id": finding.rule_id,
                         "severity": finding.severity,
