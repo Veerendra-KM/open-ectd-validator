@@ -295,28 +295,30 @@ def validate_ich_cv_message(root: etree._Element, package: ICHCVPackage) -> tupl
                 if study_order is not None and oid == study_order.code_system_oid:
                     expected_vocabulary = study_order
                     rule_id = "eCTD4-073"
-                if expected_vocabulary is None or oid != expected_vocabulary.code_system_oid:
-                    expected_oid = expected_vocabulary.code_system_oid if expected_vocabulary else "unavailable"
-                    findings.append(ICHCVFinding(
-                        "eCTD4-081",
-                        f"Context of Use codeSystem OID must be {expected_oid}.",
-                        path, code, oid,
-                        expected_vocabulary.vocabulary_id if expected_vocabulary else None,
-                        expected_vocabulary.version if expected_vocabulary else None,
-                    ))
+                if expected_vocabulary is None:
+                    continue
+                if oid != expected_vocabulary.code_system_oid:
+                    if oid in by_oid:
+                        findings.append(ICHCVFinding(
+                            "eCTD4-081",
+                            f"Context of Use codeSystem OID does not match the selected ICH vocabulary OID {expected_vocabulary.code_system_oid}.",
+                            path, code, oid, expected_vocabulary.vocabulary_id, expected_vocabulary.version,
+                        ))
+                    # An unrecognised OID may be regional or sender-defined.
                     continue
             elif parent == "keywordDefinition":
                 rule_id = "eCTD4-053"
                 expected_vocabulary = expected.get("ich-keyword-definition-type")
-                if expected_vocabulary is None or oid != expected_vocabulary.code_system_oid:
-                    expected_oid = expected_vocabulary.code_system_oid if expected_vocabulary else "unavailable"
-                    findings.append(ICHCVFinding(
-                        "eCTD4-083",
-                        f"Keyword Definition codeSystem OID must be {expected_oid}.",
-                        path, code, oid,
-                        expected_vocabulary.vocabulary_id if expected_vocabulary else None,
-                        expected_vocabulary.version if expected_vocabulary else None,
-                    ))
+                if expected_vocabulary is None:
+                    continue
+                if oid != expected_vocabulary.code_system_oid:
+                    if oid in by_oid:
+                        findings.append(ICHCVFinding(
+                            "eCTD4-083",
+                            f"Keyword Definition codeSystem OID does not match the selected ICH vocabulary OID {expected_vocabulary.code_system_oid}.",
+                            path, code, oid, expected_vocabulary.vocabulary_id, expected_vocabulary.version,
+                        ))
+                    # An unrecognised OID may be regional or sender-defined.
                     continue
             else:
                 expected_vocabulary = by_oid.get(oid)
