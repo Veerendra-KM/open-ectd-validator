@@ -1,0 +1,76 @@
+manifest:
+  id: ICH-ECTD-4.0-IMPLEMENTATION-BASELINE
+  checked_on: "2026-12-12"
+  status: reference_snapshot
+  purpose: >
+    Version and source inventory for the harmonized ICH eCTD v4.0
+    implementation package. Regional Module 1 packages are separate
+    and must not be inferred from this ICH baseline.
+  sources:
+    - id: ICH-V4
+      title: ICH eCTD v4.0 Implementation Package and Related Files
+      url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v4-0/
+    - id: FDA-V4
+      title: FDA eCTD Submission Standards for eCTD v4.0 and Regional M1
+      url: https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v40-and-regional-m1
+    - id: EMA-V4
+      title: EU eCTD v4.0 implementation information
+      url: https://esubmission.ema.europa.eu/eCTD%20NMV/eCTD.html
+  resources:
+    - id: ICH-V4-IG
+      title: ICH eCTD v4.0 Implementation Guide
+      version: "1.7"
+      endorsed: "2026-06"
+      package: ICH Implementation Guide Package
+      contents: [implementation_guide_pdf, harmonized_schema_files]
+      executable_support: local_message_schema_validation
+      source_id: ICH-V4
+    - id: ICH-V4-SCHEMAS
+      title: ICH eCTD v4.0 message schema files
+      version: "package-associated"
+      package: ICH Implementation Guide Package
+      required_directories: [coreschemas, schema]
+      executable_support: local_xsd_validation
+      source_id: ICH-V4
+    - id: ICH-V4-CV-PACKAGE
+      title: ICH eCTD v4.0 Controlled Vocabulary Package
+      version: "1.0.3"
+      endorsed: "2026-06"
+      contents: [code_list, genericode_files, genericode_schema]
+      executable_support: versioned_genericode_import
+      source_id: ICH-V4
+    - id: ICH-V4-CODE-LIST
+      title: ICH Code List for eCTD v4.0
+      version: "7.0"
+      executable_support: reference_inventory_and_explicit_genericode_mapping
+      source_id: ICH-V4
+    - id: FDA-V4-REGIONAL-IG
+      title: FDA Regional eCTD v4.0 Module 1 Implementation Guide
+      version: "1.9"
+      support_begins: "2026-09-28"
+      executable_support: separate_regional_phase
+      source_id: FDA-V4
+    - id: FDA-V4-REGIONAL-CV
+      title: FDA Regional Controlled Vocabulary eCTD v4.0 Package
+      version: "1.2"
+      support_begins: "2026-09-28"
+      executable_support: separate_regional_phase
+      source_id: FDA-V4
+    - id: EMA-V4-REGIONAL-IG
+      title: EU eCTD v4.0 Implementation Guide
+      version: "draft 1.3"
+      published: "2026-12"
+      executable_support: separate_regional_phase
+      source_id: EMA-V4
+    - id: EMA-V4-REGIONAL-CV
+      title: EU eCTD v4.0 Controlled Vocabularies
+      version: "4"
+      published: "2026-12"
+      executable_support: separate_regional_phase
+      source_id: EMA-V4
+    - id: EMA-V4-VALIDATION
+      title: EU eCTD v4.0 Validation Criteria
+      version: "1.1 final"
+      published: "2026-03"
+      executable_support: separate_regional_phase
+      source_id: EMA-V4
