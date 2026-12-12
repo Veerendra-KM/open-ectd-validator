@@ -93,6 +93,7 @@ def test_ich_rule_engine_executes_core_rules_on_valid_message(tmp_path: Path):
     assert "eCTD4-051" in result.executed_rule_ids
     assert "eCTD4-014" in result.skipped_rule_ids
     assert result.schema_validated_separately is False
+    assert result.coverage_status == "partial"
 
 
 def test_ich_rule_engine_identifies_core_business_rule_failures(tmp_path: Path):
