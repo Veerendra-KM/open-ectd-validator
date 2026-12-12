@@ -54,7 +54,9 @@ def _identifier(element: etree._Element | None) -> V4Identifier | None:
     # id/item@root. Application identifiers commonly use the latter form.
     value = element
     if not (element.get("root") or "").strip():
-        value = _first_child(element, "item") or element
+        item = _first_child(element, "item")
+        if item is not None:
+            value = item
     root = (value.get("root") or "").strip()
     extension = (value.get("extension") or "").strip() or None
     return V4Identifier(root=root, extension=extension) if root else None
