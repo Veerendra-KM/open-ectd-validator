@@ -295,3 +295,49 @@ def test_vocabulary_field_mapping_does_not_fall_back_to_another_release(tmp_path
 
     assert len(findings) == 1
     assert "not present" in findings[0].message
+
+
+def test_v4_lifecycle_supports_one_to_many_replacement_in_one_submission_unit():
+    first = _message(
+        [_context("cou-old", "doc-old")],
+        [V4DocumentReference("doc-old")], "m1", 1,
+    )
+    second = _message(
+        [
+            _context("cou-new-a", "doc-a", related=("cou-old",)),
+            _context("cou-new-b", "doc-b", related=("cou-old",)),
+        ],
+        [V4DocumentReference("doc-a"), V4DocumentReference("doc-b")],
+        "m2", 2,
+    )
+
+    result = analyze_v4_lifecycle([first, second])
+
+    assert result.final_context_status == {
+        "cou-old": "obsolete",
+        "cou-new-a": "active",
+        "cou-new-b": "active",
+    }
+    assert not result.findings
+
+
+def test_v4_lifecycle_supports_many_to_one_replacement():
+    first = _message(
+        [_context("cou-old-a", "doc-a"), _context("cou-old-b", "doc-b")],
+        [V4DocumentReference("doc-a"), V4DocumentReference("doc-b")],
+        "m1", 1,
+    )
+    second = _message(
+        [_context("cou-new", "doc-new", related=("cou-old-a", "cou-old-b"))],
+        [V4DocumentReference("doc-new")],
+        "m2", 2,
+    )
+
+    result = analyze_v4_lifecycle([first, second])
+
+    assert result.final_context_status == {
+        "cou-old-a": "obsolete",
+        "cou-old-b": "obsolete",
+        "cou-new": "active",
+    }
+    assert not result.findings
