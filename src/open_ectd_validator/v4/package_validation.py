@@ -110,7 +110,7 @@ def validate_v4_submission_package(
 
     candidates = [
         path for path in root.rglob("*")
-        if path.is_file() and path.name.lower() == "submissionunit.xml"
+        if path.is_file() and not path.is_symlink() and path.name.lower() == "submissionunit.xml"
         and not any(parent.is_symlink() for parent in path.parents if parent != root.parent)
     ]
     if len(candidates) != 1:
@@ -166,11 +166,12 @@ def validate_v4_submission_package(
         filename = relative.name
         if len(filename) > 64:
             fail("eCTD4-065", f"Document filename exceeds the 64-character limit: {filename}.", reference)
-        for part in relative.parts[:-1]:
+        package_relative = resolved.relative_to(root)
+        for part in package_relative.parts[:-1]:
             if len(part) > 64:
                 fail("eCTD4-066", f"Folder name exceeds the 64-character limit: {part}.", reference)
-        if len(raw_path) > 180:
-            fail("eCTD4-067", f"Document path exceeds the 180-character limit: {raw_path}.", reference)
+        if len(str(package_relative)) > 180:
+            fail("eCTD4-067", f"Folder path exceeds the 180-character limit: {package_relative}.", reference)
 
         allowed_special = set("$-_+!'().*")
         invalid = [
@@ -183,9 +184,11 @@ def validate_v4_submission_package(
         algorithm = (_attr(text_node, "integrityCheckAlgorithm") or "").upper()
         integrity = next((child for child in text_node if _local(child) == "integrityCheck"), None)
         expected_checksum = "".join(integrity.itertext()).strip() if integrity is not None else ""
-        if algorithm == "SHA256" and expected_checksum:
-            actual = _sha256(resolved)
-            if expected_checksum.lower() != actual:
-                fail("eCTD4-064", f"Document SHA-256 checksum does not match the referenced file: {raw_path}.", reference)
+        if algorithm != "SHA256":
+            fail("eCTD4-064", f"Document integrityCheckAlgorithm must be SHA256 for ICH package checksum verification: {raw_path}.", reference)
+        elif not expected_checksum:
+            fail("eCTD4-064", f"Document integrityCheck checksum is missing: {raw_path}.", reference)
+        elif expected_checksum.lower() != _sha256(resolved):
+            fail("eCTD4-064", f"Document SHA-256 checksum does not match the referenced file: {raw_path}.", reference)
 
     return tuple(findings)
