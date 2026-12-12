@@ -143,3 +143,48 @@ def test_ich_rule_engine_reports_well_formed_xml_failure(tmp_path: Path):
 
     assert result.findings[0].rule_id == "eCTD4-001"
     assert result.error_count == 1
+
+
+def test_package_validator_flags_submission_and_document_checksum_mismatches(tmp_path: Path):
+    from open_ectd_validator.v4.package_validation import validate_v4_submission_package
+
+    package = tmp_path / "package"
+    sequence_folder = package / "1"
+    (sequence_folder / "m2").mkdir(parents=True)
+    (sequence_folder / "m2" / "clinical.pdf").write_bytes(b"actual document bytes")
+    message = sequence_folder / "submissionunit.xml"
+    message.write_text(_valid_message(), encoding="utf-8")
+    (sequence_folder / "sha256.txt").write_text(
+        f"{'0' * 64}  submissionunit.xml\\n", encoding="utf-8"
+    )
+
+    findings = validate_v4_submission_package(package, message)
+    triggered = {finding.rule_id for finding in findings}
+
+    assert "eCTD4-062" in triggered
+    assert "eCTD4-064" in triggered
+
+
+def test_package_validator_enforces_ich_filename_and_folder_limits(tmp_path: Path):
+    from open_ectd_validator.v4.package_validation import validate_v4_submission_package
+
+    package = tmp_path / "package"
+    sequence_folder = package / "1"
+    long_folder = "f" * 65
+    long_name = "d" * 60 + ".pdf"
+    target = sequence_folder / long_folder / long_name
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"file")
+    message = sequence_folder / "submissionunit.xml"
+    xml = _valid_message(document_path=f"{long_folder}/{long_name}")
+    message.write_text(xml, encoding="utf-8")
+    (sequence_folder / "sha256.txt").write_text(
+        f"{hashlib.sha256(message.read_bytes()).hexdigest()}  submissionunit.xml\\n",
+        encoding="utf-8",
+    )
+
+    findings = validate_v4_submission_package(package, message)
+    triggered = {finding.rule_id for finding in findings}
+
+    assert "eCTD4-065" in triggered
+    assert "eCTD4-066" in triggered
