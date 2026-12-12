@@ -661,7 +661,8 @@ The **ICH Sequence History Intelligence Engine** reconstructs document lifecycle
 
 - Applies New, Replace, Append and Delete operations to an in-memory active-document register.
 - Preserves a logical document identifier and event history across append and replacement chains.
-- Resolves `modified-file` references using exact or sequence-normalized paths; ambiguous and unresolved targets are reported rather than guessed.
+- Resolves the normative v3.2.2 `modified-file="../<prior-sequence>/index.xml#<leaf-id>"` reference by opening the earlier index and matching the exact leaf ID. A conservative path-based fallback remains for legacy fixtures; ambiguous and unresolved targets are reported rather than guessed.
+- Tracks active documents by sequence-scoped package path, so identical relative hrefs in different sequences are not incorrectly treated as the same physical file.
 - Flags missing or unreadable indexes, unsafe references, unsupported operations, missing document files and duplicate active paths.
 - Exports a deterministic JSON lifecycle report with sequence summaries, operation counts, event-level evidence, active documents and limitations.
 
