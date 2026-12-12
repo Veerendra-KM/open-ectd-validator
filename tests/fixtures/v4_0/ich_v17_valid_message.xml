@@ -42,7 +42,7 @@
                     <title value="Clinical overview"/>
                     <text mediaType="application/pdf" integrityCheckAlgorithm="SHA256">
                       <reference value="m2/clinical.pdf"/>
-                      <integrityCheck>0123456789abcdef</integrityCheck>
+                      <integrityCheck>0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef</integrityCheck>
                     </text>
                   </document>
                 </component>
