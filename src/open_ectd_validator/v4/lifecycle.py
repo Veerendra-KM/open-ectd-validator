@@ -407,6 +407,7 @@ def validate_v4_history_rules(messages: Iterable[V4Message]) -> tuple[V4Finding,
         "ICH4-LC-007": "eCTD4-025",
         "ICH4-LC-005": "eCTD4-026",
         "ICH4-LC-006": "eCTD4-026",
+        "ICH4-LC-010": "eCTD4-026",
         "ICH4-LC-001": "eCTD4-080",
         "ICH4-LC-002": "eCTD4-080",
     }
