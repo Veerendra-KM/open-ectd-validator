@@ -48,6 +48,8 @@ from .models import (
     V4ContextOfUse,
     V4DocumentReference,
     V4Identifier,
+    V4KeywordDefinition,
+    V4KeywordValue,
     V4Message,
     V4SubmissionUnit,
 )
