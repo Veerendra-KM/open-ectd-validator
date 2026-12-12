@@ -8,13 +8,13 @@
 
 | Status | Rules |
 |---|---:|
-| `implemented` | 45 |
-| `not_implemented` | 3 |
-| `partial` | 6 |
+| `implemented` | 44 |
+| `not_implemented` | 2 |
+| `partial` | 9 |
 | `requires_history` | 8 |
 | `requires_regional_data` | 11 |
 | `requires_schema_package` | 1 |
-| `requires_submission_root` | 11 |
+| `requires_submission_root` | 10 |
 
 ## Rule-by-rule inventory
 
@@ -68,7 +68,7 @@
 | `eCTD4-046` | Business Rule | Document identifier unique | 119 | `implemented` | all messages |
 | `eCTD4-047` | Business Rule | Document title required | 119 | `implemented` | all messages |
 | `eCTD4-048` | Business Rule | Document checksum required | 119 | `implemented` | all document additions except title-only update |
-| `eCTD4-049` | Business Rule | Document checksum valid | 120 | `not_implemented` | checksum algorithm and document bytes |
+| `eCTD4-049` | Business Rule | Document checksum valid | 120 | `partial` | SHA256 syntax pre-check only; byte comparison is eCTD4-064 |
 | `eCTD4-050` | Business Rule | Document path required | 120 | `implemented` | all document additions except title-only update |
 | `eCTD4-051` | Business Rule | Document path exists | 120 | `requires_submission_root` | selected submission package root |
 | `eCTD4-052` | Business Rule | Keyword Definition code is required | 121 | `implemented` | all messages |
@@ -86,7 +86,7 @@
 | `eCTD4-064` | Business Rule | Document checksum value is valid | 123 | `requires_submission_root` | selected submission package root and SHA256 files |
 | `eCTD4-065` | Business Rule | File name length is met | 123 | `requires_submission_root` | selected submission package root |
 | `eCTD4-066` | Business Rule | Folder name length is met | 123 | `requires_submission_root` | selected submission package root |
-| `eCTD4-067` | Business Rule | Folder path length is met | 124 | `requires_submission_root` | selected submission package root |
+| `eCTD4-067` | Business Rule | Folder path length is met | 124 | `partial` | selected submission package root; first-level regional folder inclusion is not yet independently resolved |
 | `eCTD4-068` | Business Rule | Keyword Definition display name matches previously submitted value | 122 | `requires_history` | application history |
 | `eCTD4-069` | Business Rule | Unassociated file found | 124 | `not_implemented` | complete regional package inventory |
 | `eCTD4-070` | Business Rule | Required keywords for a Context of Use code are included | 117 | `requires_regional_data` | exact ICH and regional heading-to-keyword mapping |
@@ -101,11 +101,11 @@
 | `eCTD4-079` | Business Rule | Controlled vocabulary code value is active | 112 | `requires_regional_data` | exact ICH or regional controlled vocabulary release |
 | `eCTD4-080` | Business Rule | Suspended Context of Use previously existed and was active | 115 | `requires_history` | prior sequence and forward compatibility history |
 | `eCTD4-081` | Business Rule | Context of Use code system is a valid OID | 115 | `partial` | OID syntax only; registered-code-system membership requires a source inventory |
-| `eCTD4-082` | Business Rule | Every new Document identifier is referenced by a Context of Use | 120 | `implemented` | all new document objects in message |
+| `eCTD4-082` | Business Rule | Every new Document identifier is referenced by a Context of Use | 120 | `partial` | current-message linkage pre-check; prior-document state requires history |
 | `eCTD4-083` | Business Rule | Keyword Definition code system is a valid OID | 122 | `partial` | OID syntax and registered code-system inventory |
 | `eCTD4-084` | Business Rule | Message Header contains valid ICH and Regional IG OID values | 124 | `requires_regional_data` | selected ICH and regional implementation guide configuration |
 | `eCTD4-085` | Business Rule | Document updateMode R is not combined with document content attribute updates | 120 | `implemented` | document update messages |
 
 ## Interpretation
 
-This is the harmonized ICH Appendix 2 inventory. A status of `implemented` means the repository has an executable check for the stated criterion within its documented scope. `partial` means a pre-check is executable but a full registry or semantic component remains outstanding. `requires_history`, `requires_regional_data`, `requires_schema_package` and `requires_submission_root` indicate conditional checks. `not_implemented` indicates no executable check yet. These labels do not represent regulator approval or complete validation coverage. Regional Module 1 requirements remain separate.
+A status of `implemented` means the repository has an executable check for the stated criterion within its documented scope. `partial` means a pre-check is executable but a full normative, history or package-context component remains outstanding. `requires_history`, `requires_regional_data`, `requires_schema_package` and `requires_submission_root` indicate conditional checks. `not_implemented` indicates no executable check yet. These labels do not represent regulator approval or complete validation coverage. Regional Module 1 requirements remain separate.
