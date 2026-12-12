@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 
 import pytest
 from lxml import etree
@@ -216,3 +217,19 @@ def test_v4_schema_package_accepts_ich_v17_multicacheschemas_layout(tmp_path: Pa
     assert package.schemas.name == "multicacheschemas"
     assert len(package.xsd_files) == 2
     load_v4_schema(entry, package_root=package.root)
+
+
+def test_official_ich_v17_schema_package_valid_and_invalid_messages_when_configured() -> None:
+    """Set OPEN_ECTD_ICH_V4_SCHEMA_ROOT to an extracted official ICH v1.7 schema folder."""
+    package_root_value = os.environ.get("OPEN_ECTD_ICH_V4_SCHEMA_ROOT")
+    if not package_root_value:
+        pytest.skip("Official ICH v1.7 package not mounted in this CI environment.")
+    package = inspect_schema_package(package_root_value)
+    entry = package.schemas / "PORP_IN000001UV.xsd"
+    assert entry.is_file()
+    schema = load_v4_schema(entry, package_root=package.root)
+    fixture_root = Path(__file__).parent / "fixtures" / "v4_0"
+    valid = fixture_root / "ich_v17_valid_message.xml"
+    invalid = fixture_root / "ich_v17_invalid_message.xml"
+    assert validate_v4_message(valid, schema) == []
+    assert validate_v4_message(invalid, schema)
