@@ -125,7 +125,7 @@ def test_missing_checksum_is_informational(tmp_path: Path) -> None:
     sequence.mkdir()
     (sequence / "index.xml").write_text("<root/>", encoding="utf-8")
     findings = validate_submission(tmp_path)
-    assert any(finding.rule_id == "MD5-000" and finding.severity == "INFO" for finding in findings)
+    assert any(finding.rule_id == "MD5-000" and finding.severity == "WARNING" for finding in findings)
 
 
 def test_sequence_number_gap_is_informational(tmp_path: Path) -> None:
