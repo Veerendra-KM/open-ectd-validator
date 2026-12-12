@@ -856,11 +856,12 @@ The relationship analyser checks:
 
 The lifecycle analyser is v4-specific. It treats lifecycle operations as changes to Context of Use, not to Document entities:
 - A Context of Use can be suspended by submitting its existing identifier with statusCode="suspended".
-- A replacement Context of Use identifies the prior Context of Use through relatedContextOfUse.
+- A replacement Context of Use identifies the prior Context of Use through relatedContextOfUse. Active and previously suspended contexts can be replaced; obsolete contexts cannot.
 - Replacement preserves the Context of Use code/codeSystem and keyword combination.
 - One-to-one, one-to-many and many-to-one replacement relationships are represented by explicit related identifiers; the engine also supports many-to-many references.
 - Suspended or obsolete Context of Use identifiers cannot be reactivated.
 - Document identifiers can be reused by multiple Context of Use elements and across supplied submission-unit history.
+- v3.2.2 forward-compatibility Leaf References are recognized as external legacy identifiers and reported for review rather than misclassified as missing v4.0 records. Full verification requires the originating v3.2.2 dossier history.
 
 The vocabulary field mapping profile is profiles/ectd_v4_0_vocabulary_field_mappings.yaml. It pins the ICH Context of Use code field to its code-system OID and Code List release 7.0. Other ICH, HL7, regional and sender-defined coded fields are not guessed: add mappings only after confirming the field, OID and release in the corresponding official package. The vocabulary validator uses the exact release configured in the mapping and never falls back to another loaded version.
 
