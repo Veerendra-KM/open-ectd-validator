@@ -206,6 +206,36 @@ class V4MessageIntelligenceDialog(QDialog):
 
             relationship_result = analyze_v4_relationships(messages)
             lifecycle_result = analyze_v4_lifecycle(messages)
+            rule_engine_results = []
+            for message in messages:
+                if message.source_xml is None:
+                    continue
+                engine_result = validate_v4_ich_rules(
+                    message.source_xml,
+                    target_implementation_guide_version=version,
+                    submission_root=message.source_xml.parent,
+                    schema_file=self.schema_picker.currentData(),
+                    schema_package_root=self.package_root,
+                )
+                rule_engine_results.append({
+                    "message_id": message.message_id,
+                    "rule_pack_id": engine_result.rule_pack_id,
+                    "source_guide_version": engine_result.source_guide_version,
+                    "target_guide_version": engine_result.target_implementation_guide_version,
+                    "release_verification": engine_result.release_verification,
+                    "schema_validated_separately": engine_result.schema_validated_separately,
+                    "executed_rule_ids": list(engine_result.executed_rule_ids),
+                    "skipped_rule_ids": list(engine_result.skipped_rule_ids),
+                    "findings": [{
+                        "rule_id": finding.rule_id,
+                        "severity": finding.severity,
+                        "category": finding.category,
+                        "message": finding.message,
+                        "path": finding.path,
+                        "source_guide_version": finding.source_guide_version,
+                        "applicability": finding.applicability,
+                    } for finding in engine_result.findings],
+                })
 
             mappings = ()
             vocabulary_results = []
@@ -258,6 +288,7 @@ class V4MessageIntelligenceDialog(QDialog):
                         "checksum": document.checksum,
                     } for document in message.submission_unit.document_references],
                 } for message in messages],
+                "ich_appendix2_rule_engine": rule_engine_results,
                 "relationship_findings": [{
                     "rule_id": finding.rule_id,
                     "severity": finding.severity,
