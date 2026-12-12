@@ -471,3 +471,44 @@ def test_v4_lifecycle_allows_resubmission_of_previously_suspended_context():
 
     assert result.final_context_status == {"cou-1": "obsolete", "cou-2": "active"}
     assert not result.findings
+
+
+def test_validate_and_parse_requires_matching_ich_implementation_guide_release(tmp_path: Path):
+    import pytest
+
+    from open_ectd_validator.v4.message_parser import validate_and_parse_v4_message
+
+    package_root = tmp_path / "package"
+    (package_root / "coreschemas").mkdir(parents=True)
+    schema_dir = package_root / "schema"
+    schema_dir.mkdir()
+    schema_file = schema_dir / "message.xsd"
+    schema_file.write_text(
+        """<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+          targetNamespace="urn:hl7-org:v3" xmlns="urn:hl7-org:v3"
+          elementFormDefault="qualified">
+          <xs:element name="PORP_IN000001UV">
+            <xs:complexType><xs:sequence>
+              <xs:any minOccurs="0" maxOccurs="unbounded"
+                namespace="##any" processContents="lax"/>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+        </xs:schema>""",
+        encoding="utf-8",
+    )
+    message_file = tmp_path / "submissionunit.xml"
+    message_file.write_text(_xml_message(), encoding="utf-8")
+
+    message = validate_and_parse_v4_message(
+        message_file, schema_file, package_root,
+        implementation_guide_version="1.7",
+        required_implementation_guide_version="1.7",
+    )
+    assert message.implementation_guide_version == "1.7"
+
+    with pytest.raises(ValueError, match="does not match"):
+        validate_and_parse_v4_message(
+            message_file, schema_file, package_root,
+            implementation_guide_version="1.6",
+            required_implementation_guide_version="1.7",
+        )
