@@ -186,7 +186,10 @@ def validate_v4_submission_package(
 
         algorithm = (_attr(text_node, "integrityCheckAlgorithm") or "").upper()
         integrity = next((child for child in text_node if _local(child) == "integrityCheck"), None)
-        expected_checksum = "".join(integrity.itertext()).strip() if integrity is not None else ""
+        expected_checksum = (
+            (integrity.get("value") or "".join(integrity.itertext())).strip()
+            if integrity is not None else ""
+        )
         if algorithm != "SHA256":
             fail("eCTD4-064", f"Document integrityCheckAlgorithm must be SHA256 for ICH package checksum verification: {raw_path}.", reference)
         elif not expected_checksum:
