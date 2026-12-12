@@ -103,14 +103,16 @@ def _uuid(value: str | None) -> bool:
     if not value:
         return False
     try:
-        uuid.UUID(value)
-        return True
+        return str(uuid.UUID(value)) == value.lower()
     except (ValueError, AttributeError):
         return False
 
 
 def _oid(value: str | None) -> bool:
-    return bool(value and re.fullmatch(r"[0-2](?:\.(?:0|[1-9]\d*)){1,}", value))
+    if not value or not re.fullmatch(r"[0-2](?:\.(?:0|[1-9]\d*)){1,}", value):
+        return False
+    parts = [int(part) for part in value.split(".")]
+    return parts[0] == 2 or parts[1] <= 39
 
 
 def _attr(node: etree._Element | None, name: str) -> str | None:
@@ -181,13 +183,19 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
     elif evaluator == "priority_required":
         for context in contexts:
             parent = context.getparent()
-            priority = _first(parent, "priorityNumber") if parent is not None else None
+            priority = (
+                parent if parent is not None and _local(parent) == "priorityNumber"
+                else _first(parent, "priorityNumber")
+            )
             if not priority or not _attr(priority, "value"):
                 fail("Each Context of Use requires a priorityNumber@value.", context)
     elif evaluator == "priority_range":
         for context in contexts:
             parent = context.getparent()
-            priority = _first(parent, "priorityNumber") if parent is not None else None
+            priority = (
+                parent if parent is not None and _local(parent) == "priorityNumber"
+                else _first(parent, "priorityNumber")
+            )
             raw = _attr(priority, "value")
             try: value = int(raw or "")
             except ValueError: value = 0
@@ -303,8 +311,17 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
                 raw = _attr(reference, "value")
                 if not raw: continue
                 unresolved = base / raw
-                if unresolved.is_symlink():
-                    fail("Referenced document path must not be a symbolic link.", reference); continue
+                cursor = base
+                has_symlink = False
+                for part in Path(raw).parts:
+                    if part in {"", "."}:
+                        continue
+                    cursor = cursor / part
+                    if cursor.is_symlink():
+                        has_symlink = True
+                        break
+                if has_symlink:
+                    fail("Referenced document path must not traverse a symbolic link.", reference); continue
                 candidate = unresolved.resolve()
                 try: candidate.relative_to(base)
                 except ValueError:
