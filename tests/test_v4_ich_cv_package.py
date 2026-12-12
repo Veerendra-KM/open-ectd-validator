@@ -14,7 +14,6 @@ from open_ectd_validator.v4.ich_cv_package import (
     validate_ich_cv_message,
 )
 from open_ectd_validator.v4.rule_engine import validate_v4_ich_rules
-)
 
 
 OIDS = {
