@@ -371,6 +371,7 @@ def _check_local_dtd_dependencies(dtd_file: Path, package_root: Path,
     visited.add(resolved)
     try:
         source = resolved.read_text(encoding="latin-1")
+        source = re.sub(r"<!--.*?-->", "", source, flags=re.DOTALL)
     except OSError as exc:
         raise etree.DTDParseError(f"Could not read local DTD dependency {resolved}: {exc}") from exc
 
@@ -452,7 +453,7 @@ def validate_xml_against_dtd(
             rule_id="DTD-001", severity="ERROR",
             message="The selected DTD file does not exist.",
             path=str(schema_file),
-            recommendation="Select the official local EU regional DTD and retain its companion modules.",
+            recommendation="Select the official local DTD for the intended XML document and retain its companion modules.",
         )]
 
     try:
