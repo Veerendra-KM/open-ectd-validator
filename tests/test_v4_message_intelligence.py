@@ -109,6 +109,7 @@ def test_parser_maps_real_rps_hierarchy_into_v4_models(tmp_path: Path):
     assert message.application_id == "application-1#APP-001"
     assert message.submission_unit.sequence_number == 1
     assert message.submission_unit.submission_unit_type == "regional_sub_unit_type_1"
+    assert message.submission_unit.submission_unit_type_code_system == "2.16.840.1.113883.3.989.x.x.x"
     context = message.submission_unit.context_of_use[0]
     assert context.context_of_use_id == "cou-1"
     assert context.document_reference_id == "doc-1"
