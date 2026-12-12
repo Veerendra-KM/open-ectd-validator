@@ -149,6 +149,19 @@ def build_sequence_history(submission_root: str | Path, *,
                 events.append(event)
                 continue
 
+            # A leaf must not overwrite another currently active document path.
+            # This is checked before retiring a Replace target so a collision
+            # cannot partially mutate the reconstructed state.
+            if operation in {"new", "replace", "append"} and href in active:
+                issues.append({
+                    "code": "DUPLICATE_ACTIVE_DOCUMENT_REFERENCE", "severity": "ERROR",
+                    "sequence": sequence, "leaf_id": leaf_id, "href": href,
+                    "message": "A document-creating lifecycle operation reuses a path that is already active.",
+                })
+                event["status"] = "duplicate_active_href"
+                events.append(event)
+                continue
+
             resolved_document = None
             if operation in {"replace", "append", "delete"}:
                 if not target:
@@ -212,16 +225,25 @@ def build_sequence_history(submission_root: str | Path, *,
 
             assert href is not None
             canonical_href = _canonical_reference(href)
-            if operation == "new" and href in active:
-                issues.append({
-                    "code": "DUPLICATE_ACTIVE_DOCUMENT_REFERENCE", "severity": "WARNING",
-                    "sequence": sequence, "leaf_id": leaf_id, "href": href,
-                    "message": "New operation reuses a path that is already active.",
-                })
-            sequence_file = (folder / href).resolve()
+            candidate_file = folder / href
+            sequence_file = candidate_file.resolve()
             try:
-                sequence_file.relative_to(root)
-                safe_file = sequence_file.is_file() and not sequence_file.is_symlink()
+                sequence_file.relative_to(folder.resolve())
+                # Reject symlinks in any component between the sequence root
+                # and the referenced file, not just a symlink at the final path.
+                relative_parts = Path(href).parts
+                current_path = folder
+                has_symlink_component = False
+                for part in relative_parts:
+                    current_path = current_path / part
+                    if current_path.is_symlink():
+                        has_symlink_component = True
+                        break
+                safe_file = (
+                    not has_symlink_component
+                    and sequence_file.is_file()
+                    and sequence_file.resolve().is_relative_to(folder.resolve())
+                )
             except ValueError:
                 safe_file = False
             if not safe_file:
