@@ -196,8 +196,16 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
             if parent is not None and _local(parent) == "priorityNumber":
                 priority = parent
             else:
-                previous = context.xpath("preceding-sibling::*[local-name()='priorityNumber']")
-                priority = previous[-1] if previous else _first(parent, "priorityNumber")
+                priority = next(
+                    (child for child in parent if isinstance(child.tag, str)
+                     and etree.QName(child).localname == "priorityNumber"),
+                    None,
+                ) if parent is not None else None
+                if priority is None:
+                    previous = context.getprevious()
+                    while previous is not None and _local(previous) != "priorityNumber":
+                        previous = previous.getprevious()
+                    priority = previous
             if not priority or not _attr(priority, "value"):
                 fail("Each Context of Use requires a priorityNumber@value.", context)
     elif evaluator == "priority_range":
@@ -206,8 +214,16 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
             if parent is not None and _local(parent) == "priorityNumber":
                 priority = parent
             else:
-                previous = context.xpath("preceding-sibling::*[local-name()='priorityNumber']")
-                priority = previous[-1] if previous else _first(parent, "priorityNumber")
+                priority = next(
+                    (child for child in parent if isinstance(child.tag, str)
+                     and etree.QName(child).localname == "priorityNumber"),
+                    None,
+                ) if parent is not None else None
+                if priority is None:
+                    previous = context.getprevious()
+                    while previous is not None and _local(previous) != "priorityNumber":
+                        previous = previous.getprevious()
+                    priority = previous
             raw = _attr(priority, "value")
             try: value = int(raw or "")
             except ValueError: value = 0
