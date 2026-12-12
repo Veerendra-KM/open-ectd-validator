@@ -10,7 +10,11 @@ from PySide6.QtWidgets import (
 )
 
 from .v4.controlled_vocabulary import V4VocabularyRegistry, import_genericode
-from .v4.lifecycle import analyze_v4_lifecycle, analyze_v4_relationships
+from .v4.lifecycle import (
+    analyze_v4_lifecycle,
+    analyze_v4_relationships,
+    validate_v4_history_rules,
+)
 from .v4.message_parser import parse_v4_message, validate_and_parse_v4_message
 from .v4.schema import inspect_schema_package
 from .v4.vocabulary_mapping import (
@@ -206,6 +210,7 @@ class V4MessageIntelligenceDialog(QDialog):
 
             relationship_result = analyze_v4_relationships(messages)
             lifecycle_result = analyze_v4_lifecycle(messages)
+            appendix_history_findings = validate_v4_history_rules(messages)
             rule_engine_results = []
             for message in messages:
                 if message.source_xml is None:
@@ -312,6 +317,13 @@ class V4MessageIntelligenceDialog(QDialog):
                     "related_context_ids": list(event.related_context_ids),
                     "document_id": event.document_id,
                 } for event in lifecycle_result.events],
+                "appendix2_history_findings": [{
+                    "rule_id": finding.rule_id,
+                    "severity": finding.severity,
+                    "message": finding.message,
+                    "context_of_use_id": finding.context_of_use_id,
+                    "document_id": finding.document_id,
+                } for finding in appendix_history_findings],
                 "lifecycle_findings": [{
                     "rule_id": finding.rule_id,
                     "severity": finding.severity,
