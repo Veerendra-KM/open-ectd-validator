@@ -48,6 +48,25 @@ class V4ContextOfUse:
 
 
 @dataclass(frozen=True, slots=True)
+class V4KeywordValue:
+    """A coded value and display name in an RPS Keyword Definition."""
+
+    code: str | None = None
+    code_system: str | None = None
+    display_name: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class V4KeywordDefinition:
+    """Application-scoped keyword definition with its coded value items."""
+
+    code: str | None = None
+    code_system: str | None = None
+    status_code: str | None = None
+    values: tuple[V4KeywordValue, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class V4SubmissionUnit:
     """Normalized submission-unit data extracted from a v4.0 XML message."""
 
@@ -73,3 +92,4 @@ class V4Message:
     source_xml: Path | None = None
     metadata: Mapping[str, str] = field(default_factory=dict)
     implementation_guide_version: str | None = None
+    keyword_definitions: tuple[V4KeywordDefinition, ...] = ()
