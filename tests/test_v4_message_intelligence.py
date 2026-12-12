@@ -52,7 +52,7 @@ def _xml_message(
       <controlActProcess><subject><submissionUnit>
         <id root="unit-1"/>
         <code code="regional_sub_unit_type_1" codeSystem="2.16.840.1.113883.3.989.x.x.x"/>
-        <component><priorityNumber value="3">
+        <component><priorityNumber value="3"/>
           <contextOfUse>
             <id root="{context_id}"/>
             <code code="{code}" codeSystem="{ICH_COU_OID}"/>
@@ -60,7 +60,7 @@ def _xml_message(
             {related}
             {reference}
           </contextOfUse>
-        </priorityNumber></component>
+        </component>
         <componentOf1><sequenceNumber value="1"/><submission><componentOf><application>
           <id><item root="application-1" extension="APP-001"/></id>
           {document}
@@ -454,7 +454,7 @@ def test_v4_relationship_checker_does_not_require_legacy_leaf_document_entity():
     assert "ICH4-COU-007" not in {finding.rule_id for finding in result.findings}
 
 
-def test_v4_lifecycle_allows_resubmission_of_previously_suspended_context():
+def test_v4_lifecycle_rejects_related_reference_to_previously_suspended_context():
     first = _message(
         [_context("cou-1", "doc-1")],
         [V4DocumentReference("doc-1")], "m1", 1,
@@ -469,8 +469,8 @@ def test_v4_lifecycle_allows_resubmission_of_previously_suspended_context():
 
     result = analyze_v4_lifecycle([first, suspended, resubmitted])
 
-    assert result.final_context_status == {"cou-1": "obsolete", "cou-2": "active"}
-    assert not result.findings
+    assert result.final_context_status == {"cou-1": "suspended"}
+    assert "ICH4-LC-006" in {finding.rule_id for finding in result.findings}
 
 
 def test_validate_and_parse_requires_matching_ich_implementation_guide_release(tmp_path: Path):
@@ -512,3 +512,60 @@ def test_validate_and_parse_requires_matching_ich_implementation_guide_release(t
             implementation_guide_version="1.6",
             required_implementation_guide_version="1.7",
         )
+
+
+def test_v4_history_rules_accept_valid_sequence_and_context_group_replacement():
+    from open_ectd_validator.v4.lifecycle import validate_v4_history_rules
+
+    first = _message(
+        [_context("cou-old", "doc-old", code="ich_2.5", keywords={"ICH|kind": "kind"})],
+        [V4DocumentReference("doc-old")], "m1", 1,
+    )
+    replacement = _message(
+        [_context("cou-new", "doc-new", code="ich_2.5", related=("cou-old",),
+                  keywords={"ICH|kind": "kind"})],
+        [V4DocumentReference("doc-new")], "m2", 2,
+    )
+    assert validate_v4_history_rules([first, replacement]) == ()
+
+
+def test_v4_history_rules_detect_context_group_mismatch_and_unknown_related_context():
+    from open_ectd_validator.v4.lifecycle import validate_v4_history_rules
+
+    first = _message(
+        [_context("cou-old", "doc-old", code="ich_2.5")],
+        [V4DocumentReference("doc-old")], "m1", 1,
+    )
+    mismatch = _message(
+        [_context("cou-new", "doc-new", code="ich_2.4", related=("cou-old",))],
+        [V4DocumentReference("doc-new")], "m2", 2,
+    )
+    unresolved = _message(
+        [_context("cou-third", "doc-third", related=("not-submitted",))],
+        [V4DocumentReference("doc-third")], "m3", 3,
+    )
+
+    findings = validate_v4_history_rules([first, mismatch, unresolved])
+    rule_ids = {finding.rule_id for finding in findings}
+    assert "eCTD4-025" in rule_ids
+    assert "eCTD4-026" in rule_ids
+
+
+def test_v4_history_rules_check_initial_and_unique_sequence_numbers():
+    from open_ectd_validator.v4.lifecycle import validate_v4_history_rules
+
+    first = _message([_context("cou-1", "doc-1")], [V4DocumentReference("doc-1")], "m1", 2)
+    duplicate = _message([_context("cou-2", "doc-2")], [V4DocumentReference("doc-2")], "m2", 2)
+    rule_ids = {finding.rule_id for finding in validate_v4_history_rules([first, duplicate])}
+    assert "eCTD4-014" in rule_ids
+    assert "eCTD4-015" in rule_ids
+
+
+def test_v4_history_rules_require_suspended_context_to_exist_and_be_active():
+    from open_ectd_validator.v4.lifecycle import validate_v4_history_rules
+
+    unknown_suspension = _message(
+        [_context("never-seen", None, status="suspended")], message_id="m1", sequence=1
+    )
+    findings = validate_v4_history_rules([unknown_suspension])
+    assert "eCTD4-080" in {finding.rule_id for finding in findings}
