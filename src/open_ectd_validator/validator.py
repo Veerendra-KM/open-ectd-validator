@@ -289,8 +289,8 @@ def _check_sequence_checksum(sequence_dir: Path, submission_root: Path) -> list[
         return [
             Finding(
                 rule_id="MD5-000",
-                severity="INFO",
-                message="No index-md5.txt was found; checksum verification was not performed for this sequence.",
+                severity="WARNING",
+                message="No index-md5.txt was found; the sequence index checksum could not be verified.",
                 path=_relative_path(sequence_dir, submission_root),
                 recommendation="If the applicable submission specification requires this file, include it and verify the expected format.",
             )
@@ -348,6 +348,66 @@ def _check_sequence_checksum(sequence_dir: Path, submission_root: Path) -> list[
     return []
 
 
+
+def _check_unreferenced_module_files(
+    sequence_dir: Path,
+    submission_root: Path,
+) -> list[Finding]:
+    """Report unreferenced files in CTD module folders as informational candidates."""
+    import os
+
+    index_file = sequence_dir / "index.xml"
+    try:
+        document = etree.parse(str(index_file), _safe_xml_parser())
+    except (etree.XMLSyntaxError, OSError):
+        return []
+    referenced: set[Path] = set()
+    for leaf in document.xpath("//*[local-name()='leaf']"):
+        href = leaf.get("{http://www.w3.org/1999/xlink}href") or leaf.get("href")
+        if not href:
+            continue
+        parsed = urlsplit(href)
+        if parsed.scheme or parsed.netloc:
+            continue
+        target = (sequence_dir / unquote(parsed.path)).resolve()
+        try:
+            target.relative_to(sequence_dir.resolve())
+        except ValueError:
+            continue
+        referenced.add(target)
+
+    findings: list[Finding] = []
+    module_roots = [
+        child for child in sequence_dir.iterdir()
+        if child.is_dir() and not child.is_symlink()
+        and child.name.casefold() in {"m1", "m2", "m3", "m4", "m5"}
+    ]
+    for module_root in module_roots:
+        for current, directories, filenames in os.walk(module_root, followlinks=False):
+            current_path = Path(current)
+            directories[:] = [
+                name for name in directories
+                if not (current_path / name).is_symlink()
+            ]
+            for filename in filenames:
+                candidate = current_path / filename
+                if candidate.is_symlink() or filename.startswith("."):
+                    continue
+                resolved = candidate.resolve()
+                if resolved in referenced or not candidate.is_file():
+                    continue
+                findings.append(Finding(
+                    rule_id="SEQ-004", severity="INFO",
+                    message="A file in a CTD module folder is not referenced by a leaf in this sequence index.",
+                    path=_relative_path(candidate, submission_root),
+                    recommendation="Confirm whether this is an intentionally unreferenced support file or whether a leaf reference is missing. This is an informational orphan candidate, not an automatic validation failure.",
+                    category="Sequence package integrity",
+                    source="Open eCTD Validator independent package inventory",
+                    technical_detail=f"sequence={sequence_dir.name}; module={module_root.name}",
+                ))
+    return findings
+
+
 def _check_sequence_structure(root: Path, directories: tuple[Path, ...]) -> list[Finding]:
     """Inspect immediate child folders that use four-digit sequence names."""
     findings: list[Finding] = []
@@ -403,6 +463,7 @@ def _check_sequence_structure(root: Path, directories: tuple[Path, ...]) -> list
         findings.extend(_check_sequence_checksum(sequence_dir, root))
         if index_file.is_file():
             findings.extend(_check_duplicate_leaf_ids(index_file, root))
+            findings.extend(_check_unreferenced_module_files(sequence_dir, root))
 
     for previous, current in zip(numbers, numbers[1:]):
         if current - previous > 1:
