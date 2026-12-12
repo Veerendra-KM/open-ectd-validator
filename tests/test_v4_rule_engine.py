@@ -171,7 +171,7 @@ def test_package_validator_enforces_ich_filename_and_folder_limits(tmp_path: Pat
     package = tmp_path / "package"
     sequence_folder = package / "1"
     long_folder = "f" * 65
-    long_name = "d" * 60 + ".pdf"
+    long_name = "d" * 61 + ".pdf"
     target = sequence_folder / long_folder / long_name
     target.parent.mkdir(parents=True)
     target.write_bytes(b"file")
