@@ -387,80 +387,100 @@ def validate_v4_ich_rules(
     schema_file: str | Path | None = None,
     schema_package_root: str | Path | None = None,
 ) -> V4RuleEngineResult:
-    """Execute implemented ICH common checks from the selected rule catalogue.
+    """Execute the configured ICH Appendix 2 checks.
 
-    This release executes rules transcribed from the accessible v1.5 Appendix 2
-    baseline. It reports the catalogue's release-verification status and does
-    not silently relabel those rules as v1.7.
+    The rule pack records its own source guide version and release verification
+    status. The operator-selected target version is never used to relabel
+    older source text as a verified current rule set.
     """
     payload, rules = load_v4_rule_catalog(catalog_path)
     path = Path(xml_file)
+    source_version = str(payload.get("source_guide_version", "unknown"))
+    pack_id = str(payload.get("rule_pack_id", "ICH-v4-Appendix-2"))
+    release_status = str(payload.get("release_verification", "unverified"))
+
     try:
         root = etree.parse(str(path), _xml_parser()).getroot()
     except (OSError, etree.XMLSyntaxError) as exc:
         finding = V4RuleFinding(
             "eCTD4-001", "error", "Schema",
             f"Message is not well-formed XML 1.0: {exc}", str(path),
-            str(payload.get("source_guide_version", "unknown")), "all messages",
+            source_version, "all messages",
         )
         return V4RuleEngineResult(
-            str(payload.get("rule_pack_id", "ICH-v4-Appendix-2")),
-            str(payload.get("source_guide_version", "unknown")),
-            target_implementation_guide_version,
-            str(payload.get("release_verification", "unverified")),
-            False, (finding,), ("eCTD4-001",), (),
+            pack_id, source_version, target_implementation_guide_version,
+            release_status, False, (finding,), ("eCTD4-001",), (),
         )
+
+    if (schema_file is None) != (schema_package_root is None):
+        raise ValueError("Provide both schema_file and schema_package_root, or neither.")
 
     schema_validated = False
     schema_findings: list[V4RuleFinding] = []
-    if (schema_file is None) != (schema_package_root is None):
-        raise ValueError("Provide both schema_file and schema_package_root, or neither.")
     if schema_file is not None and schema_package_root is not None:
         from .schema import load_v4_schema, validate_v4_message
-        schema = load_v4_schema(schema_file, package_root=schema_package_root)
-        schema_errors = validate_v4_message(path, schema)
+        selected_schema = load_v4_schema(schema_file, package_root=schema_package_root)
+        schema_errors = validate_v4_message(path, selected_schema)
         schema_validated = True
         for detail in schema_errors:
             schema_findings.append(V4RuleFinding(
                 "eCTD4-002", "error", "Schema",
                 f"Message is not valid against the selected ICH RPS schema: {detail}",
-                str(path), str(payload.get("source_guide_version", "unknown")),
-                "selected local ICH schema package",
+                str(path), source_version, "selected local ICH schema package",
             ))
 
     units, submission, application = _message_components(root)
-    unit = units[0] if len(units) == 1 else (units[0] if units else None)
+    unit = units[0] if units else None
     findings: list[V4RuleFinding] = list(schema_findings)
-    executed: list[str] = []
+    executed: list[str] = ["eCTD4-001"]
     skipped: list[str] = []
-    root_path = Path(submission_root).resolve() if submission_root is not None else None
+    package_rule_ids = {
+        "eCTD4-051", "eCTD4-059", "eCTD4-060", "eCTD4-061",
+        "eCTD4-062", "eCTD4-063", "eCTD4-064", "eCTD4-065",
+        "eCTD4-066", "eCTD4-067", "eCTD4-074",
+    }
 
     for rule in rules:
+        if rule.rule_id in {"eCTD4-001", "eCTD4-002"} or rule.rule_id in package_rule_ids:
+            continue
         if rule.status != "implemented":
             skipped.append(rule.rule_id)
             continue
-        if rule.rule_id == "eCTD4-005":
-            failures = _rule_check(rule.evaluator, root, unit, submission, application, root_path)
-        elif rule.rule_id == "eCTD4-051" and root_path is None:
-            skipped.append(rule.rule_id)
-            continue
-        else:
-            failures = _rule_check(rule.evaluator, root, unit, submission, application, root_path)
+        failures = _rule_check(
+            rule.evaluator, root, unit, submission, application,
+            Path(submission_root).resolve() if submission_root is not None else None,
+        )
         executed.append(rule.rule_id)
-        for message, xml_path in failures:
+        for message_text, xml_path in failures:
             findings.append(V4RuleFinding(
-                rule.rule_id, "error", rule.category, message, xml_path,
-                str(payload.get("source_guide_version", "unknown")),
-                rule.applicability,
+                rule.rule_id, "error", rule.category, message_text, xml_path,
+                source_version, rule.applicability,
             ))
 
+    if schema_validated:
+        executed.append("eCTD4-002")
+    else:
+        skipped.append("eCTD4-002")
+
+    if submission_root is not None:
+        from .package_validation import validate_v4_submission_package
+        package_findings = validate_v4_submission_package(submission_root, path)
+        executed.extend(sorted(package_rule_ids))
+        for item in package_findings:
+            findings.append(V4RuleFinding(
+                item.rule_id, item.severity, item.category, item.message,
+                item.path, source_version, "selected submission package root",
+            ))
+    else:
+        skipped.extend(sorted(package_rule_ids))
+
     return V4RuleEngineResult(
-        rule_pack_id=str(payload.get("rule_pack_id", "ICH-v4-Appendix-2")),
-        source_guide_version=str(payload.get("source_guide_version", "unknown")),
+        rule_pack_id=pack_id,
+        source_guide_version=source_version,
         target_guide_version=target_implementation_guide_version,
-        release_verification=str(payload.get("release_verification", "unverified")),
+        release_verification=release_status,
         schema_validated_separately=schema_validated,
         findings=tuple(findings),
-        executed_rule_ids=tuple(executed),
-        skipped_rule_ids=tuple(skipped),
+        executed_rule_ids=tuple(dict.fromkeys(executed)),
+        skipped_rule_ids=tuple(dict.fromkeys(skipped)),
     )
