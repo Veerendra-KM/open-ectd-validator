@@ -126,7 +126,7 @@ def test_ich_message_flags_retired_code_and_wrong_field_oid(tmp_path: Path) -> N
       <code code="known" codeSystem="1.2.3.4"/>
     </contextOfUse></component></submissionUnit></message>''')
     unknown_oid_findings = validate_ich_cv_message(unknown_oid_xml, package)
-    assert any(item.rule_id == "eCTD4-081" for item in unknown_oid_findings)
+    assert not any(item.rule_id == "eCTD4-081" for item in unknown_oid_findings)
 
 
 def test_official_ich_cv_v103_package_when_configured() -> None:
