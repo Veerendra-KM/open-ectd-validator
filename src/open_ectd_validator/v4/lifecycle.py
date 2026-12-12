@@ -402,6 +402,25 @@ def validate_v4_history_rules(messages: Iterable[V4Message]) -> tuple[V4Finding,
                 ))
             seen_sequences.add(sequence)
 
+        prior_keyword_display_names: dict[tuple[str | None, str | None, str | None, str | None], str | None] = {}
+        for message in history:
+            for definition in message.keyword_definitions:
+                for value in definition.values:
+                    key = (
+                        definition.code_system, definition.code,
+                        value.code_system, value.code,
+                    )
+                    if key in prior_keyword_display_names:
+                        previous_display = prior_keyword_display_names[key]
+                        if value.display_name != previous_display:
+                            findings.append(V4Finding(
+                                "eCTD4-068", "error",
+                                "Keyword Definition displayName differs from the value previously submitted "
+                                f"for keyword type {definition.code!r} and value {value.code!r}.",
+                            ))
+                    else:
+                        prior_keyword_display_names[key] = value.display_name
+
     mapping = {
         "ICH4-LC-007": "eCTD4-025",
         "ICH4-LC-005": "eCTD4-026",
