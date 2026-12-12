@@ -769,3 +769,27 @@ Applicability decisions are Pending, Applicable, Not Applicable or Needs Assessm
 The traceability matrix reports regulatory changes, linked applications/documents, document versions, review decision, implementation owner/status and evidence count. Filters are available in the engine API, and a self-contained HTML report can be exported. Registry writes use an atomic temporary-file replacement. Re-importing the same source comparison is idempotent by comparison/source fingerprint; repeated application/document links are deduplicated.
 
 This is a local single-user registry, not a concurrent multi-user collaboration platform. Audit history is operational and not tamper-proof. User-entered document versions do not prove deployed content identity unless corroborated by evidence. A link does not establish legal applicability, regulatory impact, a deadline or authority acceptance. Verified implementation is a reviewer workflow state, not regulator approval. No source specification or eCTD package is modified.
+
+
+### ICH Study Tagging File (STF) DTD validation
+
+The desktop validator can optionally validate conventionally named `stf-*.xml` documents beneath detected four-digit sequence folders against a separately selected local ICH STF DTD. STF validation is intentionally separate from the eCTD backbone `index.xml` DTD check.
+
+The currently supported reference package is **ICH STF DTD 2.2**, listed by FDA for eCTD v3.2.2 submissions. The ICH STF specification describes the `ectd:study` root, the `dtd-version` attribute, and the `stf-<study-id>.xml` naming convention. The published MD5 for the ICH STF DTD is `0972c10a4dadf3df5d2f41b2026a4a5c`; the validator reports whether the selected DTD file matches this digest. The FDA standards table separately lists the backbone specification 3.2.2, STF specification 2.6.1, and ICH-STF DTD 2.2. The current FDA validation criteria include STF version consistency criteria 1765 and 1782.
+
+Implemented checks:
+- Local DTD validation for detected `stf-*.xml` files only. Ordinary XML files are not assumed to be STF documents.
+- Offline-only DTD loading with local companion-module checks. Network DTD references and dependencies escaping the selected package are rejected.
+- DTD package checksum provenance against the published ICH digest.
+- An independent version metadata pre-check comparing the STF XML `dtd-version` with the referencing backbone leaf's `version` attribute.
+- Informational coverage when no conventionally named STF files are detected. STF absence is not automatically treated as an error because applicability is regional and submission-specific.
+
+To run it, select the **ICH STF DTD v2.2** separately in the desktop application. Keep its companion files in their original relative locations. The ICH backbone DTD and STF DTD are distinct packages and must not be interchanged.
+
+**Limitations:** the current STF adapter targets DTD 2.2 and the documented filename convention. It does not implement every FDA STF validation criterion, all regional applicability rules, the STF controlled-vocabulary catalogue, or a complete cross-document study-tag consistency engine. The leaf-version comparison is a conservative metadata pre-check, not a complete implementation of FDA criteria 1765/1782. No submission content is changed.
+
+Primary references:
+- ICH, [Study Tagging File Specification and Related Files](https://admin.ich.org/page/study-tagging-file-specification-and-related-files) (published DTD checksum and package files).
+- ICH, [The eCTD Backbone Files Specification for Study Tagging Files v2.6.1](https://admin.ich.org/sites/default/files/inline-files/STFV2-6-1_0.pdf) (STF structure and naming convention).
+- FDA, [eCTD Submission Standards for eCTD v3.2.2 and Regional M1](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1) (current supported package versions).
+- FDA, [Specifications for eCTD Validation Criteria, version 4.7](https://www.fda.gov/media/87056/download) (STF criteria 1765 and 1782).
