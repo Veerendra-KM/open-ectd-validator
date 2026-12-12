@@ -1,0 +1,84 @@
+manifest:
+  id: FDA-ECTD-3.2.2-PACKAGE-BASELINE
+  title: FDA eCTD v3.2.2 and Regional Module 1 reference package baseline
+  checked_on: "2026-12-12"
+  status: reference_snapshot
+  notes:
+    - Versions are transcribed from the FDA eCTD v3.2.2 standards page as checked on the date above.
+    - This manifest is a version inventory, not a downloadable or bundled regulatory package.
+    - A checksum is recorded only where the issuing standards body publishes one for the exact resource.
+    - Regional applicability and future FDA updates must be rechecked before each controlled release.
+  sources:
+    - id: FDA-ECTD-322-STANDARDS
+      title: FDA eCTD Submission Standards for eCTD v3.2.2 and Regional M1
+      url: https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v322-and-regional-m1
+    - id: ICH-ECTD-322
+      title: ICH eCTD v3.2.2 Specification and Related Files
+      url: https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/
+    - id: ICH-STF
+      title: ICH Study Tagging File Specification and Related Files
+      url: https://ich.org/guidelines-products/estri/study-tagging-file-specification-and-related-files/
+    - id: FDA-CRITERIA
+      title: FDA Specifications for eCTD Validation Criteria
+      url: https://www.fda.gov/media/87056/download
+  resources:
+    - id: ICH-ECTD-BACKBONE
+      name: ICH eCTD backbone DTD
+      version: "3.2.2"
+      type: DTD
+      md5: 1d6f631cc6b6357f0f4fe378e5f79a27
+      source_id: ICH-ECTD-322
+      executable_support: local_index_dtd_validation
+    - id: ICH-STF-SPEC
+      name: ICH Study Tagging File specification
+      version: "2.6.1"
+      type: specification
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: reference_and_stf_dtd_validation
+    - id: ICH-STF-DTD
+      name: ICH Study Tagging File DTD
+      version: "2.2"
+      type: DTD
+      md5: 0972c10a4dadf3df5d2f41b2026a4a5c
+      source_id: ICH-STF
+      executable_support: local_stf_dtd_validation
+    - id: ICH-STF-STYLESHEET
+      name: ICH STF stylesheet
+      version: "2.3"
+      type: stylesheet
+      md5: 92bfeb4cb358a4af786317a0da2309c5
+      source_id: ICH-STF
+      executable_support: not_validated
+    - id: FDA-TECH-CONFORMANCE
+      name: FDA eCTD Technical Conformance Guide
+      version: "1.9"
+      type: guidance
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: reference_only
+    - id: FDA-VALIDATION-CRITERIA
+      name: FDA eCTD Validation Criteria
+      version: "4.7"
+      effective_date: "2026-10-16"
+      type: validation_criteria
+      source_id: FDA-CRITERIA
+      executable_support: partial_independent_prechecks
+    - id: FDA-US-REGIONAL-DTD
+      name: FDA US Regional DTD
+      version: "3.3"
+      type: DTD
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: selected_local_dtd_support_only
+    - id: FDA-REGIONAL-M1
+      name: FDA Regional Module 1 specification
+      version: "2.6"
+      type: specification
+      source_id: FDA-ECTD-322-STANDARDS
+      executable_support: partial_presence_prechecks
+    - id: FDA-VALID-VALUES
+      name: FDA valid-values.xml
+      version: "6.0"
+      effective_date: "2025-02-18"
+      type: controlled_vocabulary
+      md5: 797b4110bddb6d3cb4ad3869ffccb53c
+      source_id: ICH-STF
+      executable_support: not_yet_integrated
