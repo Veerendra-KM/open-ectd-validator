@@ -1,4 +1,8 @@
 # Mapping release 1.0
+# The ICH CoU OID and ich_2.5 example are documented in ICH eCTD v4.0
+# Support Documentation v1.6, section 6 (Controlled Vocabularies).
+# The current ICH IG/CV package baseline is tracked in
+# profiles/ectd_v4_0_package_manifest.yaml.
 # Only the ICH Context of Use code list is pre-mapped here. Regional, HL7,
 # sender-defined and other ICH fields must be added from the matching
 # implementation guide and official code-list package before validation.
