@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PORP_IN000001UV xmlns="urn:hl7-org:v3" ITSVersion="XML_1.0">
+  <id root="e8f3d6aa-1a7c-45bc-a80e-00e25f8d9a01"/>
+  <creationTime value="20261212120000"/>
+  <interactionId root="2.16.840.1.113883.1.6" extension="PORP_IN000001UV"/>
+  <processingCode code="P"/>
+  <processingModeCode code="T"/>
+  <acceptAckCode code="AL"/>
+  <receiver typeCode="RCV">
+    <device classCode="DEV" determinerCode="INSTANCE"><id/></device>
+  </receiver>
+  <sender typeCode="SND">
+    <device classCode="DEV" determinerCode="INSTANCE"><id/></device>
+  </sender>
+  <controlActProcess classCode="CACT" moodCode="EVN">
+    <subject typeCode="SUBJ">
+      <submissionUnit>
+        <id root="e8f3d6aa-1a7c-45bc-a80e-00e25f8d9a01"/>
+        <code code="regional_sub_unit_1" codeSystem="2.16.840.1.113883.3.989.1.1"/>
+        <statusCode code="active"/>
+        <component>
+          <priorityNumber value="1"/>
+          <contextOfUse>
+            <id root="d5a7e9e5-85d4-43c5-83e2-70c48a3f9f80"/>
+            <code code="ich_2.5" codeSystem="2.16.840.1.113883.3.989.2.2.1.1.1"/>
+            <statusCode code="active"/>
+            <derivedFrom><documentReference><id root="f8c20b85-4b31-4c54-91f8-cf8e3f5b72b0"/></documentReference></derivedFrom>
+          </contextOfUse>
+        </component>
+        <componentOf1>
+          <sequenceNumber value="1"/>
+          <submission>
+            <id><item root="f63a74aa-fdc1-4b98-8cb0-62d9ad50f01a"/></id>
+            <code code="ich_submission_type_1" codeSystem="2.16.840.1.113883.3.989.1.2"/>
+            <componentOf>
+              <application>
+                <id><item root="d0f4b2e2-8c9d-4e17-a65b-2c7f4a4a6b2c"/></id>
+                <code code="ich_application_type_1" codeSystem="2.16.840.1.113883.3.989.1.3"/>
+                <component>
+                  <document>
+                    <id root="f8c20b85-4b31-4c54-91f8-cf8e3f5b72b0"/>
+                    <title value="Clinical overview"/>
+                    <text mediaType="application/pdf" integrityCheckAlgorithm="SHA256">
+                      <reference value="m2/clinical.pdf"/>
+                      <integrityCheck>0123456789abcdef</integrityCheck>
+                    </text>
+                  </document>
+                </component>
+              </application>
+            </componentOf>
+          </submission>
+        </componentOf1>
+      </submissionUnit>
+    </subject>
+  </controlActProcess>
+</PORP_IN000001UV>
