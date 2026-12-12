@@ -196,3 +196,23 @@ def test_v4_vocabulary_registry_keeps_multiple_versions_without_fallback() -> No
     assert registry.validate("submission-type", "legacy", version="6.0") is None
     assert registry.validate("submission-type", "legacy", version="7.0") is not None
     assert "Multiple versions" in registry.validate("submission-type", "original").message
+
+
+def test_v4_schema_package_accepts_ich_v17_multicacheschemas_layout(tmp_path: Path) -> None:
+    core = tmp_path / "coreschemas"
+    multicache = tmp_path / "multicacheschemas"
+    core.mkdir()
+    multicache.mkdir()
+    (core / "types.xsd").write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>',
+        encoding="utf-8",
+    )
+    entry = multicache / "PORP_IN000001UV.xsd"
+    entry.write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>',
+        encoding="utf-8",
+    )
+    package = inspect_schema_package(tmp_path)
+    assert package.schemas.name == "multicacheschemas"
+    assert len(package.xsd_files) == 2
+    load_v4_schema(entry, package_root=package.root)
