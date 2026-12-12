@@ -62,7 +62,7 @@ rules:
   - {rule_id: eCTD4-046, category: Business Rule, title: Document identifier unique, evaluator: document_id_unique, source_page: 119, applicability: all messages, status: implemented}
   - {rule_id: eCTD4-047, category: Business Rule, title: Document title required, evaluator: document_title_required, source_page: 119, applicability: all messages, status: implemented}
   - {rule_id: eCTD4-048, category: Business Rule, title: Document checksum required, evaluator: document_checksum_required, source_page: 119, applicability: all document additions except title-only update, status: implemented}
-  - {rule_id: eCTD4-049, category: Business Rule, title: Document checksum valid, evaluator: document_checksum_valid, source_page: 120, applicability: checksum algorithm and document bytes, status: not_implemented}
+  - {rule_id: eCTD4-049, category: Business Rule, title: Document checksum valid, evaluator: document_checksum_valid, source_page: 120, applicability: SHA256 syntax pre-check only; byte comparison is eCTD4-064, status: partial}
   - {rule_id: eCTD4-050, category: Business Rule, title: Document path required, evaluator: document_path_required, source_page: 120, applicability: all document additions except title-only update, status: implemented}
   - {rule_id: eCTD4-051, category: Business Rule, title: Document path exists, evaluator: package_document_path, source_page: 120, applicability: selected submission package root, status: requires_submission_root}
 
@@ -74,7 +74,7 @@ rules:
   - {rule_id: eCTD4-064, category: Business Rule, title: Document checksum value is valid, evaluator: package_document_checksum, source_page: 123, applicability: selected submission package root and SHA256 files, status: requires_submission_root}
   - {rule_id: eCTD4-065, category: Business Rule, title: File name length is met, evaluator: package_filename_length, source_page: 123, applicability: selected submission package root, status: requires_submission_root}
   - {rule_id: eCTD4-066, category: Business Rule, title: Folder name length is met, evaluator: package_folder_length, source_page: 123, applicability: selected submission package root, status: requires_submission_root}
-  - {rule_id: eCTD4-067, category: Business Rule, title: Folder path length is met, evaluator: package_path_length, source_page: 124, applicability: selected submission package root, status: requires_submission_root}
+  - {rule_id: eCTD4-067, category: Business Rule, title: Folder path length is met, evaluator: package_path_length, source_page: 124, applicability: selected submission package root; first-level regional folder inclusion is not yet independently resolved, status: partial}
   - {rule_id: eCTD4-069, category: Business Rule, title: Unassociated file found, evaluator: package_unassociated_file, source_page: 124, applicability: complete regional package inventory, status: not_implemented}
   - {rule_id: eCTD4-074, category: Business Rule, title: Folder path contains only allowable special characters, evaluator: package_path_characters, source_page: 124, applicability: selected submission package root, status: requires_submission_root}
 
@@ -96,7 +96,7 @@ rules:
   - {rule_id: eCTD4-079, category: Business Rule, title: Controlled vocabulary code value is active, evaluator: controlled_vocabulary_code_active, source_page: 112, applicability: exact ICH or regional controlled vocabulary release, status: requires_regional_data}
   - {rule_id: eCTD4-080, category: Business Rule, title: Suspended Context of Use previously existed and was active, evaluator: suspended_context_history, source_page: 115, applicability: prior sequence and forward compatibility history, status: requires_history}
   - {rule_id: eCTD4-081, category: Business Rule, title: Context of Use code system is a valid OID, evaluator: context_codesystem_oid, source_page: 115, applicability: OID syntax only; registered-code-system membership requires a source inventory, status: partial}
-  - {rule_id: eCTD4-082, category: Business Rule, title: Every new Document identifier is referenced by a Context of Use, evaluator: document_referenced_by_context, source_page: 120, applicability: all new document objects in message, status: implemented}
+  - {rule_id: eCTD4-082, category: Business Rule, title: Every new Document identifier is referenced by a Context of Use, evaluator: document_referenced_by_context, source_page: 120, applicability: current-message linkage pre-check; prior-document state requires history, status: partial}
   - {rule_id: eCTD4-083, category: Business Rule, title: Keyword Definition code system is a valid OID, evaluator: keyword_definition_codesystem_oid, source_page: 122, applicability: OID syntax and registered code-system inventory, status: partial}
   - {rule_id: eCTD4-084, category: Business Rule, title: Message Header contains valid ICH and Regional IG OID values, evaluator: message_header_ig_oids, source_page: 124, applicability: selected ICH and regional implementation guide configuration, status: requires_regional_data}
   - {rule_id: eCTD4-085, category: Business Rule, title: Document updateMode R is not combined with document content attribute updates, evaluator: document_replace_update_exclusive, source_page: 120, applicability: document update messages, status: implemented}
