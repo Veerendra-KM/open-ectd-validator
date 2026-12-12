@@ -341,3 +341,81 @@ def test_v4_lifecycle_supports_many_to_one_replacement():
         "cou-new": "active",
     }
     assert not result.findings
+
+
+def test_v4_regression_runner_checks_schema_and_relationship_expectations(tmp_path: Path):
+    import yaml
+
+    from open_ectd_validator.v4.regression import run_v4_regression_suite
+
+    package_root = tmp_path / "official-package"
+    core = package_root / "coreschemas"
+    schema_dir = package_root / "schema"
+    core.mkdir(parents=True)
+    schema_dir.mkdir()
+    schema_file = schema_dir / "message.xsd"
+    schema_file.write_text(
+        """<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+          targetNamespace="urn:hl7-org:v3" xmlns="urn:hl7-org:v3"
+          elementFormDefault="qualified">
+          <xs:element name="PORP_IN000001UV">
+            <xs:complexType><xs:sequence>
+              <xs:any minOccurs="0" maxOccurs="unbounded"
+                namespace="##any" processContents="lax"/>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+        </xs:schema>""",
+        encoding="utf-8",
+    )
+    fixtures = tmp_path / "fixtures"
+    fixtures.mkdir()
+    (fixtures / "valid.xml").write_text(_xml_message(), encoding="utf-8")
+    (fixtures / "dangling.xml").write_text(
+        _xml_message(include_document=False), encoding="utf-8"
+    )
+    (fixtures / "schema-invalid.xml").write_text(
+        '<Wrong xmlns="urn:hl7-org:v3"/>', encoding="utf-8"
+    )
+    manifest = fixtures / "manifest.yaml"
+    manifest.write_text(yaml.safe_dump({
+        "implementation_guide_version": "1.7",
+        "fixtures": [
+            {"id": "valid", "path": "valid.xml", "expected_schema_valid": True,
+             "expected_relationship_rule_ids": []},
+            {"id": "dangling-document", "path": "dangling.xml",
+             "expected_schema_valid": True,
+             "expected_relationship_rule_ids": ["ICH4-COU-007"]},
+            {"id": "invalid-schema", "path": "schema-invalid.xml",
+             "expected_schema_valid": False,
+             "expected_relationship_rule_ids": []},
+        ],
+    }), encoding="utf-8")
+
+    result = run_v4_regression_suite(
+        manifest, schema_file, package_root,
+        selected_implementation_guide_version="1.7",
+    )
+
+    assert result.passed
+    assert result.passed_count == 3
+    assert result.failed_count == 0
+    assert len(result.schema_package_sha256) == 64
+
+
+def test_v4_regression_runner_rejects_implementation_guide_release_mismatch(tmp_path: Path):
+    import yaml
+    import pytest
+
+    from open_ectd_validator.v4.regression import run_v4_regression_suite
+
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text(yaml.safe_dump({
+        "implementation_guide_version": "1.7",
+        "fixtures": [{"id": "one", "path": "one.xml", "expected_schema_valid": True}],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="release mismatch"):
+        run_v4_regression_suite(
+            manifest, tmp_path / "message.xsd", tmp_path,
+            selected_implementation_guide_version="1.6",
+        )
