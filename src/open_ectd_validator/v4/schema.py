@@ -21,59 +21,72 @@ class V4SchemaPackage:
     package_sha256: str
 
 
-class _PackageResolver(etree.Resolver):
-    """Resolve schema imports/includes within one trusted local package root."""
-
-    def __init__(self, package_root: Path, entry_file: Path | None = None) -> None:
-        super().__init__()
-        self.package_root = package_root.resolve()
-        self.entry_file = entry_file.resolve() if entry_file is not None else None
-
-    def resolve(self, url, pubid, context):
-        parsed = urlsplit(url)
-        if parsed.scheme or parsed.netloc:
-            raise OSError(f"Network schema dependency is prohibited: {url}")
-        raw_path = unquote(parsed.path)
-        if self.entry_file is not None and Path(raw_path).resolve() == self.entry_file:
-            return self.resolve_filename(str(self.entry_file), context)
-        if not raw_path or Path(raw_path).is_absolute():
-            raise OSError(f"Absolute or empty schema dependency is prohibited: {url}")
-        base_url = getattr(context, "url", None)
-        if base_url and base_url.startswith("file://"):
-            base_dir = Path(unquote(urlsplit(base_url).path)).parent
-        elif base_url:
-            base_dir = Path(base_url).parent
-        else:
-            base_dir = self.package_root
-        unresolved = base_dir / raw_path
-        cursor = base_dir
-        for part in Path(raw_path).parts:
-            if part in {"", "."}:
-                continue
-            cursor = cursor / part
-            if cursor.is_symlink():
-                raise OSError(f"Symlinked schema dependency is prohibited: {url}")
-        candidate = unresolved.resolve()
-        try:
-            candidate.relative_to(self.package_root)
-        except ValueError as exc:
-            raise OSError(f"Schema dependency escapes package root: {url}") from exc
-        if not candidate.is_file():
-            raise OSError(f"Local schema dependency is missing: {url}")
-        return self.resolve_filename(str(candidate), context)
-
-
-def _local_parser(
-    package_root: Path | None = None,
-    entry_file: Path | None = None,
-) -> etree.XMLParser:
-    parser = etree.XMLParser(
+def _local_parser() -> etree.XMLParser:
+    return etree.XMLParser(
         resolve_entities=False, no_network=True, load_dtd=False,
         recover=False, huge_tree=False,
     )
-    if package_root is not None:
-        parser.resolvers.add(_PackageResolver(package_root, entry_file))
-    return parser
+
+
+def _check_schema_dependency_tree(entry_file: Path, package_root: Path) -> None:
+    """Preflight every XSD include/import/redefine before libxml schema compilation."""
+    visited: set[Path] = set()
+    pending = [entry_file.resolve()]
+    xsd_namespace = "http://www.w3.org/2001/XMLSchema"
+
+    while pending:
+        current = pending.pop()
+        if current in visited:
+            continue
+        visited.add(current)
+        try:
+            current.relative_to(package_root)
+        except ValueError as exc:
+            raise ValueError(f"Schema dependency escapes package root: {current}") from exc
+        if current.is_symlink() or not current.is_file():
+            raise ValueError(f"Schema dependency is missing or unsafe: {current}")
+        try:
+            document = etree.parse(str(current), _local_parser())
+        except (OSError, etree.XMLSyntaxError) as exc:
+            raise ValueError(f"Could not inspect schema dependency {current}: {exc}") from exc
+
+        for node in document.xpath(
+            "//*[namespace-uri()=$ns and local-name()=$name]",
+            ns=xsd_namespace, name="include",
+        ) + document.xpath(
+            "//*[namespace-uri()=$ns and local-name()=$name]",
+            ns=xsd_namespace, name="import",
+        ) + document.xpath(
+            "//*[namespace-uri()=$ns and local-name()=$name]",
+            ns=xsd_namespace, name="redefine",
+        ):
+            location = (node.get("schemaLocation") or "").strip()
+            if not location:
+                if etree.QName(node).localname == "import" and not node.get("namespace"):
+                    raise ValueError("XSD import has neither schemaLocation nor namespace.")
+                continue
+            parsed = urlsplit(location)
+            if parsed.scheme or parsed.netloc or parsed.query or parsed.fragment:
+                raise ValueError(f"Network or non-local schema dependency is prohibited: {location}")
+            raw = unquote(parsed.path)
+            if not raw or Path(raw).is_absolute():
+                raise ValueError(f"Absolute or empty schema dependency is prohibited: {location}")
+            unresolved = current.parent / raw
+            cursor = current.parent
+            for part in Path(raw).parts:
+                if part in {"", "."}:
+                    continue
+                cursor = cursor / part
+                if cursor.is_symlink():
+                    raise ValueError(f"Symlinked schema dependency is prohibited: {location}")
+            dependency = unresolved.resolve()
+            try:
+                dependency.relative_to(package_root)
+            except ValueError as exc:
+                raise ValueError(f"Schema dependency escapes package root: {location}") from exc
+            if not dependency.is_file():
+                raise ValueError(f"Local schema dependency is missing: {location}")
+            pending.append(dependency)
 
 
 def inspect_schema_package(package_root: str | Path) -> V4SchemaPackage:
@@ -131,7 +144,8 @@ def load_v4_schema(
     except ValueError as exc:
         raise ValueError("Selected schema is outside the permitted package root.") from exc
     try:
-        document = etree.parse(str(path), _local_parser(root, entry_file=path))
+        _check_schema_dependency_tree(path, root)
+        document = etree.parse(str(path), _local_parser())
         return etree.XMLSchema(document)
     except (OSError, etree.XMLSyntaxError, etree.XMLSchemaParseError) as exc:
         raise ValueError(f"Could not load the local v4.0 schema: {exc}") from exc
