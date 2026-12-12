@@ -84,6 +84,7 @@ __all__ = [
     "VocabularyFinding",
     "analyze_v4_lifecycle",
     "analyze_v4_relationships",
+    "validate_v4_history_rules",
     "import_genericode",
     "inspect_schema_package",
     "load_v4_schema",
