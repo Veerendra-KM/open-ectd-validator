@@ -309,10 +309,10 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
                         ))
                         invalid_link = True
                         continue
-                    if beginning_statuses.get(related_id) != "active":
+                    if beginning_statuses.get(related_id) not in {"active", "suspended"}:
                         findings.append(V4Finding(
                             "ICH4-LC-006", "error",
-                            f"Related Context of Use is not active and cannot be replaced: {related_id}",
+                            f"Related Context of Use is obsolete or otherwise inactive and cannot be replaced: {related_id}",
                             context_of_use_id=context_id,
                         ))
                         invalid_link = True
