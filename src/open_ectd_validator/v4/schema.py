@@ -43,15 +43,21 @@ class _PackageResolver(etree.Resolver):
             base_dir = Path(base_url).parent
         else:
             base_dir = self.package_root
-        candidate = (base_dir / raw_path).resolve()
+        unresolved = base_dir / raw_path
+        cursor = base_dir
+        for part in Path(raw_path).parts:
+            if part in {"", "."}:
+                continue
+            cursor = cursor / part
+            if cursor.is_symlink():
+                raise OSError(f"Symlinked schema dependency is prohibited: {url}")
+        candidate = unresolved.resolve()
         try:
             candidate.relative_to(self.package_root)
         except ValueError as exc:
             raise OSError(f"Schema dependency escapes package root: {url}") from exc
         if not candidate.is_file():
             raise OSError(f"Local schema dependency is missing: {url}")
-        if candidate.is_symlink():
-            raise OSError(f"Symlinked schema dependency is prohibited: {url}")
         return self.resolve_filename(str(candidate), context)
 
 
@@ -70,7 +76,10 @@ def _local_parser(
 
 def inspect_schema_package(package_root: str | Path) -> V4SchemaPackage:
     """Inspect an extracted ICH package and preserve its required directory layout."""
-    root = Path(package_root).resolve()
+    supplied_root = Path(package_root)
+    if supplied_root.is_symlink():
+        raise ValueError("The schema package root must not be a symbolic link.")
+    root = supplied_root.resolve()
     core = root / "coreschemas"
     schema = root / "schema"
     missing = [
@@ -102,7 +111,10 @@ def load_v4_schema(
     package_root: str | Path | None = None,
 ) -> etree.XMLSchema:
     """Load one explicitly selected XSD and its local dependencies."""
-    path = Path(schema_file).resolve()
+    supplied_path = Path(schema_file)
+    if supplied_path.is_symlink():
+        raise ValueError("The selected schema file must not be a symbolic link.")
+    path = supplied_path.resolve()
     if not path.is_file() or path.suffix.lower() != ".xsd":
         raise ValueError("Select an existing local .xsd schema file.")
     root = Path(package_root).resolve() if package_root is not None else path.parent
