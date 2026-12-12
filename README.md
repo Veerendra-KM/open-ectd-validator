@@ -839,3 +839,36 @@ As of the checked baseline:
 - EU eCTD v4.0 IG v1.3 (December 2026) is identified by EMA as a draft; EU Controlled Vocabularies v4 were published in December 2026. EU validation criteria v1.1 are final.
 
 The harmonized ICH schema and CV packages are not a substitute for authority-specific regional requirements. The current workbench provides executable local schema validation and explicit Genericode code-list loading; it does not yet implement Context of Use graph semantics, complete message-level business validation, FDA Regional M1 rules, EU Regional M1 rules, or full eCTD v4.0 validation criteria. See the versioned reference profiles for their implementation status.
+
+### eCTD v4.0 message parsing, Context of Use intelligence and lifecycle
+
+The next v4.0 layer maps the published HL7 RPS message hierarchy into the v4 domain model. The parser reads the message identifier, application and submission-unit identifiers, sequence number, Context of Use identifiers, code/codeSystem, status, priority, related Context of Use references, Document References, and Document metadata including title, media type, language, file reference and integrity-check metadata. XML parsing is local and hardened against external entities and network access.
+
+The parser is intentionally separate from schema validation. Use validate_and_parse_v4_message(...) to select a local official XSD entry point, enforce an exact declared ICH Implementation Guide release, validate the XML and then map the message. A parsed message is not automatically a schema-valid or regionally valid message.
+
+The relationship analyser checks:
+- Missing and duplicate Context of Use identifiers.
+- Active Context of Use elements without a Document Reference.
+- Suspended Context of Use elements that still carry a Document Reference.
+- Unresolved Document Reference identifiers across the ordered message history.
+- Duplicate Document identifiers, unreferenced declared Documents, duplicate/self Related Context of Use links.
+- Context of Use code/codeSystem metadata gaps.
+
+The lifecycle analyser is v4-specific. It treats lifecycle operations as changes to Context of Use, not to Document entities:
+- A Context of Use can be suspended by submitting its existing identifier with statusCode="suspended".
+- A replacement Context of Use identifies the prior Context of Use through relatedContextOfUse.
+- Replacement preserves the Context of Use code/codeSystem and keyword combination.
+- One-to-one, one-to-many and many-to-one replacement relationships are represented by explicit related identifiers; the engine also supports many-to-many references.
+- Suspended or obsolete Context of Use identifiers cannot be reactivated.
+- Document identifiers can be reused by multiple Context of Use elements and across supplied submission-unit history.
+
+The vocabulary field mapping profile is profiles/ectd_v4_0_vocabulary_field_mappings.yaml. It pins the ICH Context of Use code field to its code-system OID and Code List release 7.0. Other ICH, HL7, regional and sender-defined coded fields are not guessed: add mappings only after confirming the field, OID and release in the corresponding official package. The vocabulary validator uses the exact release configured in the mapping and never falls back to another loaded version.
+
+**Regression coverage:** tests exercise the RPS message structure, identifier and document parsing, missing/duplicate/dangling relationships, suspension, replacement, invalid context-group changes, document reuse and exact-release vocabulary validation. The repository does not bundle ICH schema or Genericode packages. To test against a real official release, select the corresponding locally downloaded ICH v1.7 schema package and exact message entry-point XSD in the workbench/API. Test fixtures in this repository are implementation regression fixtures, not regulator-issued sample submissions.
+
+**Scope boundary:** the ICH package defines the harmonized message for Modules 2–5 and requires regional Module 1 implementation guides for a complete submission. This layer does not implement FDA/EMA regional business rules, complete ICH Appendix 2 validation criteria, full dossier-wide document-content equivalence, or authority acceptance. The parser records relative file references as supplied; safe package-root resolution and file/checksum verification remain separate validation steps.
+
+Primary references:
+- ICH, [eCTD v4.0 Implementation Guide Package v1.7 and Controlled Vocabulary Package v1.0.3](https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v4-0/).
+- ICH, [eCTD v4.0 Support Documentation](https://admin.ich.org/sites/default/files/inline-files/eCTDv4_0_SupportDocumentation_v1_6_0.pdf), sections on Context of Use, Document Reference, lifecycle and reuse.
+- FDA, [eCTD v4.0 standards and Regional Module 1 resources](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v40-and-regional-m1).
