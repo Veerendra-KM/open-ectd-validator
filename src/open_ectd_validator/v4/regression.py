@@ -21,6 +21,7 @@ class V4RegressionCaseResult:
     actual_relationship_rule_ids: tuple[str, ...] = ()
     expected_relationship_rule_ids: tuple[str, ...] = ()
     errors: tuple[str, ...] = ()
+    schema_diagnostics: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,6 +142,7 @@ def run_v4_regression_suite(
             actual_relationship_rule_ids=actual_rules,
             expected_relationship_rule_ids=expected_rules,
             errors=tuple(errors),
+            schema_diagnostics=tuple(schema_errors),
         ))
 
     return V4RegressionSuiteResult(
