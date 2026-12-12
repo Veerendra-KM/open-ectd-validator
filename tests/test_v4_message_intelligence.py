@@ -105,7 +105,7 @@ def test_parser_maps_real_rps_hierarchy_into_v4_models(tmp_path: Path):
     message = parse_v4_message(source, implementation_guide_version="1.7")
 
     assert message.message_id == "message-1"
-    assert message.application_id == "application-1"
+    assert message.application_id == "application-1#APP-001"
     assert message.submission_unit.sequence_number == 1
     context = message.submission_unit.context_of_use[0]
     assert context.context_of_use_id == "cou-1"
