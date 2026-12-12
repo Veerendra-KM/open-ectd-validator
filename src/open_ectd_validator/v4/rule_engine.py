@@ -51,6 +51,8 @@ class V4RuleEngineResult:
     executed_rule_ids: tuple[str, ...]
     skipped_rule_ids: tuple[str, ...]
     partial_rule_ids: tuple[str, ...] = ()
+    cv_package_version: str | None = None
+    cv_package_sha256: str | None = None
 
     @property
     def passed(self) -> bool:
@@ -523,6 +525,7 @@ def validate_v4_ich_rules(
     catalog_path: str | Path | None = None,
     schema_file: str | Path | None = None,
     schema_package_root: str | Path | None = None,
+    cv_package_file: str | Path | None = None,
 ) -> V4RuleEngineResult:
     """Execute the configured ICH Appendix 2 checks.
 
@@ -566,6 +569,11 @@ def validate_v4_ich_rules(
                 str(path), source_version, "selected local ICH schema package",
             ))
 
+    cv_package = None
+    if cv_package_file is not None:
+        from .ich_cv_package import load_ich_cv_package
+        cv_package = load_ich_cv_package(str(cv_package_file))
+
     units, submission, application = _message_components(root)
     unit = units[0] if units else None
     findings: list[V4RuleFinding] = list(schema_findings)
@@ -581,8 +589,13 @@ def validate_v4_ich_rules(
     for rule in rules:
         if rule.rule_id in {"eCTD4-001", "eCTD4-002"} or rule.rule_id in package_rule_ids:
             continue
+        cv_executable_rule_ids = {
+            "eCTD4-032", "eCTD4-053", "eCTD4-055", "eCTD4-075",
+            "eCTD4-079", "eCTD4-081", "eCTD4-083",
+        }
         if rule.status not in {"implemented", "partial"}:
-            skipped.append(rule.rule_id)
+            if not (cv_package is not None and rule.rule_id in cv_executable_rule_ids):
+                skipped.append(rule.rule_id)
             continue
         if rule.status == "partial":
             partial.append(rule.rule_id)
@@ -595,6 +608,19 @@ def validate_v4_ich_rules(
             findings.append(V4RuleFinding(
                 rule.rule_id, "error", rule.category, message_text, xml_path,
                 source_version, rule.applicability,
+            ))
+
+    if cv_package is not None:
+        from .ich_cv_package import validate_ich_cv_message
+        cv_findings = validate_ich_cv_message(root, cv_package)
+        for rule_id in ("eCTD4-032", "eCTD4-053", "eCTD4-055", "eCTD4-075", "eCTD4-079", "eCTD4-081", "eCTD4-083"):
+            executed.append(rule_id)
+        partial.extend(("eCTD4-032", "eCTD4-081", "eCTD4-083"))
+        for item in cv_findings:
+            findings.append(V4RuleFinding(
+                item.rule_id, "error", "Controlled Vocabulary", item.message,
+                item.path, source_version,
+                f"ICH CV package {cv_package.package_version}; vocabulary {item.vocabulary_id or 'selected ICH code system'} v{item.vocabulary_version or 'unknown'}",
             ))
 
     if schema_validated:
@@ -624,4 +650,6 @@ def validate_v4_ich_rules(
         executed_rule_ids=tuple(dict.fromkeys(executed)),
         skipped_rule_ids=tuple(dict.fromkeys(skipped)),
         partial_rule_ids=tuple(dict.fromkeys(partial)),
+        cv_package_version=cv_package.package_version if cv_package is not None else None,
+        cv_package_sha256=cv_package.package_sha256 if cv_package is not None else None,
     )
