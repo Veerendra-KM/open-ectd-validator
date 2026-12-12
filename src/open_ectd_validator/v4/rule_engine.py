@@ -406,14 +406,16 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
                     fail("Keyword Definition value.item.displayName@value is required.", item)
     elif evaluator == "context_keyword_type_unique":
         for context in contexts:
-            seen: set[str] = set()
+            seen: set[tuple[str | None, str]] = set()
             for keyword in _desc(context, "keyword"):
-                code = _attr(_first(keyword, "code"), "code")
+                keyword_code = _first(keyword, "code")
+                code = _attr(keyword_code, "code")
                 if not code:
                     continue
-                if code in seen:
-                    fail(f"Keyword Type {code} is repeated for one Context of Use.", keyword)
-                seen.add(code)
+                type_key = (_attr(keyword_code, "codeSystem"), code)
+                if type_key in seen:
+                    fail(f"Keyword Type {type_key[1]} from code system {type_key[0]} is repeated for one Context of Use.", keyword)
+                seen.add(type_key)
     elif evaluator == "study_id_title_format":
         for definition in _desc(application, "keywordDefinition"):
             code = _attr(_first(definition, "code"), "code")
