@@ -194,19 +194,21 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
     elif evaluator == "priority_required":
         for context in contexts:
             parent = context.getparent()
-            priority = (
-                parent if parent is not None and _local(parent) == "priorityNumber"
-                else _first(parent, "priorityNumber")
-            )
+            if parent is not None and _local(parent) == "priorityNumber":
+                priority = parent
+            else:
+                previous = context.xpath("preceding-sibling::*[local-name()='priorityNumber']")
+                priority = previous[-1] if previous else _first(parent, "priorityNumber")
             if not priority or not _attr(priority, "value"):
                 fail("Each Context of Use requires a priorityNumber@value.", context)
     elif evaluator == "priority_range":
         for context in contexts:
             parent = context.getparent()
-            priority = (
-                parent if parent is not None and _local(parent) == "priorityNumber"
-                else _first(parent, "priorityNumber")
-            )
+            if parent is not None and _local(parent) == "priorityNumber":
+                priority = parent
+            else:
+                previous = context.xpath("preceding-sibling::*[local-name()='priorityNumber']")
+                priority = previous[-1] if previous else _first(parent, "priorityNumber")
             raw = _attr(priority, "value")
             try: value = int(raw or "")
             except ValueError: value = 0
