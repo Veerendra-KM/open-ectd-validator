@@ -1,0 +1,68 @@
+rule_pack_id: ICH-ECTD4-APPENDIX2-CORE
+title: ICH eCTD v4.0 Appendix 2 common message validation rules
+source_guide_version: "1.5"
+target_release_baseline: "1.7"
+release_verification: pending_v1_7_appendix2_diff
+source:
+  title: ICH eCTD v4.0 Implementation Guide
+  section: "Appendix 2, Sections 12.1-12.3"
+  reference_url: https://www.tga.gov.au/sites/default/files/2024-07/International-Scientific-Guideline-ICH-Electronic-Common-Technical-Document-eCTD-v4.0-adopted.PDF
+  note: >
+    Rule IDs and criteria below are transcribed from the publicly accessible
+    v1.5 guide. The current ICH site lists v1.7 as endorsed June 2026.
+    A verified v1.7 text diff has not yet been completed. Do not describe this
+    pack as a verified v1.7 rule catalogue.
+severity_policy:
+  failure: error
+  rationale: Appendix 2 states that submission units failing one or more message validation criteria are returned for correction and resubmission.
+rules:
+  - {rule_id: eCTD4-005, category: Business Rule, title: One submissionUnit per message, evaluator: submission_unit_count, source_page: 107, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-003, category: Schema, title: Submission Unit identifier required, evaluator: submission_unit_id_required, source_page: 107, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-004, category: Business Rule, title: Submission Unit root is UUID, evaluator: submission_unit_id_uuid, source_page: 107, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-006, category: Schema, title: Submission Unit code required, evaluator: submission_unit_code_required, source_page: 107, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-007, category: Business Rule, title: Submission Unit code valid for region, evaluator: submission_unit_code_valid, source_page: 107, applicability: regional vocabulary, status: requires_regional_data}
+  - {rule_id: eCTD4-008, category: Business Rule, title: Submission Unit code system required, evaluator: submission_unit_codesystem_required, source_page: 108, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-009, category: Schema, title: Submission Unit code system OID valid, evaluator: submission_unit_codesystem_oid, source_page: 108, applicability: OID registry and regional configuration, status: not_implemented}
+  - {rule_id: eCTD4-010, category: Business Rule, title: Submission Unit status active, evaluator: submission_unit_status_active, source_page: 108, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-011, category: Business Rule, title: Submission Unit contains Context of Use, evaluator: submission_unit_context_required, source_page: 108, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-012, category: Business Rule, title: Sequence Number required, evaluator: sequence_required, source_page: 108, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-013, category: Business Rule, title: Sequence Number range, evaluator: sequence_range, source_page: 108, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-014, category: Business Rule, title: Initial Sequence Number is one, evaluator: initial_sequence_one, source_page: 108, applicability: application history, status: requires_history}
+  - {rule_id: eCTD4-015, category: Business Rule, title: Sequence Number unique in application, evaluator: sequence_unique, source_page: 108, applicability: application history, status: requires_history}
+  - {rule_id: eCTD4-017, category: Schema, title: Context of Use priority required, evaluator: priority_required, source_page: 108, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-018, category: Business Rule, title: Context of Use priority range, evaluator: priority_range, source_page: 108, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-020, category: Schema, title: Context of Use identifier required, evaluator: context_id_required, source_page: 109, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-021, category: Schema, title: Context of Use identifier unique format, evaluator: context_id_unique, source_page: 109, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-075, category: Business Rule, title: Context of Use code valid for code system, evaluator: context_code_valid, source_page: 109, applicability: exact controlled vocabulary release, status: requires_regional_data}
+  - {rule_id: eCTD4-022, category: Schema, title: Context of Use status required, evaluator: context_status_required, source_page: 110, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-023, category: Schema, title: Context of Use status value, evaluator: context_status_value, source_page: 110, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-024, category: Schema, title: Related Context of Use identifier required, evaluator: related_id_required, source_page: 110, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-025, category: Business Rule, title: Related Context of Use context group matches, evaluator: related_context_group_match, source_page: 110, applicability: application history and forward compatibility mapping, status: requires_history}
+  - {rule_id: eCTD4-026, category: Business Rule, title: Related Context of Use references prior active context, evaluator: related_context_prior_active, source_page: 110, applicability: application history and regional forward compatibility, status: requires_history}
+  - {rule_id: eCTD4-027, category: Business Rule, title: Active Context of Use has Document Reference, evaluator: active_document_reference, source_page: 110, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-028, category: Schema, title: Suspended Context of Use has no Document Reference, evaluator: suspended_no_document_reference, source_page: 110, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-076, category: Business Rule, title: Context of Use Document Reference resolves, evaluator: document_reference_resolves, source_page: 110, applicability: v4 document inventory and forward compatibility map, status: implemented}
+  - {rule_id: eCTD4-029, category: Schema, title: Keyword code required, evaluator: keyword_code_required, source_page: 111, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-030, category: Schema, title: Keyword code system required, evaluator: keyword_codesystem_required, source_page: 111, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-031, category: Business Rule, title: Keyword code system valid OID, evaluator: keyword_codesystem_oid, source_page: 111, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-032, category: Business Rule, title: Keyword code valid in vocabulary or definition, evaluator: keyword_code_valid, source_page: 111, applicability: exact external vocabulary or application keyword definitions, status: requires_regional_data}
+  - {rule_id: eCTD4-033, category: Schema, title: Submission identifier required, evaluator: submission_id_required, source_page: 112, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-077, category: Business Rule, title: Submission identifier is UUID, evaluator: submission_id_uuid, source_page: 112, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-034, category: Schema, title: Submission code required, evaluator: submission_code_required, source_page: 112, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-035, category: Business Rule, title: Submission code valid for region, evaluator: submission_code_valid, source_page: 112, applicability: regional vocabulary, status: requires_regional_data}
+  - {rule_id: eCTD4-036, category: Schema, title: Submission code system required, evaluator: submission_codesystem_required, source_page: 112, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-037, category: Business Rule, title: Submission code system valid regional OID, evaluator: submission_codesystem_oid, source_page: 112, applicability: regional OID registry, status: not_implemented}
+  - {rule_id: eCTD4-038, category: Schema, title: Application identifier required, evaluator: application_id_required, source_page: 113, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-039, category: Schema, title: Application code required, evaluator: application_code_required, source_page: 113, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-040, category: Business Rule, title: Application code valid, evaluator: application_code_valid, source_page: 113, applicability: regional vocabulary, status: requires_regional_data}
+  - {rule_id: eCTD4-041, category: Schema, title: Application code system required, evaluator: application_codesystem_required, source_page: 113, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-042, category: Business Rule, title: Application code system valid OID, evaluator: application_codesystem_oid, source_page: 113, applicability: OID registry, status: implemented}
+  - {rule_id: eCTD4-043, category: Schema, title: Document identifier required, evaluator: document_id_required, source_page: 113, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-044, category: Business Rule, title: Document identifier valid, evaluator: document_id_valid, source_page: 113, applicability: all messages, status: not_implemented}
+  - {rule_id: eCTD4-045, category: Business Rule, title: Document identifier root UUID, evaluator: document_id_uuid, source_page: 113, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-046, category: Business Rule, title: Document identifier unique, evaluator: document_id_unique, source_page: 113, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-047, category: Business Rule, title: Document title required, evaluator: document_title_required, source_page: 113, applicability: all messages, status: implemented}
+  - {rule_id: eCTD4-048, category: Business Rule, title: Document checksum required, evaluator: document_checksum_required, source_page: 114, applicability: all document additions except title-only update, status: implemented}
+  - {rule_id: eCTD4-049, category: Business Rule, title: Document checksum valid, evaluator: document_checksum_valid, source_page: 114, applicability: checksum algorithm and document bytes, status: not_implemented}
+  - {rule_id: eCTD4-050, category: Business Rule, title: Document path required, evaluator: document_path_required, source_page: 114, applicability: all document additions except title-only update, status: implemented}
+  - {rule_id: eCTD4-051, category: Business Rule, title: Document path exists, evaluator: document_path_exists, source_page: 114, applicability: selected submission root, status: implemented}
