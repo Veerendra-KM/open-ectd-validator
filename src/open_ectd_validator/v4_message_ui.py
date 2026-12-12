@@ -237,6 +237,8 @@ class V4MessageIntelligenceDialog(QDialog):
                     "application_id": message.application_id,
                     "submission_unit_id": message.submission_unit.submission_unit_id,
                     "sequence_number": message.submission_unit.sequence_number,
+                    "submission_unit_type": message.submission_unit.submission_unit_type,
+                    "submission_unit_type_code_system": message.submission_unit.submission_unit_type_code_system,
                     "contexts_of_use": [{
                         "id": context.context_of_use_id,
                         "status": context.status_code,
