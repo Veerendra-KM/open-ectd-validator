@@ -276,6 +276,16 @@ def validate_ich_cv_message(root: etree._Element, package: ICHCVPackage) -> tupl
     findings: list[ICHCVFinding] = []
     by_oid = package.by_oid
     expected = {item.vocabulary_id: item for item in package.vocabularies}
+    keyword_type_vocab = expected.get("ich-keyword-definition-type")
+    study_id_title_keyword_present = any(
+        isinstance(item.tag, str)
+        and etree.QName(item).localname == "code"
+        and item.get("code") == "ich_keyword_type_8"
+        and item.get("codeSystem") == (keyword_type_vocab.code_system_oid if keyword_type_vocab else None)
+        and item.getparent() is not None
+        and etree.QName(item.getparent()).localname == "keywordDefinition"
+        for item in root.iter()
+    )
 
     for node in root.iter():
         if not isinstance(node.tag, str):
@@ -292,9 +302,12 @@ def validate_ich_cv_message(root: etree._Element, package: ICHCVPackage) -> tupl
                 expected_vocabulary = expected.get("ich-context-of-use")
                 rule_id = "eCTD4-075"
                 study_order = expected.get("ich-study-group-order")
-                if study_order is not None and oid == study_order.code_system_oid:
+                if (
+                    study_order is not None
+                    and oid == study_order.code_system_oid
+                    and study_id_title_keyword_present
+                ):
                     expected_vocabulary = study_order
-                    rule_id = "eCTD4-073"
                 if expected_vocabulary is None:
                     continue
                 if oid != expected_vocabulary.code_system_oid:
