@@ -149,10 +149,15 @@ def _context_records(unit: etree._Element) -> tuple[V4ContextOfUse, ...]:
         code, code_system = _code(_first_child(context, "code"))
         status_node = _first_child(context, "statusCode")
         status = (status_node.get("code") if status_node is not None else None) or ""
-        priority_node = context.getparent()
-        priority = None
-        if priority_node is not None and _local(priority_node) == "priorityNumber":
-            priority = priority_node.get("value") or "".join(priority_node.itertext()).strip() or None
+        context_component = context.getparent()
+        priority_node = (
+            _first_child(context_component, "priorityNumber")
+            if context_component is not None and _local(context_component) == "component"
+            else None
+        )
+        priority = (
+            priority_node.get("value") or "".join(priority_node.itertext()).strip() or None
+        ) if priority_node is not None else None
 
         document_reference_id = None
         derived_from = _first_child(context, "derivedFrom")
