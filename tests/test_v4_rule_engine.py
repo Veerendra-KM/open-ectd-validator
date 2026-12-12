@@ -305,3 +305,11 @@ def test_v1_7_partial_oid_checks_are_executed_and_reported_as_partial(tmp_path: 
     assert "eCTD4-037" in triggered
     assert "eCTD4-009" in result.partial_rule_ids
     assert result.coverage_status == "partial"
+
+
+def test_v1_7_document_checksum_syntax_is_checked_separately_from_package_bytes(tmp_path: Path):
+    message = tmp_path / "checksum-syntax.xml"
+    message.write_text(_valid_message(), encoding="utf-8")
+    result = validate_v4_ich_rules(message, target_implementation_guide_version="1.7")
+    assert "eCTD4-049" in {finding.rule_id for finding in result.findings}
+    assert "eCTD4-049" in result.partial_rule_ids
