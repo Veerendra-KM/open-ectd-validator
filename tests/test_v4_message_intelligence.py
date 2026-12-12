@@ -60,11 +60,11 @@ def _xml_message(
             {reference}
           </contextOfUse>
         </priorityNumber></component>
-        <componentOf1><submission><componentOf><application>
-          <id root="application-1"/>
+        <componentOf1><sequenceNumber value="1"/><submission><componentOf><application>
+          <id><item root="application-1" extension="APP-001"/></id>
           {document}
         </application></componentOf></submission></componentOf1>
-        <componentOf2><sequenceNumber value="1"/></componentOf2>
+        <componentOf2/>
       </submissionUnit></subject></controlActProcess>
     </PORP_IN000001UV>"""
 
