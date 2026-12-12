@@ -16,7 +16,7 @@ from open_ectd_validator.v4.vocabulary_mapping import (
 )
 
 
-ICH_COU_OID = "2.16.840.1.113883.3.989.2.2.1.1.1"
+ICH_COU_OID = "2.16.840.1.113883.3.989.2.2.1.1.6"
 
 
 def _xml_message(
@@ -267,10 +267,12 @@ def test_field_mapping_file_pins_ich_cou_oid_and_cv_release():
         root / "profiles" / "ectd_v4_0_vocabulary_field_mappings.yaml"
     )
 
-    assert len(mappings) == 1
+    assert len(mappings) == 2
     assert mappings[0].code_system == ICH_COU_OID
-    assert mappings[0].version == "7.0"
-    assert mappings[0].vocabulary_id == "ICH-COU"
+    assert mappings[0].version == "6"
+    assert mappings[0].vocabulary_id == "ich-context-of-use"
+    assert mappings[1].mapping_id == "ICH4-KWD-TYPE"
+    assert mappings[1].version == "4"
 
 
 def test_vocabulary_field_mapping_validates_exact_release(tmp_path: Path):
