@@ -820,10 +820,12 @@ The archive itself is not bundled in this repository. To rerun the real-package 
 History-dependent rule execution now includes:
 - eCTD4-014 and eCTD4-015: initial sequence and sequence uniqueness within an application.
 - eCTD4-025 and eCTD4-026: Context of Use group matching and prior-active relationship checks.
+- eCTD4-068: Keyword Definition display-name consistency across application history.
+- eCTD4-076: Document Reference resolution across the supplied message history.
 - eCTD4-080: suspension requires a previously submitted active Context of Use.
 - Multi-message regression manifests can test valid replacement, invalid Context Group changes, unresolved links and sequence collisions against a selected schema release.
 
-Rules requiring full regional code inventories, v3.2.2 transition history, keyword-definition history and complete message-header regional OID configuration remain conditional or unsupported. The Appendix 2 catalogue is harmonized ICH scope only; regional Module 1 requirements remain separate.
+Rules requiring full regional code inventories, v3.2.2 transition mapping (eCTD4-078) and complete message-header regional OID configuration remain conditional or unsupported. The Appendix 2 catalogue is harmonized ICH scope only; regional Module 1 requirements remain separate.
 
 Primary references:
 - ICH, [Study Tagging File Specification and Related Files](https://admin.ich.org/page/study-tagging-file-specification-and-related-files) (published DTD checksum and package files).
