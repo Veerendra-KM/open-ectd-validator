@@ -41,6 +41,8 @@ The desktop application can select a local ICH eCTD v3.2.2 DTD and validate ever
 
 The selected DTD's MD5 is compared with the checksum published on the [official ICH eCTD v3.2.2 specification page](https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v3-2-2-specification-and-related-files/) (`1d6f631cc6b6357f0f4fe378e5f79a27`). A mismatch is a provenance warning, not an automatic declaration that the DTD is invalid; verify the selected release and package. A matching digest confirms only that the selected DTD file matches that published digest. It does not establish that every regional module, validation rule, or companion resource is current.
 
+The loader preflights external DTD references, permits companion files only when they are local to the selected DTD package directory tree, and disables network resolution. Missing, remote or out-of-package external modules prevent DTD validation and are reported as setup errors. Select the DTD from an extracted, trusted package with its companion modules intact.
+
 This DTD validation is opt-in. It is distinct from FDA's US Regional DTD 3.3 and the EU regional DTD, which validate separate Module 1 structures. It does not implement all technical conformance guidance or regional criteria.
 
 ## Error identification and triage
