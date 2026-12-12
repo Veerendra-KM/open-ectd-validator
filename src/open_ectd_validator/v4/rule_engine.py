@@ -60,6 +60,10 @@ class V4RuleEngineResult:
     def error_count(self) -> int:
         return len(self.findings)
 
+    @property
+    def coverage_status(self) -> str:
+        return "partial" if self.skipped_rule_ids else "all_catalogued_checks_executed"
+
 
 def _xml_parser() -> etree.XMLParser:
     return etree.XMLParser(
