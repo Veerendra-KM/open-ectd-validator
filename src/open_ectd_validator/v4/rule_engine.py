@@ -320,6 +320,26 @@ def _rule_check(evaluator: str, root: etree._Element, unit: etree._Element | Non
             title = _first(document, "title")
             if not _attr(title, "value") and not (title is not None and "".join(title.itertext()).strip()):
                 fail("Document title@value is required.", document)
+    elif evaluator == "document_checksum_valid":
+        for document in documents:
+            title_update = _attr(_first(document, "title"), "updateMode") == "R"
+            if title_update:
+                continue
+            text_node = _first(document, "text")
+            if text_node is None:
+                continue
+            integrity = _first(text_node, "integrityCheck")
+            checksum = (
+                (_attr(integrity, "value") or "".join(integrity.itertext()).strip())
+                if integrity is not None else ""
+            )
+            if not checksum:
+                continue
+            algorithm = (_attr(text_node, "integrityCheckAlgorithm") or "").upper()
+            if algorithm == "SHA256" and not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
+                fail("SHA256 integrityCheck must contain exactly 64 hexadecimal characters.", integrity)
+            elif algorithm != "SHA256":
+                fail("Only SHA256 checksum syntax is currently verified by this independent pre-check.", text_node)
     elif evaluator == "document_checksum_required":
         for document in documents:
             text_node = _first(document, "text")
