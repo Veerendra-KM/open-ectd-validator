@@ -901,7 +901,7 @@ The lifecycle analyser is v4-specific. It treats lifecycle operations as changes
 - Document identifiers can be reused by multiple Context of Use elements and across supplied submission-unit history.
 - v3.2.2 forward-compatibility Leaf References are recognized as external legacy identifiers and reported for review rather than misclassified as missing v4.0 records. Full verification requires the originating v3.2.2 dossier history.
 
-The vocabulary field mapping profile is profiles/ectd_v4_0_vocabulary_field_mappings.yaml. It pins the ICH Context of Use code field to its code-system OID and Code List release 7.0. Other ICH, HL7, regional and sender-defined coded fields are not guessed: add mappings only after confirming the field, OID and release in the corresponding official package. The vocabulary validator uses the exact release configured in the mapping and never falls back to another loaded version.
+The vocabulary field mapping profile is profiles/ectd_v4_0_vocabulary_field_mappings.yaml. It pins the ICH Context of Use field to Code List version 6 and the Keyword Definition Type field to version 4, both under CV Package v1.0.3 / workbook v7.0. The package-level manifest and field map are profiles/ectd_v4_0_cv_package_manifest.yaml and profiles/ectd_v4_0_cv_field_mappings.yaml. These per-list versions must not be confused with the workbook's overall version 7.0.
 
 **Regression coverage:** tests exercise the RPS message structure, identifier and document parsing, missing/duplicate/dangling relationships, suspension, replacement, invalid context-group changes, document reuse and exact-release vocabulary validation. The reusable run_v4_regression_suite(...) API reads a YAML fixture manifest pinned to an ICH IG release, validates positive and negative fixtures against a selected local XSD, and checks expected relationship-rule IDs. The selected release must match the manifest. The schema inventory is fingerprinted, but its hash does not authenticate package provenance. The repository does not bundle ICH schema or Genericode packages. To test against a real official release, supply the locally downloaded ICH v1.7 schema package and exact message entry-point XSD. Test fixtures in this repository are implementation regression fixtures, not regulator-issued sample submissions.
 
@@ -911,3 +911,18 @@ Primary references:
 - ICH, [eCTD v4.0 Implementation Guide Package v1.7 and Controlled Vocabulary Package v1.0.3](https://ich.org/guidelines-products/estri/ich-electronic-common-technical-document-ectd-v4-0/).
 - ICH, [eCTD v4.0 Support Documentation](https://admin.ich.org/sites/default/files/inline-files/eCTDv4_0_SupportDocumentation_v1_6_0.pdf), sections on Context of Use, Document Reference, lifecycle and reuse.
 - FDA, [eCTD v4.0 standards and Regional Module 1 resources](https://www.fda.gov/drugs/electronic-regulatory-submission-and-review/ectd-submission-standards-ectd-v40-and-regional-m1).
+
+
+### ICH eCTD v4.0 Controlled Vocabulary Package v1.0.3
+
+The official ICH CV package v1.0.3 was inspected from the operator-provided ZIP. The package contains the Code List workbook v7.0 and a nested Genericode archive. The importer in open_ectd_validator.v4.ich_cv_package reads the nested archive locally, validates its expected inventory, and registers each Genericode CodeList using its embedded ShortName, Version, CanonicalVersionUri, code values and status metadata. It does not infer a code system from a code value or silently substitute another release.
+
+Package inventory verified from the supplied archive:
+- 10 Genericode code lists, including 8 OID-bearing lists and 2 lists without a message code-system OID.
+- 381 total code entries: 379 Active and 2 Retired.
+- Current list versions: Context of Use 6; Document Type 4; Duration 2; Keyword Definition Type 4; Route of Administration 2; Species 2; Type of Control 2; Study Group Order 2; Context of Use Status 2; XML Types 2.
+- SHA-256 fingerprints for the uploaded package, workbook, nested Genericode archive and each code-list XML are recorded in profiles/ectd_v4_0_cv_package_manifest.yaml. The uploaded ZIP fingerprint is an artifact fingerprint, not an ICH-published checksum.
+
+To execute the package-backed checks, pass the locally downloaded CV ZIP to validate_v4_ich_rules(..., cv_package_file="path/to/eCTD_v4.0_CV_Package_v1.0.3_0.zip"). The package path is optional. Without it, vocabulary-dependent checks remain conditional and are not silently treated as passed. With it, the current implementation executes ICH OID-matched vocabulary checks for Context of Use, Keyword Definition Type, ICH-coded Context of Use keywords and coded Keyword Definition values, plus code active/retired status checks. Package version and SHA-256 are attached to the rule-engine result.
+
+**Current boundaries:** eCTD4-032 is limited to ICH code systems identified by OID; regional and sender-defined vocabularies still require their own profile. eCTD4-070 and eCTD4-071 remain unimplemented because the workbook's required/optional Context of Use heading-to-keyword matrix has not yet been converted into an executable evaluator. The Study Group Order code-system exception is represented separately. The package does not supply regional Module 1 vocabularies, and importing it alone does not establish complete v4.0 validation coverage.
