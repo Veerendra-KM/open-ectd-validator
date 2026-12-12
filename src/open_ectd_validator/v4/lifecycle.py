@@ -309,10 +309,10 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
                         ))
                         invalid_link = True
                         continue
-                    if beginning_statuses.get(related_id) not in {"active", "suspended"}:
+                    if beginning_statuses.get(related_id) != "active":
                         findings.append(V4Finding(
                             "ICH4-LC-006", "error",
-                            f"Related Context of Use is obsolete or otherwise inactive and cannot be replaced: {related_id}",
+                            f"Related Context of Use must have been previously submitted with active status; current status is {beginning_statuses.get(related_id)!r}: {related_id}",
                             context_of_use_id=context_id,
                         ))
                         invalid_link = True
@@ -365,3 +365,57 @@ def analyze_v4_lifecycle(messages: Iterable[V4Message]) -> V4LifecycleResult:
         final_context_status=dict(statuses),
         document_reuse={key: tuple(values) for key, values in reuse.items()},
     )
+
+
+def validate_v4_history_rules(messages: Iterable[V4Message]) -> tuple[V4Finding, ...]:
+    """Execute Appendix 2 history-dependent checks over ordered submission units.
+
+    Messages must be supplied in chronological order for each application.
+    This adapter translates the independent Context of Use lifecycle engine
+    findings into the ICH Appendix 2 identifiers.
+    """
+    ordered = tuple(messages)
+    findings: list[V4Finding] = []
+    applications: dict[str, list[V4Message]] = {}
+    for message in ordered:
+        if message.application_id:
+            applications.setdefault(message.application_id, []).append(message)
+
+    for application_id, history in applications.items():
+        sequence_numbers = [
+            message.submission_unit.sequence_number
+            for message in history
+            if message.submission_unit.sequence_number is not None
+        ]
+        if sequence_numbers and sequence_numbers[0] != 1:
+            findings.append(V4Finding(
+                "eCTD4-014", "error",
+                f"The first supplied Submission Unit for application {application_id} "
+                f"has sequence {sequence_numbers[0]}; the initial sequence must be 1.",
+            ))
+        seen_sequences: set[int] = set()
+        for sequence in sequence_numbers:
+            if sequence in seen_sequences:
+                findings.append(V4Finding(
+                    "eCTD4-015", "error",
+                    f"Sequence number {sequence} is duplicated within application {application_id}.",
+                ))
+            seen_sequences.add(sequence)
+
+    lifecycle = analyze_v4_lifecycle(ordered)
+    mapping = {
+        "ICH4-LC-007": "eCTD4-025",
+        "ICH4-LC-005": "eCTD4-026",
+        "ICH4-LC-006": "eCTD4-026",
+        "ICH4-LC-001": "eCTD4-080",
+        "ICH4-LC-002": "eCTD4-080",
+    }
+    for finding in lifecycle.findings:
+        rule_id = mapping.get(finding.rule_id)
+        if rule_id:
+            findings.append(V4Finding(
+                rule_id, finding.severity, finding.message,
+                context_of_use_id=finding.context_of_use_id,
+                document_id=finding.document_id,
+            ))
+    return tuple(findings)
